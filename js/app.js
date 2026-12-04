@@ -116,6 +116,54 @@ function switchView(viewName) {
             window.rummyGame = new window.RummyGame();
             window.rummyGame.init();
             window.appState.activeGame = window.rummyGame;
+        } else if (viewName === 'game-aviator') {
+            window.aviatorGame = new window.AviatorGame();
+            window.aviatorGame.init();
+            window.appState.activeGame = window.aviatorGame;
+        } else if (viewName === 'game-mines') {
+            window.minesGame = new window.MinesGame();
+            window.minesGame.init();
+            window.appState.activeGame = window.minesGame;
+        } else if (viewName === 'game-balloon') {
+            window.balloonManiaGame = new window.BalloonManiaGame();
+            window.balloonManiaGame.init();
+            window.appState.activeGame = window.balloonManiaGame;
+        } else if (viewName === 'game-chicken-road') {
+            window.chickenRoadGame = new window.ChickenRoadGame();
+            window.chickenRoadGame.init();
+            window.appState.activeGame = window.chickenRoadGame;
+        } else if (viewName === 'game-fortune-gems') {
+            window.fortuneGemsGame = new window.FortuneGemsGame();
+            window.fortuneGemsGame.init();
+            window.appState.activeGame = window.fortuneGemsGame;
+        } else if (viewName === 'game-tower-rush') {
+            window.towerRushGame = new window.TowerRushGame();
+            window.towerRushGame.init();
+            window.appState.activeGame = window.towerRushGame;
+        } else if (viewName === 'game-limbo') {
+            window.limboGame = new window.LimboGame();
+            window.limboGame.init();
+            window.appState.activeGame = window.limboGame;
+        } else if (viewName === 'game-dice') {
+            window.diceGame = new window.DiceGame();
+            window.diceGame.init();
+            window.appState.activeGame = window.diceGame;
+        } else if (viewName === 'game-scratch') {
+            window.scratchGame = new window.ScratchGame();
+            window.scratchGame.init();
+            window.appState.activeGame = window.scratchGame;
+        } else if (viewName === 'game-wheelout') {
+            window.wheelOutGame = new window.WheelOutGame();
+            window.wheelOutGame.init();
+            window.appState.activeGame = window.wheelOutGame;
+        } else if (viewName === 'game-tappy-bird') {
+            window.tappyBirdGame = new window.TappyBirdGame();
+            window.tappyBirdGame.init();
+            window.appState.activeGame = window.tappyBirdGame;
+        } else if (viewName === 'game-aim-and-win') {
+            window.aimAndWinGame = new window.AimAndWinGame();
+            window.aimAndWinGame.init();
+            window.appState.activeGame = window.aimAndWinGame;
         }
     }
 }
@@ -215,7 +263,11 @@ function filterGames(category, eventRef) {
 
 // Periodic live winner notification simulator
 function startLiveWinnerFeed() {
-    const games = ['Dragon vs Tiger', '3 Patti', 'Color Prediction', 'Andar Bahar', 'Rummy'];
+    const games = [
+        'Aviator', 'Mines', 'Dragon vs Tiger', 'Fortune Gems', 'Chicken Road',
+        '3 Patti', 'Color Prediction', 'Tower Rush', 'Limbo', 'Wheel Out',
+        'Balloon Mania', 'Andar Bahar', 'Rummy', 'Tappy Bird', 'Scratch & Win'
+    ];
     setInterval(() => {
         const userDigits = Math.floor(Math.random() * 89 + 10);
         const winGame = games[Math.floor(Math.random() * games.length)];
