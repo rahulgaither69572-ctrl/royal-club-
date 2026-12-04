@@ -2035,4 +2035,260 @@ body {
     transform: scale(1.15);
 }
 
+/* ================= PLAYER AUTH & PROFILE ID SYSTEM ================= */
+.user-info-mini {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+}
+
+.player-id-tag {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.4px;
+}
+
+.btn-auth-header {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--border-glass);
+    color: #ffd700;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+.btn-auth-header:hover {
+    background: rgba(255, 215, 0, 0.18);
+    transform: scale(1.04);
+}
+
+.btn-auth-header.btn-auth-highlight {
+    background: linear-gradient(135deg, #ffd700, #ff9900);
+    color: #000;
+    border: none;
+    font-weight: 800;
+    box-shadow: 0 2px 12px rgba(255, 215, 0, 0.35);
+}
+
+.auth-modal-card {
+    max-width: 420px;
+}
+
+.auth-header-brand {
+    text-align: center;
+    margin-bottom: 16px;
+}
+
+.auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    background: rgba(0, 0, 0, 0.35);
+    padding: 5px;
+    border-radius: 14px;
+    margin-bottom: 16px;
+    border: 1px solid var(--border-subtle);
+}
+
+.auth-tab-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-weight: 700;
+    font-size: 13px;
+    padding: 9px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.auth-tab-btn.active {
+    background: linear-gradient(135deg, #ffd700, #f59e0b);
+    color: #000;
+    font-weight: 800;
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.auth-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.auth-field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #cad3e8;
+}
+
+.auth-field input {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 10px 12px;
+    color: #fff;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.auth-field input:focus {
+    border-color: var(--primary-gold);
+    background: rgba(255, 215, 0, 0.06);
+}
+
+.auth-submit-btn {
+    width: 100%;
+    padding: 12px;
+    font-size: 14px;
+    margin-top: 4px;
+}
+
+.btn-guest-link {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 12px;
+    cursor: pointer;
+    text-decoration: underline;
+    padding: 4px;
+}
+
+.btn-guest-link:hover {
+    color: #fff;
+}
+
+/* Profile ID Card */
+.profile-hero {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.profile-avatar-lg {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ffd700, #ff6600);
+    color: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    font-weight: 900;
+    box-shadow: 0 0 16px var(--gold-glow);
+}
+
+.vip-level-pill {
+    display: inline-block;
+    background: rgba(255, 215, 0, 0.18);
+    border: 1px solid rgba(255, 215, 0, 0.4);
+    color: #ffd700;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 10px;
+    border-radius: 12px;
+    margin-top: 4px;
+}
+
+.player-id-box {
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px dashed rgba(255, 215, 0, 0.45);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+}
+
+.btn-copy-id {
+    background: rgba(255, 215, 0, 0.15);
+    border: 1px solid var(--primary-gold);
+    color: #ffd700;
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-copy-id:hover {
+    background: rgba(255, 215, 0, 0.28);
+}
+
+.profile-stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.pstat-item {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.pstat-label {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.pstat-val {
+    font-size: 14px;
+    color: #fff;
+    word-break: break-word;
+}
+
+.btn-logout-danger {
+    background: linear-gradient(135deg, #ef4444, #b91c1c);
+    color: #fff;
+    border: none;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 10px 16px;
+    border-radius: 25px;
+    cursor: pointer;
+}
+
+.btn-logout-danger:hover {
+    opacity: 0.9;
+}
+
+@media (max-width: 640px) {
+    .header-container {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .header-actions {
+        width: 100%;
+        justify-content: space-between;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+    .user-profile-badge {
+        padding: 4px 10px;
+    }
+    .btn-add-chips, .btn-auth-header {
+        font-size: 11px;
+        padding: 5px 10px;
+    }
+}
+
+
 

@@ -20,9 +20,12 @@
             </div>
 
             <div class="header-actions">
-                <div class="user-profile-badge">
-                    <div class="user-avatar">P</div>
-                    <span class="username" id="header-username">VIP_Player</span>
+                <div class="user-profile-badge" onclick="openProfileModal()" title="View Player ID & Profile" style="cursor: pointer;">
+                    <div class="user-avatar" id="header-avatar">G</div>
+                    <div class="user-info-mini">
+                        <span class="username" id="header-username">Guest Player</span>
+                        <span class="player-id-tag" id="header-playerid">Guest Mode</span>
+                    </div>
                 </div>
 
                 <div class="wallet-badge" id="user-balance-wrap" onclick="openModal('modal-deposit')">
@@ -31,6 +34,7 @@
                 </div>
 
                 <button class="btn-add-chips" onclick="openModal('modal-deposit')">+ Add Chips</button>
+                <button class="btn-auth-header btn-auth-highlight" id="btn-header-auth" onclick="switchAuthTab('register'); openModal('modal-auth');">🔐 Login / Register</button>
                 <button class="btn-icon" id="btn-sound-toggle" title="Toggle Sound">🔊</button>
             </div>
         </div>
@@ -1000,11 +1004,112 @@
         </div>
     </div>
 
+    <!-- Modal 4: Player Login & Register Modal -->
+    <div class="app-modal-overlay" id="modal-auth">
+        <div class="modal-card auth-modal-card">
+            <button class="modal-close-btn" onclick="handleGuestContinue()">✕</button>
+            <div class="auth-header-brand">
+                <span style="font-size: 30px;">👑</span>
+                <h3 class="modal-title" style="margin-bottom: 2px;">ROYAL CLUB ACCOUNT</h3>
+                <p style="font-size: 12px; color: var(--text-muted);">Apni unique Player ID banayein aur ₹10,000 Bonus payein!</p>
+            </div>
+
+            <!-- Tabs -->
+            <div class="auth-tabs">
+                <button type="button" class="auth-tab-btn active" id="tab-btn-register" onclick="switchAuthTab('register')">✨ Register</button>
+                <button type="button" class="auth-tab-btn" id="tab-btn-login" onclick="switchAuthTab('login')">🔐 Login</button>
+            </div>
+
+            <!-- Register Form -->
+            <form id="form-register" class="auth-form" onsubmit="handleRegisterSubmit(event)">
+                <div class="auth-field">
+                    <label>Player Name / Username</label>
+                    <input type="text" id="reg-username" placeholder="e.g. Rahul_VIP" required minlength="3">
+                </div>
+                <div class="auth-field">
+                    <label>Mobile Number ya Email</label>
+                    <input type="text" id="reg-mobile" placeholder="10-digit Mobile or Email" required>
+                </div>
+                <div class="auth-field">
+                    <label>Password</label>
+                    <input type="password" id="reg-password" placeholder="Min 4 characters" required minlength="4">
+                </div>
+                <div class="auth-field">
+                    <label>Referral Code (Optional - Extra ₹2,000)</label>
+                    <input type="text" id="reg-referral" placeholder="e.g. ROYAL500">
+                </div>
+                <button type="submit" class="btn-promo-action auth-submit-btn">🎮 Create Player ID & Play</button>
+                <button type="button" class="btn-guest-link" onclick="handleGuestContinue()">Skip for now (Continue as Guest)</button>
+            </form>
+
+            <!-- Login Form -->
+            <form id="form-login" class="auth-form" style="display: none;" onsubmit="handleLoginSubmit(event)">
+                <div class="auth-field">
+                    <label>Player ID (RC-xxxxxx), Mobile ya Username</label>
+                    <input type="text" id="login-identifier" placeholder="e.g. RC-482910 ya Mobile" required>
+                </div>
+                <div class="auth-field">
+                    <label>Password</label>
+                    <input type="password" id="login-password" placeholder="Enter your password" required>
+                </div>
+                <button type="submit" class="btn-promo-action auth-submit-btn">🔓 Login to My Account</button>
+                <button type="button" class="btn-guest-link" onclick="handleGuestContinue()">Continue as Guest</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 5: Player Profile & ID Card Modal -->
+    <div class="app-modal-overlay" id="modal-profile">
+        <div class="modal-card profile-modal-card">
+            <button class="modal-close-btn" onclick="closeModal('modal-profile')">✕</button>
+            <div class="profile-hero">
+                <div class="profile-avatar-lg" id="prof-avatar">R</div>
+                <div>
+                    <h3 id="prof-username" style="font-size: 20px; color: #fff; font-weight: 800;">Player</h3>
+                    <span class="vip-level-pill" id="prof-vip">VIP 1</span>
+                </div>
+            </div>
+
+            <div class="player-id-box">
+                <div>
+                    <span style="font-size: 11px; color: var(--text-muted); display: block;">UNIQUE PLAYER ID</span>
+                    <strong id="prof-playerid" style="font-size: 18px; color: #ffd700; letter-spacing: 1px;">RC-000000</strong>
+                </div>
+                <button class="btn-copy-id" onclick="copyPlayerId()">📋 Copy ID</button>
+            </div>
+
+            <div class="profile-stats-grid">
+                <div class="pstat-item">
+                    <span class="pstat-label">Mobile / Contact</span>
+                    <strong class="pstat-val" id="prof-mobile">-</strong>
+                </div>
+                <div class="pstat-item">
+                    <span class="pstat-label">Wallet Balance</span>
+                    <strong class="pstat-val" style="color: #00e676;" id="prof-wallet">₹0</strong>
+                </div>
+                <div class="pstat-item">
+                    <span class="pstat-label">Total Credits Won</span>
+                    <strong class="pstat-val" style="color: #ffd700;" id="prof-wins">₹0</strong>
+                </div>
+                <div class="pstat-item">
+                    <span class="pstat-label">Member Since</span>
+                    <strong class="pstat-val" id="prof-joined">-</strong>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-top: 18px;">
+                <button class="btn-promo-action" style="flex: 1;" onclick="closeModal('modal-profile'); openModal('modal-deposit');">+ Add Chips</button>
+                <button class="btn-logout-danger" onclick="handleLogout()">🚪 Logout / Switch ID</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification Container -->
     <div id="toast-container"></div>
 
     <!-- SCRIPTS -->
     <script src="js/sound.js"></script>
+    <script src="js/auth.js"></script>
     <script src="games/dragonTiger.js"></script>
     <script src="games/colorGame.js"></script>
     <script src="games/andarBahar.js"></script>

@@ -1,28 +1,53 @@
 // Main Application Controller & State
 class AppState {
     constructor() {
-        this.wallet = parseInt(localStorage.getItem('gp_wallet')) || 10000;
-        this.username = localStorage.getItem('gp_user') || 'VIP_Player_' + Math.floor(Math.random() * 8999 + 1000);
+        this.wallet = 10000;
+        this.username = 'Guest_Player';
+        this.playerId = 'GUEST';
         this.currentView = 'dashboard';
         this.activeGame = null;
         this.activeGameType = null;
+        this.loadFromAuth(false);
     }
 
-    save() {
-        localStorage.setItem('gp_wallet', this.wallet);
-        localStorage.setItem('gp_user', this.username);
+    loadFromAuth(refreshUI = true) {
+        if (window.authSystem && window.authSystem.currentUser) {
+            const u = window.authSystem.currentUser;
+            this.wallet = u.wallet;
+            this.username = u.username;
+            this.playerId = u.playerId;
+        } else if (window.authSystem) {
+            this.wallet = window.authSystem.getGuestWallet();
+            this.username = 'Guest Player';
+            this.playerId = 'GUEST';
+        } else {
+            this.wallet = parseInt(localStorage.getItem('gp_wallet')) || 10000;
+            this.username = localStorage.getItem('gp_user') || 'VIP_Player';
+            this.playerId = 'VIP';
+        }
+        if (refreshUI) this.updateHeaderUI();
+    }
+
+    save(isWin = false, winDelta = 0) {
+        if (window.authSystem) {
+            window.authSystem.syncWallet(this.wallet, isWin, winDelta);
+        } else {
+            localStorage.setItem('gp_wallet', this.wallet);
+            localStorage.setItem('gp_user', this.username);
+        }
         this.updateHeaderUI();
     }
 
     addWallet(amount) {
-        this.wallet += Math.floor(amount);
-        this.save();
-        this.animateBalanceChange('+₹' + Math.floor(amount), 'positive');
+        const cleanAmt = Math.floor(amount);
+        this.wallet += cleanAmt;
+        this.save(true, cleanAmt);
+        this.animateBalanceChange('+₹' + cleanAmt, 'positive');
     }
 
     deductWallet(amount) {
         this.wallet = Math.max(0, this.wallet - Math.floor(amount));
-        this.save();
+        this.save(false, 0);
         this.animateBalanceChange('-₹' + Math.floor(amount), 'negative');
     }
 
@@ -42,6 +67,26 @@ class AppState {
         if (balEl) balEl.textContent = '₹' + this.wallet.toLocaleString();
         const userEl = document.getElementById('header-username');
         if (userEl) userEl.textContent = this.username;
+        const idEl = document.getElementById('header-playerid');
+        if (idEl) idEl.textContent = this.playerId === 'GUEST' ? 'Guest Mode' : `ID: ${this.playerId}`;
+        const avatarEl = document.getElementById('header-avatar');
+        if (avatarEl) avatarEl.textContent = this.username ? this.username.charAt(0).toUpperCase() : 'P';
+
+        const authBtn = document.getElementById('btn-header-auth');
+        if (authBtn) {
+            if (window.authSystem && window.authSystem.currentUser) {
+                authBtn.textContent = '👤 Profile';
+                authBtn.classList.remove('btn-auth-highlight');
+                authBtn.onclick = () => openProfileModal();
+            } else {
+                authBtn.textContent = '🔐 Login / Register';
+                authBtn.classList.add('btn-auth-highlight');
+                authBtn.onclick = () => {
+                    switchAuthTab('register');
+                    openModal('modal-auth');
+                };
+            }
+        }
     }
 }
 
@@ -281,8 +326,17 @@ function startLiveWinnerFeed() {
 
 // Initialization on DOM Ready
 document.addEventListener('DOMContentLoaded', () => {
-    window.appState.updateHeaderUI();
+    window.appState.loadFromAuth(true);
     startLiveWinnerFeed();
+
+    // Prompt Register/Login once per session if user is not logged in
+    if (window.authSystem && !window.authSystem.currentUser && !sessionStorage.getItem('gp_auth_prompted')) {
+        sessionStorage.setItem('gp_auth_prompted', '1');
+        setTimeout(() => {
+            if (typeof switchAuthTab === 'function') switchAuthTab('register');
+            openModal('modal-auth');
+        }, 400);
+    }
 
     // Close modal when clicking outside on dark overlay
     document.querySelectorAll('.app-modal-overlay').forEach(overlay => {
