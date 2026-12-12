@@ -14,6 +14,7 @@ class AviatorGame {
         this.history = [1.45, 2.80, 1.15, 8.42, 1.95, 14.20, 1.05, 3.12];
         this.waitTimer = 5;
         this.waitInterval = null;
+        this.restartTimeout = null;
     }
 
     init() {
@@ -26,29 +27,37 @@ class AviatorGame {
         this.startWaitingRound();
     }
 
+    setBet(amt) {
+        if (this.hasBet && this.state !== 'CRASHED') {
+            window.showToast("Bet changes will apply on next round!", "info");
+            return;
+        }
+        this.betAmount = amt;
+        this.updateButtons();
+    }
+
     resizeCanvas() {
         if (!this.canvas) return;
         const rect = this.canvas.parentElement.getBoundingClientRect();
         this.canvas.width = rect.width || 600;
-        this.canvas.height = 300;
+        this.canvas.height = 280;
     }
 
     renderHistory() {
         const wrap = document.getElementById('aviator-history');
         if (!wrap) return;
-        wrap.innerHTML = this.history.slice(-10).map(m => {
+        wrap.innerHTML = this.history.slice(-12).map(m => {
             const cls = m >= 10 ? 'badge-super' : (m >= 2 ? 'badge-high' : 'badge-low');
             return `<span class="aviator-badge ${cls}">${m.toFixed(2)}x</span>`;
         }).join('');
     }
 
     generateCrashPoint() {
-        const rand = Math.random();
-        if (rand < 0.05) return 1.00; // instant crash
-        if (rand < 0.5) return +(1.01 + Math.random() * 1.5).toFixed(2);
-        if (rand < 0.8) return +(2.0 + Math.random() * 3.0).toFixed(2);
-        if (rand < 0.95) return +(5.0 + Math.random() * 10.0).toFixed(2);
-        return +(15.0 + Math.random() * 35.0).toFixed(2);
+        // Authentic crash distribution with ~3% house edge
+        const r = Math.random();
+        if (r < 0.04) return 1.00;
+        const point = 0.97 / (1 - r);
+        return +Math.min(100, Math.max(1.01, point)).toFixed(2);
     }
 
     startWaitingRound() {
@@ -57,11 +66,17 @@ class AviatorGame {
         this.hasCashedOut = false;
         this.waitTimer = 5;
 
+        const multEl = document.getElementById('aviator-multiplier-text');
+        if (multEl) {
+            multEl.textContent = '1.00x';
+            multEl.style.color = '#fff';
+        }
+
         this.updateButtons();
         this.drawScene(0, 0, false);
 
         const statusEl = document.getElementById('aviator-status-text');
-        if (statusEl) statusEl.innerHTML = `<span style="color:#00e676;">NEXT ROUND IN <strong id="av-timer">${this.waitTimer}</strong>s</span>`;
+        if (statusEl) statusEl.innerHTML = `<span style="color:#00e676;">NEXT FLIGHT IN <strong id="av-timer">${this.waitTimer}</strong>s</span>`;
 
         if (this.waitInterval) clearInterval(this.waitInterval);
         this.waitInterval = setInterval(() => {
@@ -78,11 +93,16 @@ class AviatorGame {
 
     placeBet() {
         if (this.state !== 'WAITING') {
-            window.showToast("Wait for next round to bet!", "warning");
+            window.showToast("Wait for current flight to finish!", "warning");
             return;
         }
         if (this.hasBet) {
-            window.showToast("Bet already placed for this round!", "info");
+            // Allow cancelling bet during waiting phase
+            window.appState.addWallet(this.betAmount);
+            this.hasBet = false;
+            window.soundSystem.click();
+            this.updateButtons();
+            window.showToast("Bet cancelled & refunded!", "info");
             return;
         }
         if (window.appState.wallet < this.betAmount) {
@@ -94,7 +114,7 @@ class AviatorGame {
         this.hasBet = true;
         window.soundSystem.chip();
         this.updateButtons();
-        window.showToast(`Bet ₹${this.betAmount} placed on Aviator!`, 'success');
+        window.showToast(`Bet ₹${this.betAmount} placed! Takeoff soon...`, 'success');
     }
 
     cashOut() {
@@ -105,6 +125,9 @@ class AviatorGame {
         window.appState.addWallet(winAmount);
         window.soundSystem.win();
 
+        const multEl = document.getElementById('aviator-multiplier-text');
+        if (multEl) multEl.style.color = '#00e676';
+
         window.showToast(`🎉 Cashed out ₹${winAmount.toLocaleString()} at ${this.multiplier.toFixed(2)}x!`, 'success');
         this.updateButtons();
     }
@@ -113,30 +136,32 @@ class AviatorGame {
         this.state = 'FLYING';
         this.crashPoint = this.generateCrashPoint();
         this.startTime = performance.now();
+        this.resizeCanvas();
         this.updateButtons();
         window.soundSystem.cardFlip();
+
+        const statusEl = document.getElementById('aviator-status-text');
+        if (statusEl) statusEl.innerHTML = `<span style="color:#ffd700; font-weight:700;">✈️ IN FLIGHT</span>`;
 
         const animate = (time) => {
             if (this.state !== 'FLYING') return;
 
             const elapsedSec = (time - this.startTime) / 1000;
-            // Exponential multiplier curve: 1.00 + (elapsedSec ^ 1.6) * 0.4
-            this.multiplier = +(1.00 + Math.pow(elapsedSec, 1.45) * 0.45).toFixed(2);
+            this.multiplier = +(1.00 + Math.pow(elapsedSec, 1.45) * 0.42).toFixed(2);
 
             const multEl = document.getElementById('aviator-multiplier-text');
             if (multEl) multEl.textContent = `${this.multiplier.toFixed(2)}x`;
 
             const cashBtn = document.getElementById('aviator-cashout-btn');
             if (cashBtn && this.hasBet && !this.hasCashedOut) {
-                cashBtn.innerHTML = `CASH OUT<br>₹${Math.floor(this.betAmount * this.multiplier)}`;
+                cashBtn.innerHTML = `CASH OUT<br>₹${Math.floor(this.betAmount * this.multiplier).toLocaleString()}`;
             }
 
-            // Plane coordinates (start bottom-left, arc to top-right)
-            const progress = Math.min(1, elapsedSec / 10);
+            const progress = Math.min(1, elapsedSec / 9);
             const w = this.canvas.width;
             const h = this.canvas.height;
-            const px = 40 + (w - 100) * Math.min(1, progress * 1.2);
-            const py = (h - 40) - (h - 100) * Math.pow(progress, 1.6);
+            const px = 40 + (w - 90) * Math.min(1, progress * 1.15);
+            const py = (h - 35) - (h - 90) * Math.pow(progress, 1.4);
 
             this.drawScene(px, py, true);
 
@@ -156,6 +181,12 @@ class AviatorGame {
         cancelAnimationFrame(this.animFrame);
         window.soundSystem.lose();
 
+        const multEl = document.getElementById('aviator-multiplier-text');
+        if (multEl) {
+            multEl.textContent = `${this.crashPoint.toFixed(2)}x`;
+            multEl.style.color = '#ff3366';
+        }
+
         this.history.push(this.crashPoint);
         if (this.history.length > 20) this.history.shift();
         this.renderHistory();
@@ -171,7 +202,7 @@ class AviatorGame {
         this.hasCashedOut = false;
         this.updateButtons();
 
-        setTimeout(() => {
+        this.restartTimeout = setTimeout(() => {
             this.startWaitingRound();
         }, 3000);
     }
@@ -195,24 +226,22 @@ class AviatorGame {
         }
 
         if (isFlying) {
-            // Glowing flight curve
             ctx.beginPath();
-            ctx.moveTo(40, h - 40);
-            ctx.quadraticCurveTo(w * 0.4, h - 40, planeX, planeY);
+            ctx.moveTo(40, h - 35);
+            ctx.quadraticCurveTo(w * 0.4, h - 35, planeX, planeY);
             ctx.strokeStyle = '#e11d48';
             ctx.lineWidth = 4;
             ctx.stroke();
 
-            // Gradient fill under curve
-            ctx.lineTo(planeX, h - 40);
-            ctx.lineTo(40, h - 40);
+            ctx.lineTo(planeX, h - 35);
+            ctx.lineTo(40, h - 35);
             const grad = ctx.createLinearGradient(0, 0, 0, h);
             grad.addColorStop(0, 'rgba(225, 29, 72, 0.35)');
             grad.addColorStop(1, 'rgba(225, 29, 72, 0.0)');
             ctx.fillStyle = grad;
             ctx.fill();
 
-            // Draw Red Jet Plane
+            // Draw Jet Plane
             ctx.save();
             ctx.translate(planeX, planeY);
             ctx.rotate(-0.25);
@@ -224,11 +253,9 @@ class AviatorGame {
             ctx.lineTo(-15, 8);
             ctx.closePath();
             ctx.fill();
-            // Wing
             ctx.fillStyle = '#b71c1c';
             ctx.fillRect(-6, -14, 8, 28);
-            // Jet exhaust glow
-            ctx.fillStyle = 'rgba(255, 215, 0, 0.8)';
+            ctx.fillStyle = 'rgba(255, 215, 0, 0.85)';
             ctx.beginPath();
             ctx.arc(-16, 0, 4, 0, Math.PI * 2);
             ctx.fill();
@@ -242,7 +269,16 @@ class AviatorGame {
         if (!betBtn || !cashBtn) return;
 
         if (this.state === 'WAITING') {
-            betBtn.style.display = this.hasBet ? 'none' : 'inline-block';
+            betBtn.style.display = 'inline-block';
+            if (this.hasBet) {
+                betBtn.textContent = `CANCEL BET (₹${this.betAmount})`;
+                betBtn.style.background = 'linear-gradient(135deg, #ef4444, #b91c1c)';
+                betBtn.style.color = '#fff';
+            } else {
+                betBtn.textContent = `BET ₹${this.betAmount}`;
+                betBtn.style.background = 'linear-gradient(135deg, #ffd700, #ff9900)';
+                betBtn.style.color = '#000';
+            }
             cashBtn.style.display = 'none';
         } else if (this.state === 'FLYING') {
             betBtn.style.display = 'none';
@@ -256,6 +292,7 @@ class AviatorGame {
     destroy() {
         cancelAnimationFrame(this.animFrame);
         if (this.waitInterval) clearInterval(this.waitInterval);
+        if (this.restartTimeout) clearTimeout(this.restartTimeout);
     }
 }
 

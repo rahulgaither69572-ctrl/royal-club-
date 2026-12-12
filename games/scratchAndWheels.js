@@ -1,53 +1,95 @@
-// Scratch Game & Wheel Out Casino Games
+// Scratch Game & Wheel Out / Bonus Wheel Casino Games
 class ScratchGame {
     constructor() {
         this.ticketPrice = 100;
         this.isPlaying = false;
         this.tiles = [];
+        this.revealed = new Array(9).fill(false);
+        this.winningIndices = [];
         this.prizes = [
             { label: '₹200', val: 200 },
             { label: '₹500', val: 500 },
             { label: '₹1,000', val: 1000 },
             { label: '₹5,000', val: 5000 },
             { label: '₹25,000', val: 25000 },
-            { label: 'JACKPOT', val: 100000 }
+            { label: '₹1,00,000', val: 100000 }
         ];
     }
 
     init() {
-        this.newTicket();
+        this.preparePreviewTicket();
+        this.updateButtons();
+    }
+
+    setBet(amt) {
+        if (this.isPlaying) {
+            window.showToast("Finish current ticket first!", "warning");
+            return;
+        }
+        this.ticketPrice = amt;
+        this.updateButtons();
+    }
+
+    getScaledPrizes() {
+        const scale = this.ticketPrice / 100;
+        return this.prizes.map(p => {
+            const scaledVal = Math.max(10, Math.round(p.val * scale));
+            return {
+                val: scaledVal,
+                label: '₹' + scaledVal.toLocaleString()
+            };
+        });
+    }
+
+    preparePreviewTicket() {
+        this.isPlaying = false;
+        this.winningIndices = [];
+        this.revealed = new Array(9).fill(false);
+        const scaledPrizes = this.getScaledPrizes();
+        this.tiles = Array.from({ length: 9 }, (_, i) => scaledPrizes[i % scaledPrizes.length]);
+        this.renderTicket();
     }
 
     newTicket() {
-        this.isPlaying = false;
+        this.winningIndices = [];
+        const scaledPrizes = this.getScaledPrizes();
 
-        // Generate 9 tiles with high probability of matching 3
-        const isWin = Math.random() < 0.45;
-        let chosenWinningPrize = null;
-        if (isWin) {
-            chosenWinningPrize = this.prizes[Math.floor(Math.random() * (this.prizes.length - 1))];
-        }
-
+        // Fair ~38% win rate weighted toward smaller prizes
+        const isWin = Math.random() < 0.38;
         this.tiles = [];
+
         if (isWin) {
-            // 3 matching prize tiles
-            this.tiles.push(chosenWinningPrize, chosenWinningPrize, chosenWinningPrize);
+            const r = Math.random();
+            let prizeIdx = 0;
+            if (r < 0.45) prizeIdx = 0;       // 2x
+            else if (r < 0.75) prizeIdx = 1;  // 5x
+            else if (r < 0.90) prizeIdx = 2;  // 10x
+            else if (r < 0.97) prizeIdx = 3;  // 50x
+            else if (r < 0.995) prizeIdx = 4; // 250x
+            else prizeIdx = 5;                // 1000x
+
+            const chosen = scaledPrizes[prizeIdx];
+            this.tiles.push(chosen, chosen, chosen);
             while (this.tiles.length < 9) {
-                const other = this.prizes[Math.floor(Math.random() * this.prizes.length)];
-                this.tiles.push(other);
+                const other = scaledPrizes[Math.floor(Math.random() * scaledPrizes.length)];
+                if (other.val !== chosen.val && this.tiles.filter(t => t.val === other.val).length < 2) {
+                    this.tiles.push(other);
+                }
             }
         } else {
             while (this.tiles.length < 9) {
-                const p = this.prizes[Math.floor(Math.random() * this.prizes.length)];
-                // Ensure no 3 identical
+                const p = scaledPrizes[Math.floor(Math.random() * scaledPrizes.length)];
                 if (this.tiles.filter(t => t.val === p.val).length < 2) {
                     this.tiles.push(p);
                 }
             }
         }
 
-        // Shuffle tiles
-        this.tiles.sort(() => Math.random() - 0.5);
+        // Fisher-Yates shuffle
+        for (let i = this.tiles.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [this.tiles[i], this.tiles[j]] = [this.tiles[j], this.tiles[i]];
+        }
 
         this.revealed = new Array(9).fill(false);
         this.renderTicket();
@@ -62,20 +104,19 @@ class ScratchGame {
 
         window.appState.deductWallet(this.ticketPrice);
         window.soundSystem.chip();
-        this.isPlaying = true;
         this.newTicket();
         this.isPlaying = true;
+        this.updateButtons();
 
-        const buyBtn = document.getElementById('scratch-buy-btn');
-        const scratchAllBtn = document.getElementById('scratch-all-btn');
-        if (buyBtn) buyBtn.disabled = true;
-        if (scratchAllBtn) scratchAllBtn.disabled = false;
-
-        window.showToast("Ticket ready! Scratch the silver squares to match 3 prizes.", "info");
+        window.showToast("Ticket ready! Scratch the silver panels to match 3 prizes.", "info");
     }
 
     scratchTile(idx) {
-        if (!this.isPlaying || this.revealed[idx]) return;
+        if (!this.isPlaying) {
+            window.showToast("Click 'BUY TICKET' first to start!", "warning");
+            return;
+        }
+        if (this.revealed[idx]) return;
 
         this.revealed[idx] = true;
         window.soundSystem.cardFlip();
@@ -92,40 +133,63 @@ class ScratchGame {
     scratchAll() {
         if (!this.isPlaying) return;
         for (let i = 0; i < 9; i++) {
-            this.scratchTile(i);
+            if (!this.revealed[i]) {
+                this.revealed[i] = true;
+                const tileEl = document.getElementById(`scratch-cell-${i}`);
+                if (tileEl) {
+                    tileEl.className = 'scratch-cell scratched';
+                    tileEl.innerHTML = `<span class="scratch-prize">${this.tiles[i].label}</span>`;
+                }
+            }
         }
+        window.soundSystem.cardFlip();
+        this.checkScratchCompletion();
     }
 
     checkScratchCompletion() {
-        if (this.revealed.every(Boolean)) {
-            this.isPlaying = false;
-            const buyBtn = document.getElementById('scratch-buy-btn');
-            const scratchAllBtn = document.getElementById('scratch-all-btn');
-            if (buyBtn) buyBtn.disabled = false;
-            if (scratchAllBtn) scratchAllBtn.disabled = true;
+        if (!this.revealed.every(Boolean)) return;
 
-            // Count occurrences
-            const counts = {};
-            this.tiles.forEach(t => {
-                counts[t.val] = (counts[t.val] || 0) + 1;
-            });
+        this.isPlaying = false;
+        this.updateButtons();
 
-            let winPrize = null;
-            for (let val in counts) {
-                if (counts[val] >= 3) {
-                    winPrize = this.tiles.find(t => t.val == val);
-                    break;
+        const counts = {};
+        this.tiles.forEach(t => {
+            counts[t.val] = (counts[t.val] || 0) + 1;
+        });
+
+        let winPrize = null;
+        for (const val in counts) {
+            if (counts[val] >= 3) {
+                winPrize = this.tiles.find(t => t.val == val);
+                break;
+            }
+        }
+
+        if (winPrize) {
+            this.tiles.forEach((t, idx) => {
+                if (t.val === winPrize.val) {
+                    const el = document.getElementById(`scratch-cell-${idx}`);
+                    if (el) el.classList.add('scratch-win-cell');
                 }
-            }
+            });
+            window.appState.addWallet(winPrize.val);
+            window.soundSystem.win();
+            window.showToast(`🎉 MATCH 3! You won ${winPrize.label}!`, 'success');
+        } else {
+            window.soundSystem.lose();
+            window.showToast("No 3 matches this time! Buy another ticket.", "info");
+        }
+    }
 
-            if (winPrize) {
-                window.appState.addWallet(winPrize.val);
-                window.soundSystem.win();
-                window.showToast(`🎉 MATCH 3! Congratulations, you won ${winPrize.label}!`, 'success');
-            } else {
-                window.soundSystem.lose();
-                window.showToast("No 3 matches this time! Try another ticket.", "info");
-            }
+    updateButtons() {
+        const buyBtn = document.getElementById('scratch-buy-btn');
+        const scratchAllBtn = document.getElementById('scratch-all-btn');
+        if (buyBtn) {
+            buyBtn.disabled = this.isPlaying;
+            buyBtn.textContent = `BUY TICKET (₹${this.ticketPrice})`;
+        }
+        if (scratchAllBtn) {
+            scratchAllBtn.disabled = !this.isPlaying;
         }
     }
 
@@ -147,21 +211,63 @@ class WheelOutGame {
     constructor() {
         this.betAmount = 100;
         this.isSpinning = false;
+        this.currentRotation = 0;
+        this.spinTimeout = null;
+        // 10 visible segments with crisp labels and balanced casino weights
         this.segments = [
-            { mult: 2, color: '#3b82f6' },
-            { mult: 5, color: '#10b981' },
-            { mult: 1.5, color: '#6366f1' },
-            { mult: 10, color: '#f59e0b' },
-            { mult: 2, color: '#06b6d4' },
-            { mult: 20, color: '#ec4899' },
-            { mult: 1.2, color: '#64748b' },
-            { mult: 50, color: '#ffd700' },
-            { mult: 3, color: '#8b5cf6' },
-            { mult: 100, color: '#ef4444' }
+            { mult: 0,    label: '0x',   color: '#334155', weight: 22 },
+            { mult: 2,    label: '2x',   color: '#3b82f6', weight: 18 },
+            { mult: 0.5,  label: '0.5x', color: '#64748b', weight: 18 },
+            { mult: 5,    label: '5x',   color: '#10b981', weight: 8 },
+            { mult: 1.5,  label: '1.5x', color: '#6366f1', weight: 16 },
+            { mult: 10,   label: '10x',  color: '#f59e0b', textColor: '#000', weight: 4 },
+            { mult: 0,    label: '0x',   color: '#1e293b', weight: 10 },
+            { mult: 25,   label: '25x',  color: '#ec4899', weight: 2 },
+            { mult: 1.2,  label: '1.2x', color: '#8b5cf6', weight: 12 },
+            { mult: 50,   label: '50x',  color: '#ffd700', textColor: '#000', weight: 1 }
         ];
     }
 
-    init() {}
+    init() {
+        if (window.renderLabeledWheelSVG) {
+            window.renderLabeledWheelSVG('wheelout-disc', this.segments);
+        }
+        const wheelEl = document.getElementById('wheelout-disc');
+        if (wheelEl) {
+            wheelEl.style.transition = 'none';
+            wheelEl.style.transform = `rotate(${this.currentRotation}deg)`;
+        }
+        const resEl = document.getElementById('wheelout-result');
+        if (resEl) resEl.innerHTML = '<span style="color:#8e9bb4;">Select bet & spin the Bonus Wheel!</span>';
+        this.updateButtons();
+    }
+
+    setBet(amt) {
+        if (this.isSpinning) {
+            window.showToast("Wait for wheel to stop!", "warning");
+            return;
+        }
+        this.betAmount = amt;
+        this.updateButtons();
+    }
+
+    updateButtons() {
+        const spinBtn = document.getElementById('wheelout-spin-btn');
+        if (spinBtn) {
+            spinBtn.disabled = this.isSpinning;
+            spinBtn.textContent = `SPIN WHEEL (₹${this.betAmount})`;
+        }
+    }
+
+    pickWeightedIndex() {
+        const totalWeight = this.segments.reduce((acc, s) => acc + s.weight, 0);
+        let r = Math.random() * totalWeight;
+        for (let i = 0; i < this.segments.length; i++) {
+            r -= this.segments[i].weight;
+            if (r <= 0) return i;
+        }
+        return 0;
+    }
 
     spin() {
         if (this.isSpinning) return;
@@ -173,35 +279,56 @@ class WheelOutGame {
         window.appState.deductWallet(this.betAmount);
         window.soundSystem.chip();
         this.isSpinning = true;
+        this.updateButtons();
 
-        const spinBtn = document.getElementById('wheelout-spin-btn');
+        const resEl = document.getElementById('wheelout-result');
+        if (resEl) resEl.innerHTML = '<span style="color:#ffd700;">🎡 Spinning Wheel...</span>';
+
         const wheelEl = document.getElementById('wheelout-disc');
-        if (spinBtn) spinBtn.disabled = true;
-
-        const pickedIdx = Math.floor(Math.random() * this.segments.length);
+        const pickedIdx = this.pickWeightedIndex();
         const winSegment = this.segments[pickedIdx];
 
         const segAngle = 360 / this.segments.length;
-        const totalDeg = 360 * 6 + (pickedIdx * segAngle) + (segAngle / 2);
+        // Slice center relative to 12 o'clock clockwise
+        const sliceCenterFromTop = pickedIdx * segAngle + segAngle / 2;
+        const targetMod = (360 - (sliceCenterFromTop % 360)) % 360;
+        const currentMod = ((this.currentRotation % 360) + 360) % 360;
+        const deltaMod = (targetMod - currentMod + 360) % 360;
+        const jitter = (Math.random() - 0.5) * (segAngle * 0.4);
+
+        this.currentRotation += 360 * 6 + deltaMod + jitter;
 
         if (wheelEl) {
-            wheelEl.style.transition = 'transform 4s cubic-bezier(0.12, 0.9, 0.25, 1)';
-            wheelEl.style.transform = `rotate(${totalDeg}deg)`;
+            wheelEl.style.transition = 'transform 4s cubic-bezier(0.12, 0.9, 0.22, 1)';
+            wheelEl.style.transform = `rotate(${this.currentRotation}deg)`;
         }
 
-        setTimeout(() => {
+        this.spinTimeout = setTimeout(() => {
             this.isSpinning = false;
-            if (spinBtn) spinBtn.disabled = false;
+            this.updateButtons();
 
             const winAmount = Math.floor(this.betAmount * winSegment.mult);
-            window.appState.addWallet(winAmount);
-            window.soundSystem.win();
-
-            window.showToast(`🎡 Wheel stopped on ${winSegment.mult}x! Won ₹${winAmount.toLocaleString()}!`, 'success');
-        }, 4200);
+            if (winAmount > 0) {
+                window.appState.addWallet(winAmount);
+                window.soundSystem.win();
+                if (resEl) {
+                    resEl.innerHTML = `<span style="color:#00e676; font-weight:800;">🎯 Landed on ${winSegment.label} — Won ₹${winAmount.toLocaleString()}!</span>`;
+                }
+                window.showToast(`🎡 Wheel stopped on ${winSegment.label}! Won ₹${winAmount.toLocaleString()}!`, 'success');
+            } else {
+                window.soundSystem.lose();
+                if (resEl) {
+                    resEl.innerHTML = `<span style="color:#ff3366; font-weight:800;">🎯 Landed on 0x — Better luck next spin!</span>`;
+                }
+                window.showToast('🎡 Wheel landed on 0x! Try again.', 'info');
+            }
+        }, 4150);
     }
 
-    destroy() {}
+    destroy() {
+        if (this.spinTimeout) clearTimeout(this.spinTimeout);
+        this.isSpinning = false;
+    }
 }
 
 window.ScratchGame = ScratchGame;

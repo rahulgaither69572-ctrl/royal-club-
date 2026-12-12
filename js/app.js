@@ -214,13 +214,13 @@ function switchView(viewName) {
 }
 
 // Chip Selector Helper
-function setupChipButtons(gamePrefix, callback) {
+function setupChipButtons(gamePrefix, callback, defaultVal = 50) {
     const chips = [10, 50, 100, 500, 1000, 5000];
     const container = document.getElementById(`${gamePrefix}-chips`);
     if (!container) return;
 
     container.innerHTML = chips.map(c => `
-        <button class="chip-btn ${c === 50 ? 'active' : ''}" data-val="${c}">
+        <button class="chip-btn ${c === defaultVal ? 'active' : ''}" data-val="${c}">
             <div class="chip-inner">₹${c}</div>
         </button>
     `).join('');
@@ -235,6 +235,65 @@ function setupChipButtons(gamePrefix, callback) {
         });
     });
 }
+
+// Reusable Labeled Wheel SVG Renderer (aligns slice 0 starting at 12 o'clock clockwise)
+window.renderLabeledWheelSVG = function(containerId, segments) {
+    const el = document.getElementById(containerId);
+    if (!el || !segments || !segments.length) return;
+
+    const size = 300;
+    const cx = 150;
+    const cy = 150;
+    const r = 142;
+    const n = segments.length;
+    const segAngle = 360 / n;
+
+    let paths = '';
+    let labels = '';
+    let pegs = '';
+
+    for (let i = 0; i < n; i++) {
+        const startDeg = i * segAngle - 90;
+        const endDeg = (i + 1) * segAngle - 90;
+        const startRad = (startDeg * Math.PI) / 180;
+        const endRad = (endDeg * Math.PI) / 180;
+
+        const x1 = cx + r * Math.cos(startRad);
+        const y1 = cy + r * Math.sin(startRad);
+        const x2 = cx + r * Math.cos(endRad);
+        const y2 = cy + r * Math.sin(endRad);
+        const largeArc = segAngle > 180 ? 1 : 0;
+
+        const seg = segments[i];
+        paths += `<path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${seg.color}" stroke="#ffd700" stroke-width="2" />`;
+
+        // Label positioned radially inside slice
+        const midDeg = startDeg + segAngle / 2;
+        const midRad = (midDeg * Math.PI) / 180;
+        const textR = r * 0.64;
+        const tx = cx + textR * Math.cos(midRad);
+        const ty = cy + textR * Math.sin(midRad);
+        const textColor = seg.textColor || '#ffffff';
+        const fontSize = n >= 10 ? 13 : 15;
+
+        labels += `<text x="${tx.toFixed(2)}" y="${ty.toFixed(2)}" fill="${textColor}" font-size="${fontSize}" font-weight="900" font-family="Poppins, sans-serif" text-anchor="middle" dominant-baseline="central" transform="rotate(${midDeg + 90} ${tx.toFixed(2)} ${ty.toFixed(2)})" style="text-shadow: 0 1px 3px rgba(0,0,0,0.85);">${seg.label}</text>`;
+
+        // Rim peg on boundary
+        const px = cx + (r - 5) * Math.cos(startRad);
+        const py = cy + (r - 5) * Math.sin(startRad);
+        pegs += `<circle cx="${px.toFixed(2)}" cy="${py.toFixed(2)}" r="4" fill="#fff" stroke="#b45309" stroke-width="1.5" />`;
+    }
+
+    el.innerHTML = `
+        <svg viewBox="0 0 ${size} ${size}" width="100%" height="100%" style="display:block; border-radius:50%;">
+            ${paths}
+            ${labels}
+            ${pegs}
+            <circle cx="${cx}" cy="${cy}" r="24" fill="#121626" stroke="#ffd700" stroke-width="4" />
+            <text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="18">👑</text>
+        </svg>
+    `;
+};
 
 // Modals
 function openModal(id) {
@@ -256,32 +315,56 @@ function addDemoCash(amt) {
     closeModal('modal-deposit');
 }
 
-// Daily Spin Wheel
+// Daily Spin Wheel (with visible prize labels & exact top-pointer landing math)
+const DAILY_SPIN_SEGMENTS = [
+    { val: 200,   label: '₹200',    color: '#ef4444' },
+    { val: 500,   label: '₹500',    color: '#f59e0b', textColor: '#000' },
+    { val: 1000,  label: '₹1,000',  color: '#10b981' },
+    { val: 2000,  label: '₹2,000',  color: '#06b6d4', textColor: '#000' },
+    { val: 5000,  label: '₹5,000',  color: '#8b5cf6' },
+    { val: 10000, label: '₹10,000', color: '#ec4899' }
+];
 let isSpinning = false;
+let dailySpinRotation = 0;
+
 function spinWheel() {
     if (isSpinning) return;
     const wheel = document.getElementById('spin-disc');
+    const resEl = document.getElementById('daily-spin-result');
+    const btn = document.getElementById('daily-spin-btn');
     if (!wheel) return;
 
     isSpinning = true;
+    if (btn) btn.disabled = true;
+    if (resEl) resEl.innerHTML = '<span style="color:#ffd700;">🎡 Spinning... Good Luck!</span>';
     window.soundSystem.cardFlip();
 
-    const rewards = [200, 500, 1000, 2000, 5000, 10000];
-    const pickedIdx = Math.floor(Math.random() * rewards.length);
-    const winAmt = rewards[pickedIdx];
+    const n = DAILY_SPIN_SEGMENTS.length;
+    const segAngle = 360 / n;
+    const pickedIdx = Math.floor(Math.random() * n);
+    const winSeg = DAILY_SPIN_SEGMENTS[pickedIdx];
 
-    const deg = 360 * 5 + (pickedIdx * 60) + 30;
-    wheel.style.transition = 'transform 3.5s cubic-bezier(0.15, 0.9, 0.2, 1)';
-    wheel.style.transform = `rotate(${deg}deg)`;
+    // Align slice center directly under top pointer (12 o'clock)
+    const sliceCenterFromTop = pickedIdx * segAngle + segAngle / 2;
+    const targetMod = (360 - (sliceCenterFromTop % 360)) % 360;
+    const currentMod = ((dailySpinRotation % 360) + 360) % 360;
+    const deltaMod = (targetMod - currentMod + 360) % 360;
+    const jitter = (Math.random() - 0.5) * (segAngle * 0.4);
+
+    dailySpinRotation += 360 * 6 + deltaMod + jitter;
+    wheel.style.transition = 'transform 3.8s cubic-bezier(0.12, 0.9, 0.22, 1)';
+    wheel.style.transform = `rotate(${dailySpinRotation}deg)`;
 
     setTimeout(() => {
         isSpinning = false;
-        window.appState.addWallet(winAmt);
+        if (btn) btn.disabled = false;
+        window.appState.addWallet(winSeg.val);
         window.soundSystem.win();
-        window.showToast(`🎉 Lucky Spin Won ₹${winAmt.toLocaleString()} Chips!`, 'success');
-        wheel.style.transition = 'none';
-        wheel.style.transform = `rotate(${deg % 360}deg)`;
-    }, 3600);
+        if (resEl) {
+            resEl.innerHTML = `<span style="color:#00e676; font-weight:800;">🎯 Landed on ${winSeg.label}! Added to Wallet!</span>`;
+        }
+        window.showToast(`🎉 Lucky Spin stopped on ${winSeg.label}!`, 'success');
+    }, 3950);
 }
 
 // Category filter on dashboard - Fixed cross-browser event handling
@@ -362,9 +445,28 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Render labeled Daily Spin Wheel SVG
+    if (window.renderLabeledWheelSVG) {
+        window.renderLabeledWheelSVG('spin-disc', DAILY_SPIN_SEGMENTS);
+    }
+
     // Set up chip selectors for each game
-    setupChipButtons('dt', val => { if (window.dragonTigerGame) window.dragonTigerGame.selectedChip = val; });
-    setupChipButtons('color', val => { if (window.colorGame) window.colorGame.selectedChip = val; });
-    setupChipButtons('ab', val => { if (window.andarBaharGame) window.andarBaharGame.selectedChip = val; });
-    setupChipButtons('tp', val => { if (window.teenPattiGame) window.teenPattiGame.setBoot(val); });
+    setupChipButtons('dt', val => { if (window.dragonTigerGame) window.dragonTigerGame.selectedChip = val; }, 50);
+    setupChipButtons('color', val => { if (window.colorGame) window.colorGame.selectedChip = val; }, 50);
+    setupChipButtons('ab', val => { if (window.andarBaharGame) window.andarBaharGame.selectedChip = val; }, 50);
+    setupChipButtons('tp', val => { if (window.teenPattiGame) window.teenPattiGame.setBoot(val); }, 50);
+
+    // Chip selectors for new games (default ₹100, Fortune Gems ₹50)
+    setupChipButtons('aviator', val => { if (window.aviatorGame) window.aviatorGame.setBet(val); }, 100);
+    setupChipButtons('mines', val => { if (window.minesGame) window.minesGame.setBet(val); }, 100);
+    setupChipButtons('bm', val => { if (window.balloonManiaGame) window.balloonManiaGame.setBet(val); }, 100);
+    setupChipButtons('chicken', val => { if (window.chickenRoadGame) window.chickenRoadGame.setBet(val); }, 100);
+    setupChipButtons('fg', val => { if (window.fortuneGemsGame) window.fortuneGemsGame.setBet(val); }, 50);
+    setupChipButtons('tower', val => { if (window.towerRushGame) window.towerRushGame.setBet(val); }, 100);
+    setupChipButtons('limbo', val => { if (window.limboGame) window.limboGame.setBet(val); }, 100);
+    setupChipButtons('dice', val => { if (window.diceGame) window.diceGame.setBet(val); }, 100);
+    setupChipButtons('scratch', val => { if (window.scratchGame) window.scratchGame.setBet(val); }, 100);
+    setupChipButtons('wheelout', val => { if (window.wheelOutGame) window.wheelOutGame.setBet(val); }, 100);
+    setupChipButtons('tappy', val => { if (window.tappyBirdGame) window.tappyBirdGame.setBet(val); }, 100);
+    setupChipButtons('aim', val => { if (window.aimAndWinGame) window.aimAndWinGame.setBet(val); }, 100);
 });

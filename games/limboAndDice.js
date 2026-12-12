@@ -4,21 +4,38 @@ class LimboGame {
         this.betAmount = 100;
         this.targetMultiplier = 2.00;
         this.isRolling = false;
+        this.animInterval = null;
     }
 
     init() {
         this.updateWinChance();
+        this.updateButtons();
+    }
+
+    setBet(amt) {
+        if (this.isRolling) return;
+        this.betAmount = amt;
+        this.updateButtons();
     }
 
     setTarget(mult) {
-        this.targetMultiplier = Math.max(1.01, parseFloat(mult) || 1.01);
+        const val = parseFloat(mult);
+        this.targetMultiplier = isNaN(val) ? 1.01 : Math.min(1000, Math.max(1.01, val));
         this.updateWinChance();
     }
 
     updateWinChance() {
-        const chance = (99 / this.targetMultiplier).toFixed(2);
+        const chance = Math.min(98.02, 99 / this.targetMultiplier).toFixed(2);
         const chanceEl = document.getElementById('limbo-win-chance');
         if (chanceEl) chanceEl.textContent = `${chance}%`;
+    }
+
+    updateButtons() {
+        const rollBtn = document.getElementById('limbo-roll-btn');
+        if (rollBtn) {
+            rollBtn.disabled = this.isRolling;
+            rollBtn.textContent = `🚀 BET (₹${this.betAmount})`;
+        }
     }
 
     roll() {
@@ -31,34 +48,33 @@ class LimboGame {
         window.appState.deductWallet(this.betAmount);
         window.soundSystem.chip();
         this.isRolling = true;
+        this.updateButtons();
 
-        const rollBtn = document.getElementById('limbo-roll-btn');
         const numEl = document.getElementById('limbo-result-number');
-        if (rollBtn) rollBtn.disabled = true;
+        if (numEl) numEl.className = 'limbo-result';
 
-        // Animate counting numbers
         let count = 0;
-        const interval = setInterval(() => {
+        this.animInterval = setInterval(() => {
             count++;
-            const fakeNum = (Math.random() * this.targetMultiplier * 1.5).toFixed(2);
+            const fakeNum = (1 + Math.random() * this.targetMultiplier * 1.4).toFixed(2);
             if (numEl) numEl.textContent = `${fakeNum}x`;
             window.soundSystem.tick();
 
             if (count > 8) {
-                clearInterval(interval);
+                clearInterval(this.animInterval);
+                this.animInterval = null;
                 this.finalizeRoll();
             }
-        }, 60);
+        }, 55);
     }
 
     finalizeRoll() {
         this.isRolling = false;
-        const rollBtn = document.getElementById('limbo-roll-btn');
-        if (rollBtn) rollBtn.disabled = false;
+        this.updateButtons();
 
-        // True outcome generator with 1% house edge
-        const rand = Math.random();
-        const outcome = +(99 / (rand * 100)).toFixed(2);
+        // Fair Limbo curve (1% house edge, clamped safely 1.00 - 1000.00)
+        const rand = Math.max(0.00099, Math.random());
+        const outcome = +Math.min(1000, Math.max(1.00, 0.99 / rand)).toFixed(2);
 
         const numEl = document.getElementById('limbo-result-number');
         if (numEl) numEl.textContent = `${outcome.toFixed(2)}x`;
@@ -72,11 +88,14 @@ class LimboGame {
         } else {
             window.soundSystem.lose();
             if (numEl) numEl.className = 'limbo-result lose-glow';
-            window.showToast(`Missed! Generated ${outcome.toFixed(2)}x`, 'info');
+            window.showToast(`Missed! Rocket crashed at ${outcome.toFixed(2)}x`, 'info');
         }
     }
 
-    destroy() {}
+    destroy() {
+        if (this.animInterval) clearInterval(this.animInterval);
+        this.isRolling = false;
+    }
 }
 
 class DiceGame {
@@ -85,20 +104,36 @@ class DiceGame {
         this.sliderValue = 50;
         this.isRollOver = false;
         this.isRolling = false;
+        this.animInterval = null;
     }
 
     init() {
         this.updateStats();
+        this.updateButtons();
+    }
+
+    setBet(amt) {
+        if (this.isRolling) return;
+        this.betAmount = amt;
+        this.updateButtons();
     }
 
     setSlider(val) {
-        this.sliderValue = parseInt(val);
+        this.sliderValue = Math.min(98, Math.max(2, parseInt(val) || 50));
         this.updateStats();
     }
 
     toggleMode() {
         this.isRollOver = !this.isRollOver;
         this.updateStats();
+    }
+
+    updateButtons() {
+        const rollBtn = document.getElementById('dice-roll-btn');
+        if (rollBtn) {
+            rollBtn.disabled = this.isRolling;
+            rollBtn.textContent = `🎲 ROLL DICE (₹${this.betAmount})`;
+        }
     }
 
     updateStats() {
@@ -108,10 +143,12 @@ class DiceGame {
         const chanceEl = document.getElementById('dice-win-chance');
         const multEl = document.getElementById('dice-multiplier');
         const modeBtn = document.getElementById('dice-mode-btn');
+        const targetLabel = document.getElementById('dice-target-label');
 
         if (chanceEl) chanceEl.textContent = `${winChance}%`;
         if (multEl) multEl.textContent = `${multiplier}x`;
-        if (modeBtn) modeBtn.textContent = this.isRollOver ? 'Roll Over' : 'Roll Under';
+        if (modeBtn) modeBtn.textContent = this.isRollOver ? `Roll ≥ ${this.sliderValue}` : `Roll < ${this.sliderValue}`;
+        if (targetLabel) targetLabel.textContent = this.isRollOver ? `Win on ${this.sliderValue} - 99` : `Win on 0 - ${this.sliderValue - 1}`;
     }
 
     roll() {
@@ -124,35 +161,36 @@ class DiceGame {
         window.appState.deductWallet(this.betAmount);
         window.soundSystem.chip();
         this.isRolling = true;
+        this.updateButtons();
 
-        const rollBtn = document.getElementById('dice-roll-btn');
         const diceValEl = document.getElementById('dice-result-value');
-        if (rollBtn) rollBtn.disabled = true;
+        if (diceValEl) diceValEl.className = 'dice-result';
 
         let spins = 0;
-        const interval = setInterval(() => {
+        this.animInterval = setInterval(() => {
             spins++;
             const randVal = Math.floor(Math.random() * 100);
             if (diceValEl) diceValEl.textContent = randVal;
             window.soundSystem.tick();
 
             if (spins > 10) {
-                clearInterval(interval);
+                clearInterval(this.animInterval);
+                this.animInterval = null;
                 this.finalizeDiceRoll();
             }
-        }, 50);
+        }, 45);
     }
 
     finalizeDiceRoll() {
         this.isRolling = false;
-        const rollBtn = document.getElementById('dice-roll-btn');
-        if (rollBtn) rollBtn.disabled = false;
+        this.updateButtons();
 
+        // 0..99 (100 outcomes): Under => 0..(slider-1) [slider outcomes], Over => slider..99 [100-slider outcomes]
         const resultVal = Math.floor(Math.random() * 100);
         const diceValEl = document.getElementById('dice-result-value');
         if (diceValEl) diceValEl.textContent = resultVal;
 
-        const won = this.isRollOver ? (resultVal > this.sliderValue) : (resultVal < this.sliderValue);
+        const won = this.isRollOver ? (resultVal >= this.sliderValue) : (resultVal < this.sliderValue);
         const winChance = this.isRollOver ? (100 - this.sliderValue) : this.sliderValue;
         const multiplier = +(98.5 / winChance).toFixed(2);
 
@@ -165,11 +203,14 @@ class DiceGame {
         } else {
             window.soundSystem.lose();
             if (diceValEl) diceValEl.className = 'dice-result lose-glow';
-            window.showToast(`Rolled ${resultVal}. Better luck next roll!`, 'info');
+            window.showToast(`Rolled ${resultVal}. Try next roll!`, 'info');
         }
     }
 
-    destroy() {}
+    destroy() {
+        if (this.animInterval) clearInterval(this.animInterval);
+        this.isRolling = false;
+    }
 }
 
 window.LimboGame = LimboGame;

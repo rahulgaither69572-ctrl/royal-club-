@@ -1407,37 +1407,32 @@ body {
 
 .wheel-frame {
     position: relative;
-    width: 220px;
-    height: 220px;
+    width: 240px;
+    height: 240px;
 }
 
 .wheel-pointer {
     position: absolute;
-    top: -10px;
+    top: -12px;
     left: 50%;
     transform: translateX(-50%);
     width: 0;
     height: 0;
-    border-left: 14px solid transparent;
-    border-right: 14px solid transparent;
-    border-top: 22px solid #ff3366;
-    z-index: 10;
+    border-left: 15px solid transparent;
+    border-right: 15px solid transparent;
+    border-top: 26px solid #ff3366;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.9));
+    z-index: 20;
 }
 
 .wheel-disc {
     width: 100%;
     height: 100%;
     border-radius: 50%;
-    border: 6px solid #ffd700;
-    background: conic-gradient(
-        #ef4444 0deg 60deg,
-        #f59e0b 60deg 120deg,
-        #10b981 120deg 180deg,
-        #06b6d4 180deg 240deg,
-        #8b5cf6 240deg 300deg,
-        #ec4899 300deg 360deg
-    );
-    box-shadow: 0 0 25px rgba(255, 215, 0, 0.4);
+    border: 5px solid #ffd700;
+    background: #121626;
+    box-shadow: 0 0 28px rgba(255, 215, 0, 0.45);
+    overflow: hidden;
 }
 
 .btn-spin-now {
@@ -1974,33 +1969,54 @@ body {
     font-weight: 900;
 }
 
+.scratch-cell.scratch-win-cell {
+    background: radial-gradient(circle, #065f46, #022c22);
+    border-color: #00e676;
+    color: #00e676;
+    box-shadow: 0 0 18px rgba(0, 230, 118, 0.65);
+    animation: pulse 0.9s infinite alternate;
+}
+
+.slot-reel-cell.slot-win-cell {
+    border: 2px solid #ffd700;
+    background: radial-gradient(circle, #713f12, #27272a);
+    box-shadow: 0 0 18px rgba(255, 215, 0, 0.75);
+    transform: scale(1.06);
+}
+
+.rummy-card.joker-highlight {
+    border: 2px solid #ffd700;
+    background: #fffbeb;
+}
+
 /* ================= WHEEL OUT ================= */
 .wheelout-container {
     display: flex;
     flex-direction: column;
     align-items: center;
-    margin: 20px 0;
+    margin: 20px auto;
     position: relative;
+    width: 260px;
+    height: 260px;
 }
 
 .wheelout-wheel {
-    width: 240px;
-    height: 240px;
+    width: 260px;
+    height: 260px;
     border-radius: 50%;
-    border: 6px solid #ffd700;
-    background: conic-gradient(
-        #3b82f6 0deg 36deg,
-        #10b981 36deg 72deg,
-        #6366f1 72deg 108deg,
-        #f59e0b 108deg 144deg,
-        #06b6d4 144deg 180deg,
-        #ec4899 180deg 216deg,
-        #64748b 216deg 252deg,
-        #ffd700 252deg 288deg,
-        #8b5cf6 288deg 324deg,
-        #ef4444 324deg 360deg
-    );
-    box-shadow: 0 0 30px rgba(255, 215, 0, 0.4);
+    border: 5px solid #ffd700;
+    background: #121626;
+    box-shadow: 0 0 32px rgba(255, 215, 0, 0.45);
+    overflow: hidden;
+}
+
+.arrow-impact-marker {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 22px;
+    pointer-events: none;
+    animation: floatUpFade 0.7s forwards;
+    z-index: 10;
 }
 
 /* ================= AIM AND WIN / TARGET ARENA ================= */

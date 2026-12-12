@@ -1,13 +1,12 @@
-// 5x5 Grid Mines Betting Game
+// 5x5 Grid Mines Betting Game (Exact Combinatorics Multipliers)
 class MinesGame {
     constructor() {
         this.gridSize = 25;
         this.mineCount = 3;
         this.betAmount = 100;
         this.isPlaying = false;
-        this.mines = []; // indices of mines
-        this.revealed = []; // indices of revealed gems
-        this.multipliers = [1.15, 1.35, 1.62, 1.98, 2.45, 3.10, 4.05, 5.45, 7.60, 11.20, 18.00, 32.00];
+        this.mines = [];
+        this.revealed = [];
     }
 
     init() {
@@ -17,12 +16,15 @@ class MinesGame {
 
     setMineCount(count) {
         if (this.isPlaying) return;
-        this.mineCount = parseInt(count);
+        this.mineCount = Math.min(24, Math.max(1, parseInt(count) || 3));
         this.updateStats();
     }
 
     setBet(amt) {
-        if (this.isPlaying) return;
+        if (this.isPlaying) {
+            window.showToast("Finish or Cash Out current round first!", "warning");
+            return;
+        }
         this.betAmount = amt;
         this.updateStats();
     }
@@ -41,7 +43,6 @@ class MinesGame {
         this.revealed = [];
         this.mines = [];
 
-        // Distribute mines randomly
         while (this.mines.length < this.mineCount) {
             const idx = Math.floor(Math.random() * this.gridSize);
             if (!this.mines.includes(idx)) {
@@ -51,18 +52,17 @@ class MinesGame {
 
         this.renderGrid();
         this.updateStats();
-        window.showToast("Mines round started! Click tiles to find gems.", "info");
+        window.showToast(`Mines started (${this.mineCount} Mines)! Tap tiles for Gems.`, "info");
     }
 
     clickTile(idx) {
         if (!this.isPlaying || this.revealed.includes(idx)) return;
 
         if (this.mines.includes(idx)) {
-            // Hit a mine!
             window.soundSystem.lose();
             this.gameOver(false, idx);
+            window.showToast("💥 BOOM! Hit a hidden mine!", "error");
         } else {
-            // Found a gem!
             this.revealed.push(idx);
             window.soundSystem.win();
 
@@ -74,18 +74,32 @@ class MinesGame {
 
             this.updateStats();
 
-            // All safe tiles found
             if (this.revealed.length === this.gridSize - this.mineCount) {
                 this.cashOut();
             }
         }
     }
 
-    getCurrentMultiplier() {
-        if (this.revealed.length === 0) return 1.00;
-        const baseMult = (this.gridSize / (this.gridSize - this.mineCount));
-        const mult = Math.pow(baseMult, this.revealed.length) * 0.98;
+    // Exact fair combinatorics formula with 2% house edge
+    calcMultiplierForCount(gemsFound) {
+        if (gemsFound <= 0) return 1.00;
+        let mult = 0.98;
+        for (let i = 0; i < gemsFound; i++) {
+            const remainingTiles = this.gridSize - i;
+            const remainingSafe = (this.gridSize - this.mineCount) - i;
+            if (remainingSafe <= 0) break;
+            mult *= (remainingTiles / remainingSafe);
+        }
         return +mult.toFixed(2);
+    }
+
+    getCurrentMultiplier() {
+        return this.calcMultiplierForCount(this.revealed.length);
+    }
+
+    getNextMultiplier() {
+        if (this.revealed.length >= this.gridSize - this.mineCount) return this.getCurrentMultiplier();
+        return this.calcMultiplierForCount(this.revealed.length + 1);
     }
 
     cashOut() {
@@ -103,7 +117,6 @@ class MinesGame {
     gameOver(won, explodedIdx = null) {
         this.isPlaying = false;
 
-        // Reveal all tiles
         for (let i = 0; i < this.gridSize; i++) {
             const tileEl = document.getElementById(`mine-tile-${i}`);
             if (!tileEl) continue;
@@ -122,17 +135,25 @@ class MinesGame {
 
     updateStats() {
         const mult = this.getCurrentMultiplier();
+        const nextMult = this.getNextMultiplier();
         const winAmt = Math.floor(this.betAmount * mult);
 
         const multEl = document.getElementById('mines-current-mult');
+        const nextEl = document.getElementById('mines-next-mult');
         const profitEl = document.getElementById('mines-current-profit');
         const startBtn = document.getElementById('mines-start-btn');
         const cashBtn = document.getElementById('mines-cashout-btn');
+        const mineSelect = document.getElementById('mines-count-select');
 
         if (multEl) multEl.textContent = `${mult.toFixed(2)}x`;
+        if (nextEl) nextEl.textContent = `${nextMult.toFixed(2)}x`;
         if (profitEl) profitEl.textContent = `₹${winAmt.toLocaleString()}`;
+        if (mineSelect) mineSelect.disabled = this.isPlaying;
 
-        if (startBtn) startBtn.style.display = this.isPlaying ? 'none' : 'inline-block';
+        if (startBtn) {
+            startBtn.style.display = this.isPlaying ? 'none' : 'inline-block';
+            startBtn.textContent = `START GAME (₹${this.betAmount})`;
+        }
         if (cashBtn) {
             cashBtn.style.display = this.isPlaying ? 'inline-block' : 'none';
             cashBtn.disabled = this.revealed.length === 0;

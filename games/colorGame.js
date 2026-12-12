@@ -2,19 +2,20 @@
 class ColorPredictionGame {
     constructor() {
         this.timer = 30;
-        this.period = 20261122045;
+        this.period = 20261204045;
         this.selectedChip = 50;
-        this.currentBets = []; // { type: 'color'|'number', value: 'green'|'red'|'violet'|number, amount: 50 }
+        this.currentBets = [];
         this.interval = null;
+        this.modalTimeout = null;
         this.history = [
-            { period: 20261122044, number: 7, colors: ['green'], size: 'Big' },
-            { period: 20261122043, number: 2, colors: ['red'], size: 'Small' },
-            { period: 20261122042, number: 0, colors: ['red', 'violet'], size: 'Small' },
-            { period: 20261122041, number: 8, colors: ['red'], size: 'Big' },
-            { period: 20261122040, number: 5, colors: ['green', 'violet'], size: 'Big' },
-            { period: 20261122039, number: 3, colors: ['green'], size: 'Small' },
-            { period: 20261122038, number: 6, colors: ['red'], size: 'Big' },
-            { period: 20261122037, number: 1, colors: ['green'], size: 'Small' },
+            { period: 20261204044, number: 7, colors: ['green'], size: 'Big' },
+            { period: 20261204043, number: 2, colors: ['red'], size: 'Small' },
+            { period: 20261204042, number: 0, colors: ['red', 'violet'], size: 'Small' },
+            { period: 20261204041, number: 8, colors: ['red'], size: 'Big' },
+            { period: 20261204040, number: 5, colors: ['green', 'violet'], size: 'Big' },
+            { period: 20261204039, number: 3, colors: ['green'], size: 'Small' },
+            { period: 20261204038, number: 6, colors: ['red'], size: 'Big' },
+            { period: 20261204037, number: 1, colors: ['green'], size: 'Small' },
         ];
     }
 
@@ -58,7 +59,7 @@ class ColorPredictionGame {
 
     placeBet(type, value) {
         if (this.timer <= 5) {
-            window.showToast("Betting closed for this round! Wait for next round.", "warning");
+            window.showToast("Betting closed for last 5s! Wait for next round.", "warning");
             return;
         }
         if (window.appState.wallet < this.selectedChip) {
@@ -81,7 +82,6 @@ class ColorPredictionGame {
     }
 
     resolveRound() {
-        // Draw result number 0-9
         const resultNum = Math.floor(Math.random() * 10);
         let colors = [];
         if (resultNum === 0) colors = ['red', 'violet'];
@@ -101,7 +101,6 @@ class ColorPredictionGame {
         this.history.unshift(roundResult);
         if (this.history.length > 20) this.history.pop();
 
-        // Calculate payout for current user bets
         let totalWin = 0;
         this.currentBets.forEach(bet => {
             if (bet.type === 'color') {
@@ -119,8 +118,7 @@ class ColorPredictionGame {
             }
         });
 
-        // Show Dialog/Popup with animation
-        this.showRoundResultModal(roundResult, totalWin);
+        this.showRoundResultModal(roundResult, Math.floor(totalWin));
 
         if (totalWin > 0) {
             window.appState.addWallet(totalWin);
@@ -129,7 +127,6 @@ class ColorPredictionGame {
             window.soundSystem.lose();
         }
 
-        // Advance Period
         this.period++;
         this.currentBets = [];
         this.renderHistory();
@@ -152,13 +149,16 @@ class ColorPredictionGame {
         if (winEl) {
             if (win > 0) {
                 winEl.innerHTML = `<span style="color:#00ff88; font-weight:bold;">🎉 Congratulations! Won: ₹${win.toLocaleString()}</span>`;
+            } else if (this.currentBets.length > 0) {
+                winEl.innerHTML = `<span style="color:#ff8a80;">No win this round. Try next period!</span>`;
             } else {
-                winEl.innerHTML = `<span style="color:#aaa;">Next time good luck!</span>`;
+                winEl.innerHTML = `<span style="color:#aaa;">Result: ${res.size} (${res.number})</span>`;
             }
         }
 
         modal.classList.add('active');
-        setTimeout(() => modal.classList.remove('active'), 3500);
+        if (this.modalTimeout) clearTimeout(this.modalTimeout);
+        this.modalTimeout = setTimeout(() => modal.classList.remove('active'), 3200);
     }
 
     renderHistory() {
@@ -177,6 +177,13 @@ class ColorPredictionGame {
         }).join('');
     }
 
+    getBadgeClass(bet) {
+        if (bet.type === 'color') return `bg-${bet.value}`;
+        const n = parseInt(bet.value);
+        if (n === 0 || n === 5) return 'bg-violet';
+        return [1, 3, 7, 9].includes(n) ? 'bg-green' : 'bg-red';
+    }
+
     renderBetHistory() {
         const container = document.getElementById('color-mybets-list');
         if (!container) return;
@@ -184,9 +191,9 @@ class ColorPredictionGame {
             container.innerHTML = `<div class="empty-bet-hint">No bets placed in this round yet.</div>`;
             return;
         }
-        container.innerHTML = this.currentBets.map((b, i) => `
+        container.innerHTML = this.currentBets.map(b => `
             <div class="bet-chip-row">
-                <span class="bet-label-badge bg-${b.value}">${b.value.toString().toUpperCase()}</span>
+                <span class="bet-label-badge ${this.getBadgeClass(b)}">${b.type === 'number' ? '#' : ''}${b.value.toString().toUpperCase()}</span>
                 <span class="bet-amt">₹${b.amount}</span>
             </div>
         `).join('');
@@ -194,6 +201,9 @@ class ColorPredictionGame {
 
     destroy() {
         if (this.interval) clearInterval(this.interval);
+        if (this.modalTimeout) clearTimeout(this.modalTimeout);
+        const modal = document.getElementById('color-result-modal');
+        if (modal) modal.classList.remove('active');
     }
 }
 

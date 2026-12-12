@@ -1,4 +1,4 @@
-// Andar Bahar Game Logic
+// Andar Bahar Game Logic (Authentic Red/Black First-Deal Rule)
 class AndarBaharGame {
     constructor() {
         this.state = 'BETTING'; // 'BETTING', 'DEALING', 'FINISHED'
@@ -33,12 +33,18 @@ class AndarBaharGame {
             });
         });
 
-        // Shuffle deck
         for (let i = deck.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [deck[i], deck[j]] = [deck[j], deck[i]];
         }
         return deck;
+    }
+
+    getFirstDealSide() {
+        if (!this.jokerCard) return 'andar';
+        // Traditional rule: Black suit starts on Andar, Red suit starts on Bahar
+        const isBlack = this.jokerCard.suit === '♠' || this.jokerCard.suit === '♣';
+        return isBlack ? 'andar' : 'bahar';
     }
 
     newRound() {
@@ -53,7 +59,8 @@ class AndarBaharGame {
         this.renderJoker();
         this.renderPiles();
         this.updateBetLabels();
-        this.setStatus("Place your bets on ANDAR or BAHAR!");
+        const firstSide = this.getFirstDealSide().toUpperCase();
+        this.setStatus(`Joker ${this.jokerCard.val.name}${this.jokerCard.suit} (First deal: ${firstSide}) — Place your bets!`);
 
         const dealBtn = document.getElementById('ab-deal-btn');
         if (dealBtn) {
@@ -105,8 +112,8 @@ class AndarBaharGame {
             dealBtn.textContent = 'Dealing...';
         }
 
-        let nextSide = 'andar';
-        this.setStatus("Cards dealing underway...");
+        let nextSide = this.getFirstDealSide();
+        this.setStatus(`Dealing started on ${nextSide.toUpperCase()}...`);
 
         this.dealInterval = setInterval(() => {
             if (this.deck.length === 0) {
@@ -134,7 +141,7 @@ class AndarBaharGame {
                 }
                 nextSide = 'andar';
             }
-        }, 500);
+        }, 480);
     }
 
     endRound(winner) {
@@ -145,10 +152,12 @@ class AndarBaharGame {
         this.renderHistory();
 
         let winAmount = 0;
+        const isFirstSideWinner = (winner.toLowerCase() === this.getFirstDealSide());
+        // Standard payout: 1.90x if won on first-dealt side, 2.00x on second side
         if (winner === 'ANDAR' && this.myBets.andar > 0) {
-            winAmount = Math.floor(this.myBets.andar * 1.95);
+            winAmount = Math.floor(this.myBets.andar * (isFirstSideWinner ? 1.90 : 2.00));
         } else if (winner === 'BAHAR' && this.myBets.bahar > 0) {
-            winAmount = Math.floor(this.myBets.bahar * 2.0);
+            winAmount = Math.floor(this.myBets.bahar * (isFirstSideWinner ? 1.90 : 2.00));
         }
 
         if (winAmount > 0) {

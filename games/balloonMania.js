@@ -1,4 +1,4 @@
-// Balloon Mania Game
+// Balloon Mania Game (Supports Click & Hold Auto-Pump)
 class BalloonManiaGame {
     constructor() {
         this.betAmount = 100;
@@ -7,22 +7,41 @@ class BalloonManiaGame {
         this.isPumping = false;
         this.hasBurst = false;
         this.hasCashedOut = false;
-        this.pumpInterval = null;
+        this.holdInterval = null;
+        this.resetTimeout = null;
     }
 
     init() {
         this.resetBalloon();
     }
 
+    setBet(amt) {
+        if (this.isPumping) {
+            window.showToast("Cash out or finish this balloon first!", "warning");
+            return;
+        }
+        this.betAmount = amt;
+        this.updatePumpLabel();
+    }
+
     generateBurstPoint() {
-        const rand = Math.random();
-        if (rand < 0.1) return 1.10;
-        if (rand < 0.5) return +(1.15 + Math.random() * 1.5).toFixed(2);
-        if (rand < 0.8) return +(2.5 + Math.random() * 4.0).toFixed(2);
-        return +(6.0 + Math.random() * 15.0).toFixed(2);
+        const r = Math.random();
+        if (r < 0.08) return 1.15;
+        const point = 0.97 / (1 - r);
+        return +Math.min(50, Math.max(1.20, point)).toFixed(2);
+    }
+
+    updatePumpLabel() {
+        const pumpBtn = document.getElementById('bm-pump-btn');
+        if (pumpBtn && !this.isPumping) {
+            pumpBtn.innerHTML = `💨 PUMP BALLOON (₹${this.betAmount})`;
+        } else if (pumpBtn && this.isPumping) {
+            pumpBtn.innerHTML = `💨 PUMP MORE!`;
+        }
     }
 
     resetBalloon() {
+        this.stopHold();
         this.multiplier = 1.00;
         this.isPumping = false;
         this.hasBurst = false;
@@ -39,7 +58,30 @@ class BalloonManiaGame {
         const pumpBtn = document.getElementById('bm-pump-btn');
         const cashBtn = document.getElementById('bm-cash-btn');
         if (pumpBtn) pumpBtn.disabled = false;
-        if (cashBtn) cashBtn.disabled = true;
+        if (cashBtn) {
+            cashBtn.disabled = true;
+            cashBtn.innerHTML = 'CASH OUT';
+        }
+        this.updatePumpLabel();
+    }
+
+    startHold() {
+        this.startPump();
+        this.stopHold();
+        this.holdInterval = setInterval(() => {
+            if (!this.hasBurst && !this.hasCashedOut) {
+                this.pumpStep();
+            } else {
+                this.stopHold();
+            }
+        }, 280);
+    }
+
+    stopHold() {
+        if (this.holdInterval) {
+            clearInterval(this.holdInterval);
+            this.holdInterval = null;
+        }
     }
 
     startPump() {
@@ -53,6 +95,7 @@ class BalloonManiaGame {
             window.appState.deductWallet(this.betAmount);
             window.soundSystem.chip();
             this.isPumping = true;
+            this.updatePumpLabel();
         }
 
         const cashBtn = document.getElementById('bm-cash-btn');
@@ -62,31 +105,31 @@ class BalloonManiaGame {
     }
 
     pumpStep() {
-        if (this.hasBurst || this.hasCashedOut) return;
+        if (!this.isPumping || this.hasBurst || this.hasCashedOut) return;
 
         window.soundSystem.tick();
-        this.multiplier = +(this.multiplier + 0.15 + Math.random() * 0.1).toFixed(2);
+        this.multiplier = +(this.multiplier + 0.14 + Math.random() * 0.08).toFixed(2);
 
         const b = document.getElementById('balloon-visual');
         const multDisplay = document.getElementById('bm-mult-display');
         const cashBtn = document.getElementById('bm-cash-btn');
 
         if (b) {
-            const scale = Math.min(2.8, 1 + (this.multiplier - 1) * 0.35);
+            const scale = Math.min(2.6, 1 + (this.multiplier - 1) * 0.3);
             b.style.transform = `scale(${scale})`;
-            if (this.multiplier > 4.0) b.classList.add('balloon-danger');
+            if (this.multiplier > 3.5) b.classList.add('balloon-danger');
         }
 
         if (multDisplay) multDisplay.textContent = `${this.multiplier.toFixed(2)}x`;
-        if (cashBtn) cashBtn.innerHTML = `CASH OUT<br>₹${Math.floor(this.betAmount * this.multiplier)}`;
+        if (cashBtn) cashBtn.innerHTML = `CASH OUT<br>₹${Math.floor(this.betAmount * this.multiplier).toLocaleString()}`;
 
-        // Check if burst point reached
         if (this.multiplier >= this.burstPoint) {
             this.burstBalloon();
         }
     }
 
     burstBalloon() {
+        this.stopHold();
         this.hasBurst = true;
         this.isPumping = false;
         window.soundSystem.lose();
@@ -104,14 +147,15 @@ class BalloonManiaGame {
 
         window.showToast(`Balloon popped at ${this.multiplier.toFixed(2)}x!`, 'error');
 
-        setTimeout(() => {
+        this.resetTimeout = setTimeout(() => {
             this.resetBalloon();
-        }, 2500);
+        }, 2300);
     }
 
     cashOut() {
         if (!this.isPumping || this.hasBurst || this.hasCashedOut) return;
 
+        this.stopHold();
         this.hasCashedOut = true;
         this.isPumping = false;
         const winAmount = Math.floor(this.betAmount * this.multiplier);
@@ -125,13 +169,14 @@ class BalloonManiaGame {
         if (pumpBtn) pumpBtn.disabled = true;
         if (cashBtn) cashBtn.disabled = true;
 
-        setTimeout(() => {
+        this.resetTimeout = setTimeout(() => {
             this.resetBalloon();
-        }, 2200);
+        }, 2000);
     }
 
     destroy() {
-        if (this.pumpInterval) clearInterval(this.pumpInterval);
+        this.stopHold();
+        if (this.resetTimeout) clearTimeout(this.resetTimeout);
     }
 }
 
