@@ -5,11 +5,21 @@ class LimboGame {
         this.targetMultiplier = 2.00;
         this.isRolling = false;
         this.animInterval = null;
+        this.history = [];
     }
 
     init() {
         this.updateWinChance();
         this.updateButtons();
+        this.renderHistory();
+    }
+
+    renderHistory() {
+        const el = document.getElementById('limbo-history');
+        if (!el) return;
+        el.innerHTML = this.history.slice(0, 10).map(item =>
+            `<span class="aviator-badge ${item.won ? 'badge-high' : 'badge-low'}" style="${item.won ? 'border-color:#00e676;color:#00e676;' : 'border-color:#ef4444;color:#ff8a80;'}">${item.val}x</span>`
+        ).join('');
     }
 
     setBet(amt) {
@@ -73,20 +83,28 @@ class LimboGame {
         this.updateButtons();
 
         // Fair Limbo curve (1% house edge, clamped safely 1.00 - 1000.00)
-        const rand = Math.max(0.00099, Math.random());
+        const raw = window.fairnessEngine ? window.fairnessEngine.nextFloat('limbo') : Math.random();
+        const rand = Math.max(0.00099, raw);
         const outcome = +Math.min(1000, Math.max(1.00, 0.99 / rand)).toFixed(2);
 
         const numEl = document.getElementById('limbo-result-number');
         if (numEl) numEl.textContent = `${outcome.toFixed(2)}x`;
 
-        if (outcome >= this.targetMultiplier) {
+        const won = outcome >= this.targetMultiplier;
+        this.history.unshift({ val: outcome.toFixed(2), won });
+        if (this.history.length > 12) this.history.pop();
+        this.renderHistory();
+
+        if (won) {
             const winAmount = Math.floor(this.betAmount * this.targetMultiplier);
             window.appState.addWallet(winAmount);
             window.soundSystem.win();
+            if (window.fairnessEngine) window.fairnessEngine.recordBet('Limbo', this.betAmount, this.targetMultiplier, winAmount);
             if (numEl) numEl.className = 'limbo-result win-glow';
             window.showToast(`🚀 Target HIT! Won ₹${winAmount.toLocaleString()} at ${this.targetMultiplier}x!`, 'success');
         } else {
             window.soundSystem.lose();
+            if (window.fairnessEngine) window.fairnessEngine.recordBet('Limbo', this.betAmount, 0, 0);
             if (numEl) numEl.className = 'limbo-result lose-glow';
             window.showToast(`Missed! Rocket crashed at ${outcome.toFixed(2)}x`, 'info');
         }
@@ -105,11 +123,21 @@ class DiceGame {
         this.isRollOver = false;
         this.isRolling = false;
         this.animInterval = null;
+        this.history = [];
     }
 
     init() {
         this.updateStats();
         this.updateButtons();
+        this.renderHistory();
+    }
+
+    renderHistory() {
+        const el = document.getElementById('dice-history');
+        if (!el) return;
+        el.innerHTML = this.history.slice(0, 10).map(item =>
+            `<span class="aviator-badge ${item.won ? 'badge-high' : 'badge-low'}" style="${item.won ? 'border-color:#00e676;color:#00e676;' : 'border-color:#ef4444;color:#ff8a80;'}">${item.val}</span>`
+        ).join('');
     }
 
     setBet(amt) {
@@ -186,7 +214,8 @@ class DiceGame {
         this.updateButtons();
 
         // 0..99 (100 outcomes): Under => 0..(slider-1) [slider outcomes], Over => slider..99 [100-slider outcomes]
-        const resultVal = Math.floor(Math.random() * 100);
+        const raw = window.fairnessEngine ? window.fairnessEngine.nextFloat('dice') : Math.random();
+        const resultVal = Math.floor(raw * 100);
         const diceValEl = document.getElementById('dice-result-value');
         if (diceValEl) diceValEl.textContent = resultVal;
 
@@ -194,14 +223,20 @@ class DiceGame {
         const winChance = this.isRollOver ? (100 - this.sliderValue) : this.sliderValue;
         const multiplier = +(98.5 / winChance).toFixed(2);
 
+        this.history.unshift({ val: resultVal, won });
+        if (this.history.length > 12) this.history.pop();
+        this.renderHistory();
+
         if (won) {
             const winAmount = Math.floor(this.betAmount * multiplier);
             window.appState.addWallet(winAmount);
             window.soundSystem.win();
+            if (window.fairnessEngine) window.fairnessEngine.recordBet('Dice', this.betAmount, multiplier, winAmount);
             if (diceValEl) diceValEl.className = 'dice-result win-glow';
             window.showToast(`🎲 WIN! Rolled ${resultVal}. Won ₹${winAmount.toLocaleString()}!`, 'success');
         } else {
             window.soundSystem.lose();
+            if (window.fairnessEngine) window.fairnessEngine.recordBet('Dice', this.betAmount, 0, 0);
             if (diceValEl) diceValEl.className = 'dice-result lose-glow';
             window.showToast(`Rolled ${resultVal}. Try next roll!`, 'info');
         }

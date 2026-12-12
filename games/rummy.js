@@ -167,18 +167,42 @@ class RummyGame {
     }
 
     botPlayTurn() {
-        if (this.deck.length > 0) {
+        let pickedFromOpen = false;
+        // Smart Bot AI: Check if top open card helps form a pair or sequence
+        if (this.discardPile.length > 0) {
+            const topOpen = this.discardPile[this.discardPile.length - 1];
+            const helpsSeq = this.botCards.some(c => c.suit === topOpen.suit && Math.abs(c.val.rank - topOpen.val.rank) <= 2);
+            const helpsSet = this.botCards.filter(c => c.val.rank === topOpen.val.rank).length >= 2;
+            if (helpsSeq || helpsSet || this.isWildJoker(topOpen)) {
+                this.botCards.push(this.discardPile.pop());
+                pickedFromOpen = true;
+            }
+        }
+        if (!pickedFromOpen && this.deck.length > 0) {
             this.botCards.push(this.deck.pop());
         }
-        const discIdx = Math.floor(Math.random() * this.botCards.length);
-        const botDisc = this.botCards.splice(discIdx, 1)[0];
+
+        // Discard highest-point card that isn't a Wild Joker or part of a near-sequence
+        let worstIdx = 0;
+        let worstScore = -1;
+        this.botCards.forEach((c, idx) => {
+            if (this.isWildJoker(c)) return;
+            const hasNeighbor = this.botCards.some((o, j) => j !== idx && ((o.suit === c.suit && Math.abs(o.val.rank - c.val.rank) <= 1) || o.val.rank === c.val.rank));
+            const score = c.val.points + (hasNeighbor ? 0 : 20);
+            if (score > worstScore) {
+                worstScore = score;
+                worstIdx = idx;
+            }
+        });
+
+        const botDisc = this.botCards.splice(worstIdx, 1)[0];
         this.discardPile.push(botDisc);
         window.soundSystem.cardFlip();
 
         this.isProcessingTurn = false;
         this.renderTable();
         this.setStatus("Your Turn: Pick 1 card from Open Deck or Closed Deck.");
-        window.showToast(`Opponent discarded ${botDisc.val.name}${botDisc.suit}`, "info");
+        window.showToast(`Arjun ${pickedFromOpen ? 'picked Open & ' : ''}discarded ${botDisc.val.name}${botDisc.suit}`, "info");
     }
 
     // Authentic Indian Rummy Hand Analyzer (Pure Sequence + Impure Sequence + Sets)

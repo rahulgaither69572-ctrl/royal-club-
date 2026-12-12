@@ -15,6 +15,7 @@ class AviatorGame {
         this.waitTimer = 5;
         this.waitInterval = null;
         this.restartTimeout = null;
+        this.autoCashout = 0; // 0 = disabled, >= 1.10 = auto cashout target
     }
 
     init() {
@@ -25,6 +26,11 @@ class AviatorGame {
         }
         this.renderHistory();
         this.startWaitingRound();
+    }
+
+    setAutoCashout(val) {
+        const parsed = parseFloat(val);
+        this.autoCashout = (!isNaN(parsed) && parsed >= 1.10) ? Math.min(100, parsed) : 0;
     }
 
     setBet(amt) {
@@ -53,8 +59,12 @@ class AviatorGame {
     }
 
     generateCrashPoint() {
-        // Authentic crash distribution with ~3% house edge
-        const r = Math.random();
+        // Provably Fair crash distribution with ~3% house edge
+        const r = window.fairnessEngine ? window.fairnessEngine.nextFloat('aviator') : Math.random();
+        const hashEl = document.getElementById('aviator-fair-hash');
+        if (hashEl && window.fairnessEngine && window.fairnessEngine.lastRoundHash) {
+            hashEl.textContent = `🛡️ Hash: ${window.fairnessEngine.lastRoundHash.slice(0, 10)}...`;
+        }
         if (r < 0.04) return 1.00;
         const point = 0.97 / (1 - r);
         return +Math.min(100, Math.max(1.01, point)).toFixed(2);
@@ -124,6 +134,9 @@ class AviatorGame {
         const winAmount = Math.floor(this.betAmount * this.multiplier);
         window.appState.addWallet(winAmount);
         window.soundSystem.win();
+        if (window.fairnessEngine) {
+            window.fairnessEngine.recordBet('Aviator', this.betAmount, this.multiplier, winAmount);
+        }
 
         const multEl = document.getElementById('aviator-multiplier-text');
         if (multEl) multEl.style.color = '#00e676';
@@ -151,6 +164,12 @@ class AviatorGame {
 
             const multEl = document.getElementById('aviator-multiplier-text');
             if (multEl) multEl.textContent = `${this.multiplier.toFixed(2)}x`;
+
+            // Auto Cashout trigger if enabled and not crashed
+            if (this.hasBet && !this.hasCashedOut && this.autoCashout >= 1.10 && this.multiplier >= this.autoCashout && this.multiplier < this.crashPoint) {
+                this.multiplier = this.autoCashout;
+                this.cashOut();
+            }
 
             const cashBtn = document.getElementById('aviator-cashout-btn');
             if (cashBtn && this.hasBet && !this.hasCashedOut) {
@@ -195,6 +214,9 @@ class AviatorGame {
         if (statusEl) statusEl.innerHTML = `<span style="color:#ff3366; font-weight:800;">FLEW AWAY AT ${this.crashPoint.toFixed(2)}x</span>`;
 
         if (this.hasBet && !this.hasCashedOut) {
+            if (window.fairnessEngine) {
+                window.fairnessEngine.recordBet('Aviator', this.betAmount, 0, 0);
+            }
             window.showToast(`Plane flew away at ${this.crashPoint.toFixed(2)}x!`, 'error');
         }
 

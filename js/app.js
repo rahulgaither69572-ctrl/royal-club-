@@ -389,6 +389,51 @@ function filterGames(category, eventRef) {
     });
 }
 
+// Sidebar navigation helper
+function sidebarNav(category, btnEl) {
+    if (window.appState.currentView !== 'dashboard') {
+        switchView('dashboard');
+    }
+    document.querySelectorAll('.sidebar-nav-item').forEach(item => item.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
+
+    const pills = document.querySelectorAll('.cat-pill');
+    pills.forEach(p => {
+        p.classList.remove('active');
+        if ((p.getAttribute('onclick') || '').includes(`'${category}'`)) {
+            p.classList.add('active');
+        }
+    });
+
+    const cards = document.querySelectorAll('.game-card');
+    cards.forEach(card => {
+        const cat = card.getAttribute('data-category') || '';
+        card.style.display = (category === 'all' || cat.includes(category)) ? 'flex' : 'none';
+    });
+}
+
+// Instant Game Search
+function searchGames(query) {
+    const q = (query || '').trim().toLowerCase();
+    if (window.appState.currentView !== 'dashboard' && q.length > 0) {
+        switchView('dashboard');
+    }
+    const cards = document.querySelectorAll('.game-card');
+    cards.forEach(card => {
+        const name = (card.getAttribute('data-name') || '').toLowerCase();
+        const title = (card.querySelector('.game-title')?.textContent || '').toLowerCase();
+        card.style.display = (!q || name.includes(q) || title.includes(q)) ? 'flex' : 'none';
+    });
+}
+
+// Rotate Provably Fair Client Seed
+function rotateFairSeed() {
+    if (!window.fairnessEngine) return;
+    const newSeed = window.fairnessEngine.rotateClientSeed();
+    if (window.soundSystem) window.soundSystem.click();
+    window.showToast(`🛡️ New Provably Fair Client Seed: ${newSeed} (Nonce reset to 1)`, 'success');
+}
+
 // Periodic live winner notification simulator
 function startLiveWinnerFeed() {
     const games = [
@@ -402,9 +447,18 @@ function startLiveWinnerFeed() {
         const amount = Math.floor(Math.random() * 450 + 50) * 100;
         const bannerTicker = document.getElementById('live-ticker-text');
         if (bannerTicker) {
-            bannerTicker.textContent = `🔥 User 98***${userDigits} just won ₹${amount.toLocaleString()} in ${winGame}! | 🏆 Mega Jackpot pool: ₹12,48,900 | ⚡ 100% Instant Play`;
+            bannerTicker.textContent = `🔥 User 98***${userDigits} just won ₹${amount.toLocaleString()} in ${winGame}! | 🏆 Mega Jackpot Pool: ₹12,48,900 | 🛡️ Provably Fair RNG`;
         }
-    }, 6000);
+    }, 5500);
+
+    if (window.fairnessEngine) {
+        window.fairnessEngine.renderLiveFeed();
+        setInterval(() => {
+            if (window.appState.currentView === 'dashboard') {
+                window.fairnessEngine.simulateBotBet();
+            }
+        }, 4200);
+    }
 }
 
 // Initialization on DOM Ready

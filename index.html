@@ -15,8 +15,15 @@
         <div class="header-container">
             <div class="brand-wrap" onclick="switchView('dashboard')">
                 <span class="brand-logo-icon">👑</span>
-                <span class="brand-name">ROYAL CLUB</span>
-                <span class="brand-badge">VIP</span>
+                <div>
+                    <span class="brand-name">ROYAL CLUB</span>
+                    <span class="brand-badge">VIP</span>
+                </div>
+            </div>
+
+            <div class="header-search-wrap">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="game-search-input" placeholder="Search Aviator, Mines, Rummy, 3 Patti..." oninput="searchGames(this.value)">
             </div>
 
             <div class="header-actions">
@@ -33,8 +40,8 @@
                     <span class="wallet-balance" id="user-wallet-balance">₹10,000</span>
                 </div>
 
-                <button class="btn-add-chips" onclick="openModal('modal-deposit')">+ Add Chips</button>
-                <button class="btn-auth-header btn-auth-highlight" id="btn-header-auth" onclick="switchAuthTab('register'); openModal('modal-auth');">🔐 Login / Register</button>
+                <button class="btn-add-chips" onclick="openModal('modal-deposit')">+ Deposit</button>
+                <button class="btn-auth-header btn-auth-highlight" id="btn-header-auth" onclick="switchAuthTab('register'); openModal('modal-auth');">🔐 Login</button>
                 <button class="btn-icon" id="btn-sound-toggle" title="Toggle Sound">🔊</button>
             </div>
         </div>
@@ -42,349 +49,468 @@
 
     <!-- LIVE WINNERS TICKER -->
     <div class="live-ticker">
-        <span class="ticker-icon">⚡</span>
+        <span class="ticker-dot"></span>
+        <span class="ticker-tag">LIVE WINS</span>
         <div class="ticker-marquee" id="live-ticker-text">
-            🔥 User 98***43 just won ₹28,000 in Dragon vs Tiger! | 🏆 Mega Jackpot pool: ₹12,48,900 | ⚡ 100% Instant Play
+            🔥 User 98***43 just won ₹28,000 in Dragon vs Tiger! | 🏆 Mega Jackpot Pool: ₹12,48,900 | 🛡️ Provably Fair RNG Active
         </div>
     </div>
 
-    <!-- MAIN APP WRAPPER -->
-    <main class="main-content">
+    <!-- APP SHELL: SIDEBAR + MAIN -->
+    <div class="app-shell">
+        <!-- DESKTOP SIDEBAR -->
+        <aside class="app-sidebar">
+            <div class="sidebar-section-label">CASINO LOBBY</div>
+            <button class="sidebar-nav-item active" onclick="sidebarNav('all', this)"><span>🏠</span> All Games <span class="nav-count">17</span></button>
+            <button class="sidebar-nav-item" onclick="sidebarNav('crash', this)"><span>✈️</span> Crash & Limbo</button>
+            <button class="sidebar-nav-item" onclick="sidebarNav('mines', this)"><span>💎</span> Mines & Tower</button>
+            <button class="sidebar-nav-item" onclick="sidebarNav('slot', this)"><span>🎰</span> Slots & Wheels</button>
+            <button class="sidebar-nav-item" onclick="sidebarNav('card', this)"><span>🃏</span> Card Tables</button>
+            <button class="sidebar-nav-item" onclick="sidebarNav('arcade', this)"><span>🎯</span> Arcade & Action</button>
 
-        <!-- ================= VIEW 1: DASHBOARD ================= -->
-        <div id="view-dashboard" class="view-screen active-view">
-            <!-- Promotional Carousel / Banner -->
-            <div class="promo-banner">
-                <div class="promo-text">
-                    <h2>🎉 Welcome Bonus 10,000 Chips!</h2>
-                    <p>Play 3 Patti, Rummy, Dragon vs Tiger, Andar Bahar & Color Prediction live!</p>
-                    <button class="btn-promo-action" onclick="openModal('modal-spin')">🎡 Spin & Win Today</button>
-                </div>
-                <div class="promo-graphic">🎰</div>
+            <div class="sidebar-section-label" style="margin-top: 16px;">VIP & REWARDS</div>
+            <button class="sidebar-nav-item" onclick="openModal('modal-spin')"><span>🎡</span> Daily Lucky Spin</button>
+            <button class="sidebar-nav-item" onclick="openProfileModal()"><span>🪪</span> My Player ID</button>
+            <button class="sidebar-nav-item" onclick="rotateFairSeed()"><span>🛡️</span> Provably Fair</button>
+
+            <div class="sidebar-promo-box">
+                <div class="spb-badge">🟢 14,820 ONLINE</div>
+                <div class="spb-title">VIP Rakeback</div>
+                <div class="spb-desc">Instant demo chips & daily wheel spins up to ₹10,000!</div>
+                <button class="btn-promo-action" style="width:100%; padding:8px; font-size:12px;" onclick="openModal('modal-deposit')">Claim Free Chips</button>
             </div>
+        </aside>
 
-            <!-- Categories Filter -->
-            <div class="category-filter">
-                <button class="cat-pill active" onclick="filterGames('all', event)">✨ All (22 Games)</button>
-                <button class="cat-pill" onclick="filterGames('crash', event)">✈️ Crash Games</button>
-                <button class="cat-pill" onclick="filterGames('mines', event)">💣 Mines & Tower</button>
-                <button class="cat-pill" onclick="filterGames('slot', event)">🎰 Slots & Wheels</button>
-                <button class="cat-pill" onclick="filterGames('card', event)">🃏 Card & Table</button>
-                <button class="cat-pill" onclick="filterGames('arcade', event)">🎯 Arcade & Action</button>
+        <!-- MAIN APP WRAPPER -->
+        <main class="main-content">
+
+            <!-- ================= VIEW 1: DASHBOARD ================= -->
+            <div id="view-dashboard" class="view-screen active-view">
+                <!-- Luxury Split Hero Showcase -->
+                <div class="hero-showcase">
+                    <div class="hero-left">
+                        <span class="hero-pill">✨ PROVABLY FAIR • INSTANT PLAY</span>
+                        <h1 class="hero-title">PLAY LIKE A <span class="gold-gradient-text">ROYAL</span></h1>
+                        <p class="hero-subtitle">17 Premium Casino, Crash, Slot & Indian Card Games — Aviator, Mines, 3 Patti, Rummy, Dragon Tiger & more.</p>
+                        <div class="hero-cta-row">
+                            <button class="btn-promo-action" onclick="switchView('game-aviator')">✈️ Play Aviator Now</button>
+                            <button class="btn-hero-secondary" onclick="openModal('modal-spin')">🎡 Daily Lucky Spin</button>
+                        </div>
+                    </div>
+
+                    <div class="hero-right-card" onclick="switchView('game-fortune-gems')">
+                        <div class="hrc-top">
+                            <span class="hrc-live">🔥 FEATURED JACKPOT</span>
+                            <span class="hrc-rtp">98.5% RTP</span>
+                        </div>
+                        <div class="hrc-center">
+                            <div class="hrc-amount">₹12,48,900</div>
+                            <div class="hrc-sub">Mega Pool • Fortune Gems & Aviator</div>
+                        </div>
+                        <div class="hrc-footer">
+                            <span>⚡ Instant Payouts</span>
+                            <span class="hrc-play">Play →</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Categories Filter -->
+                <div class="category-filter">
+                    <button class="cat-pill active" onclick="filterGames('all', event)">✨ All Games</button>
+                    <button class="cat-pill" onclick="filterGames('crash', event)">✈️ Crash & Limbo</button>
+                    <button class="cat-pill" onclick="filterGames('mines', event)">💎 Mines & Tower</button>
+                    <button class="cat-pill" onclick="filterGames('slot', event)">🎰 Slots & Wheels</button>
+                    <button class="cat-pill" onclick="filterGames('card', event)">🃏 Card & Table</button>
+                    <button class="cat-pill" onclick="filterGames('arcade', event)">🎯 Arcade & Action</button>
+                </div>
+
+                <!-- Games Grid -->
+                <div class="games-grid">
+
+                    <!-- Game 1: Aviator Crash -->
+                    <div class="game-card" data-category="crash fast" data-name="aviator crash plane" onclick="switchView('game-aviator')">
+                        <div class="game-card-banner art-aviator">
+                            <span class="game-badge hot">🔥 TOP CRASH</span>
+                            <span class="rtp-pill">97% RTP</span>
+                            <svg class="card-svg-art" viewBox="0 0 120 70" fill="none">
+                                <path d="M10 60 Q 55 58 102 15" stroke="#ff3366" stroke-width="3.5" stroke-linecap="round"/>
+                                <path d="M10 60 Q 55 58 102 15 L 102 60 Z" fill="url(#avGrad)" opacity="0.35"/>
+                                <path d="M96 14 L112 10 L103 24 L101 18 Z" fill="#ffd700"/>
+                                <defs><linearGradient id="avGrad" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff3366"/><stop offset="1" stop-color="transparent"/></linearGradient></defs>
+                            </svg>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Aviator</h3>
+                                <p class="game-desc">Live crash curve with Auto-Cashout up to 100x.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">8,420</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 2: Mines 5x5 -->
+                    <div class="game-card" data-category="mines table" data-name="mines gems bomb" onclick="switchView('game-mines')">
+                        <div class="game-card-banner art-mines">
+                            <span class="game-badge hot">POPULAR</span>
+                            <span class="rtp-pill">98% RTP</span>
+                            <svg class="card-svg-art" viewBox="0 0 120 70" fill="none">
+                                <rect x="24" y="10" width="22" height="22" rx="5" fill="#065f46" stroke="#10b981" stroke-width="2"/>
+                                <rect x="50" y="10" width="22" height="22" rx="5" fill="#1f2937" stroke="#374151" stroke-width="2"/>
+                                <rect x="76" y="10" width="22" height="22" rx="5" fill="#065f46" stroke="#10b981" stroke-width="2"/>
+                                <rect x="24" y="38" width="22" height="22" rx="5" fill="#1f2937" stroke="#374151" stroke-width="2"/>
+                                <rect x="50" y="38" width="22" height="22" rx="5" fill="#7f1d1d" stroke="#ef4444" stroke-width="2"/>
+                                <rect x="76" y="38" width="22" height="22" rx="5" fill="#065f46" stroke="#10b981" stroke-width="2"/>
+                                <polygon points="35,14 41,21 35,28 29,21" fill="#34d399"/>
+                                <polygon points="87,14 93,21 87,28 81,21" fill="#34d399"/>
+                                <circle cx="61" cy="49" r="6" fill="#ef4444"/>
+                            </svg>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Mines</h3>
+                                <p class="game-desc">5x5 Grid. Uncover diamonds & dodge hidden mines.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">5,190</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 3: Balloon Mania -->
+                    <div class="game-card" data-category="crash fast" data-name="balloon mania crash" onclick="switchView('game-balloon')">
+                        <div class="game-card-banner art-balloon">
+                            <span class="game-badge">HOLD & WIN</span>
+                            <span class="rtp-pill">97% RTP</span>
+                            <svg class="card-svg-art" viewBox="0 0 120 70" fill="none">
+                                <ellipse cx="60" cy="30" rx="20" ry="24" fill="#ec4899" stroke="#fbcfe8" stroke-width="2"/>
+                                <path d="M60 54 Q 56 62 62 68" stroke="#ffd700" stroke-width="2"/>
+                                <text x="60" y="34" fill="#fff" font-size="11" font-weight="900" text-anchor="middle">5.0x</text>
+                            </svg>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Balloon Mania</h3>
+                                <p class="game-desc">Hold to pump multiplier before the balloon pops!</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">3,890</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 4: Chicken Road & Chicken Run -->
+                    <div class="game-card" data-category="mines arcade fast" data-name="chicken road chicken run" onclick="switchView('game-chicken-road')">
+                        <div class="game-card-banner art-chicken">
+                            <span class="game-badge hot">TRENDING</span>
+                            <span class="rtp-pill">100x MAX</span>
+                            <div class="game-card-icon">🐔 🛣️</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Chicken Road / Run</h3>
+                                <p class="game-desc">8-Lane highway dash with Easy, Medium & Hard modes.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">4,120</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 5: Fortune Gems -->
+                    <div class="game-card" data-category="slot" data-name="fortune gems slot" onclick="switchView('game-fortune-gems')">
+                        <div class="game-card-banner art-gems">
+                            <span class="game-badge hot">JACKPOT</span>
+                            <span class="rtp-pill">50x WILD</span>
+                            <svg class="card-svg-art" viewBox="0 0 120 70" fill="none">
+                                <polygon points="60,8 85,26 60,62 35,26" fill="#f59e0b" stroke="#fde047" stroke-width="2.5"/>
+                                <polygon points="60,8 73,26 60,62 47,26" fill="#fbbf24" opacity="0.6"/>
+                                <line x1="35" y1="26" x2="85" y2="26" stroke="#fff" stroke-width="1.5" opacity="0.7"/>
+                            </svg>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Fortune Gems</h3>
+                                <p class="game-desc">3x3 Jewel slot reels with Wild Garuda 50x lines.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">6,730</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 6: Tower Rush & Tower X -->
+                    <div class="game-card" data-category="mines arcade" data-name="tower rush tower x" onclick="switchView('game-tower-rush')">
+                        <div class="game-card-banner art-tower">
+                            <span class="game-badge">3000x MAX</span>
+                            <span class="rtp-pill">TOWER X</span>
+                            <div class="game-card-icon">🏰 💎</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Tower Rush / Tower X</h3>
+                                <p class="game-desc">Climb 8 floors & pick safe doors for massive multipliers.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">3,450</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 7: Limbo -->
+                    <div class="game-card" data-category="crash fast" data-name="limbo rocket" onclick="switchView('game-limbo')">
+                        <div class="game-card-banner art-limbo">
+                            <span class="game-badge">1000x MAX</span>
+                            <span class="rtp-pill">99% RTP</span>
+                            <div class="game-card-icon">🚀 📈</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Limbo</h3>
+                                <p class="game-desc">Set target multiplier 1.01x–1000x & launch rocket.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">2,910</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 8: Dice Game -->
+                    <div class="game-card" data-category="card table" data-name="dice game" onclick="switchView('game-dice')">
+                        <div class="game-card-banner art-dice">
+                            <span class="game-badge">PROVABLY FAIR</span>
+                            <span class="rtp-pill">98.5% RTP</span>
+                            <svg class="card-svg-art" viewBox="0 0 120 70" fill="none">
+                                <rect x="38" y="13" width="44" height="44" rx="10" fill="#047857" stroke="#34d399" stroke-width="2.5"/>
+                                <circle cx="50" cy="25" r="3.5" fill="#fff"/>
+                                <circle cx="70" cy="25" r="3.5" fill="#fff"/>
+                                <circle cx="60" cy="35" r="3.5" fill="#ffd700"/>
+                                <circle cx="50" cy="45" r="3.5" fill="#fff"/>
+                                <circle cx="70" cy="45" r="3.5" fill="#fff"/>
+                            </svg>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Dice Game</h3>
+                                <p class="game-desc">Roll Over/Under 0–99 with custom win probability.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">2,150</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 9: Scratch Game -->
+                    <div class="game-card" data-category="slot" data-name="scratch game win" onclick="switchView('game-scratch')">
+                        <div class="game-card-banner art-scratch">
+                            <span class="game-badge">INSTANT WIN</span>
+                            <span class="rtp-pill">1000x TOP</span>
+                            <div class="game-card-icon">🎫 🪙</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Scratch & Win</h3>
+                                <p class="game-desc">Scratch 9 silver panels & match 3 prizes to win!</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">3,600</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 10: Wheel Out & Bonus Wheel -->
+                    <div class="game-card" data-category="slot fast" data-name="wheel out bonus wheel" onclick="switchView('game-wheelout')">
+                        <div class="game-card-banner art-wheel">
+                            <span class="game-badge hot">50x WHEEL</span>
+                            <span class="rtp-pill">LABELED</span>
+                            <svg class="card-svg-art" viewBox="0 0 120 70" fill="none">
+                                <circle cx="60" cy="35" r="24" fill="#1e1b4b" stroke="#ffd700" stroke-width="3"/>
+                                <path d="M60 35 L60 11 A24 24 0 0 1 82 26 Z" fill="#ec4899"/>
+                                <path d="M60 35 L82 26 A24 24 0 0 1 75 54 Z" fill="#10b981"/>
+                                <path d="M60 35 L75 54 A24 24 0 0 1 38 45 Z" fill="#3b82f6"/>
+                                <path d="M60 35 L38 45 A24 24 0 0 1 60 11 Z" fill="#f59e0b"/>
+                                <circle cx="60" cy="35" r="6" fill="#ffd700"/>
+                            </svg>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Wheel Out / Bonus Wheel</h3>
+                                <p class="game-desc">Spin labeled prize wheel with up to 50x multiplier!</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">4,780</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 11: Tappy Bird -->
+                    <div class="game-card" data-category="arcade" data-name="tappy bird flappy" onclick="switchView('game-tappy-bird')">
+                        <div class="game-card-banner art-tappy">
+                            <span class="game-badge">ARCADE</span>
+                            <span class="rtp-pill">SKILL</span>
+                            <div class="game-card-icon">🐥 🪱</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Tappy Bird</h3>
+                                <p class="game-desc">Fly through golden gates & cash out any ring!</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">2,890</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 12: Aim & Win / Vortex / Forest Arrows -->
+                    <div class="game-card" data-category="arcade" data-name="aim and win forest arrows vortex" onclick="switchView('game-aim-and-win')">
+                        <div class="game-card-banner art-aim">
+                            <span class="game-badge">BULLSEYE 25x</span>
+                            <span class="rtp-pill">VORTEX</span>
+                            <div class="game-card-icon">🎯 🏹</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Aim & Win / Forest Arrows</h3>
+                                <p class="game-desc">Shoot moving targets & Vortex rings up to 25x!</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">3,110</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 13: Dragon vs Tiger -->
+                    <div class="game-card" data-category="card fast" data-name="dragon tiger" onclick="switchView('game-dragon-tiger')">
+                        <div class="game-card-banner banner-dt">
+                            <span class="game-badge hot">🔥 LIVE 12s</span>
+                            <span class="rtp-pill">50% TIE</span>
+                            <div class="game-card-icon">🐉 vs 🐅</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Dragon vs Tiger</h3>
+                                <p class="game-desc">Fast 12s card duel with 9x Tie & 50% Tie refund.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">1,482</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 14: Color Prediction -->
+                    <div class="game-card" data-category="card fast" data-name="red green violet color prediction" onclick="switchView('game-color')">
+                        <div class="game-card-banner banner-color">
+                            <span class="game-badge">30s TIMER</span>
+                            <span class="rtp-pill">9x NUMBERS</span>
+                            <div class="game-card-icon">🔴 🟢 🟣</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Red Green Violet</h3>
+                                <p class="game-desc">Predict Red, Green, Violet or 0–9 Numbers for 9x!</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">3,240</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 15: Andar Bahar -->
+                    <div class="game-card" data-category="card" data-name="andar bahar" onclick="switchView('game-andar-bahar')">
+                        <div class="game-card-banner banner-ab">
+                            <span class="game-badge">CLASSIC</span>
+                            <span class="rtp-pill">2.0x</span>
+                            <div class="game-card-icon">🎴</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Andar Bahar</h3>
+                                <p class="game-desc">Authentic Red/Black Joker deal on Andar & Bahar.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">985</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 16: Teen Patti (3 Patti) -->
+                    <div class="game-card" data-category="card" data-name="3 patti teen patti" onclick="switchView('game-teen-patti')">
+                        <div class="game-card-banner banner-tp">
+                            <span class="game-badge hot">POPULAR</span>
+                            <span class="rtp-pill">3 PLAYERS</span>
+                            <div class="game-card-icon">🃏</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">3 Patti (Teen Patti)</h3>
+                                <p class="game-desc">Blind, Chaal, 2x Raise & Show with Trail/Sequence!</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">2,810</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Game 17: Rummy -->
+                    <div class="game-card" data-category="card" data-name="indian rummy 13 cards" onclick="switchView('game-rummy')">
+                        <div class="game-card-banner banner-rummy">
+                            <span class="game-badge">13 CARDS</span>
+                            <span class="rtp-pill">SMART AI</span>
+                            <div class="game-card-icon">🂠</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Indian Rummy</h3>
+                                <p class="game-desc">Pure Sequence & Deadwood Analyzer vs Smart Bot.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">1,940</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- LIVE CASINO BETS FEED -->
+                <div class="live-feed-panel">
+                    <div class="lfp-header">
+                        <h3>📊 Live Casino Bets & Big Wins</h3>
+                        <span class="lfp-badge">🟢 Real-time Feed</span>
+                    </div>
+                    <div class="lfp-table-wrap">
+                        <table class="lfp-table">
+                            <thead>
+                                <tr>
+                                    <th>Game</th>
+                                    <th>Player</th>
+                                    <th>Bet</th>
+                                    <th>Multiplier</th>
+                                    <th>Payout</th>
+                                </tr>
+                            </thead>
+                            <tbody id="live-bets-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
             </div>
-
-            <!-- Games Grid -->
-            <div class="games-grid">
-                
-                <!-- Game 1: Aviator Crash -->
-                <div class="game-card" data-category="crash fast" onclick="switchView('game-aviator')">
-                    <div class="game-card-banner" style="background: radial-gradient(circle, #881337, #1c050d);">
-                        <span class="game-badge hot">🔥 TOP CRASH</span>
-                        <div class="game-card-icon">✈️</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Aviator</h3>
-                            <p class="game-desc">Plane takeoff crash curve! Cash out before it flies away.</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">8,420 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 2: Mines 5x5 -->
-                <div class="game-card" data-category="mines table" onclick="switchView('game-mines')">
-                    <div class="game-card-banner" style="background: radial-gradient(circle, #065f46, #022c22);">
-                        <span class="game-badge hot">POPULAR</span>
-                        <div class="game-card-icon">💎 💣</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Mines</h3>
-                            <p class="game-desc">5x5 Grid. Find gems to multiply winnings, avoid hidden mines!</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">5,190 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 3: Balloon Mania -->
-                <div class="game-card" data-category="crash fast" onclick="switchView('game-balloon')">
-                    <div class="game-card-banner" style="background: radial-gradient(circle, #831843, #2e0817);">
-                        <span class="game-badge">FAST CRASH</span>
-                        <div class="game-card-icon">🎈</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Balloon Mania</h3>
-                            <p class="game-desc">Pump balloon to grow multiplier! Cash out before it pops.</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">3,890 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 4: Chicken Road & Chicken Run -->
-                <div class="game-card" data-category="mines arcade fast" onclick="switchView('game-chicken-road')">
-                    <div class="game-card-banner" style="background: radial-gradient(circle, #1e3a8a, #0c1a30);">
-                        <span class="game-badge hot">TRENDING</span>
-                        <div class="game-card-icon">🐔 🛣️</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Chicken Road / Run</h3>
-                            <p class="game-desc">Cross lanes safely for multipliers up to 25x! Dodge cars.</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">4,120 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 5: Fortune Gems -->
-                <div class="game-card" data-category="slot" onclick="switchView('game-fortune-gems')">
-                    <div class="game-card-banner" style="background: radial-gradient(circle, #713f12, #291503);">
-                        <span class="game-badge hot">JACKPOT SLOT</span>
-                        <div class="game-card-icon">💎 🦅</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Fortune Gems</h3>
-                            <p class="game-desc">3x3 Jewel slot machine. Wild Phoenix pays up to 50x line win!</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">6,730 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 6: Tower Rush & Tower X -->
-                <div class="game-card" data-category="mines arcade" onclick="switchView('game-tower-rush')">
-                    <div class="game-card-banner" style="background: radial-gradient(circle, #4c1d95, #1e093d);">
-                        <span class="game-badge">75x TOWER</span>
-                        <div class="game-card-icon">🏰 💣</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Tower Rush / Tower X</h3>
-                            <p class="game-desc">Climb 8 skyscraper floors. Pick safe doors to hit 75x jackpot!</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">3,450 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 7: Limbo -->
-                <div class="game-card" data-category="crash fast" onclick="switchView('game-limbo')">
-                    <div class="game-card-banner" style="background: radial-gradient(circle, #0284c7, #082f49);">
-                        <span class="game-badge">UP TO 1000x</span>
-                        <div class="game-card-icon">🚀 📈</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Limbo</h3>
-                            <p class="game-desc">Choose target multiplier & win instantly if rocket exceeds it!</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">2,910 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 8: Dice Game -->
-                <div class="game-card" data-category="card table" onclick="switchView('game-dice')">
-                    <div class="game-card-banner" style="background: radial-gradient(circle, #059669, #022c22);">
-                        <span class="game-badge">CLASSIC DICE</span>
-                        <div class="game-card-icon">🎲</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Dice Game</h3>
-                            <p class="game-desc">Roll Over / Under 0-100 with customizable win probability.</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">2,150 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 9: Scratch Game -->
-                <div class="game-card" data-category="slot" onclick="switchView('game-scratch')">
-                    <div class="game-card-banner" style="background: radial-gradient(circle, #d97706, #451a03);">
-                        <span class="game-badge">INSTANT WIN</span>
-                        <div class="game-card-icon">🎫 🪙</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Scratch & Win</h3>
-                            <p class="game-desc">Scratch silver panels! Match 3 identical cash prizes to win.</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">3,600 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 10: Wheel Out & Bonus Wheel -->
-                <div class="game-card" data-category="slot fast" onclick="switchView('game-wheelout')">
-                    <div class="game-card-banner" style="background: radial-gradient(circle, #7c3aed, #2e1065);">
-                        <span class="game-badge hot">100x MULTIPLIER</span>
-                        <div class="game-card-icon">🎡</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Wheel Out / Bonus Wheel</h3>
-                            <p class="game-desc">Spin the neon wheel with up to 100x multiplier segments!</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">4,780 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 11: Tappy Bird -->
-                <div class="game-card" data-category="arcade" onclick="switchView('game-tappy-bird')">
-                    <div class="game-card-banner" style="background: radial-gradient(circle, #0284c7, #075985);">
-                        <span class="game-badge">SKILL ARCADE</span>
-                        <div class="game-card-icon">🐥 🪱</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Tappy Bird</h3>
-                            <p class="game-desc">Tap to flap! Pass through glowing rings to build multiplier.</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">2,890 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 12: Aim & Win / Vortex / Forest Arrows -->
-                <div class="game-card" data-category="arcade" onclick="switchView('game-aim-and-win')">
-                    <div class="game-card-banner" style="background: radial-gradient(circle, #be123c, #4c0519);">
-                        <span class="game-badge">BULLSEYE 25x</span>
-                        <div class="game-card-icon">🎯 🏹</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Aim & Win / Forest Arrows</h3>
-                            <p class="game-desc">Shoot moving targets & Vortex arrows for instant hits up to 25x!</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">3,110 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 13: Dragon vs Tiger -->
-                <div class="game-card" data-category="card fast" onclick="switchView('game-dragon-tiger')">
-                    <div class="game-card-banner banner-dt">
-                        <span class="game-badge hot">🔥 HOT</span>
-                        <div class="game-card-icon">🐉 vs 🐅</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Dragon vs Tiger</h3>
-                            <p class="game-desc">Fast 12s card duel. High card wins with 2x payout!</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">1,482 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 14: Color Prediction -->
-                <div class="game-card" data-category="card fast" onclick="switchView('game-color')">
-                    <div class="game-card-banner banner-color">
-                        <span class="game-badge">30s TIMER</span>
-                        <div class="game-card-icon">🔴 🟢 🟣</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Red Green Violet</h3>
-                            <p class="game-desc">Win up to 9x! Predict Red, Green, Violet or 0-9 Numbers.</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">3,240 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 15: Andar Bahar -->
-                <div class="game-card" data-category="card" onclick="switchView('game-andar-bahar')">
-                    <div class="game-card-banner banner-ab">
-                        <span class="game-badge">CLASSIC</span>
-                        <div class="game-card-icon">🎴</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Andar Bahar</h3>
-                            <p class="game-desc">Match the Joker card! Fast dealt cards on inside & outside.</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">985 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 16: Teen Patti (3 Patti) -->
-                <div class="game-card" data-category="card" onclick="switchView('game-teen-patti')">
-                    <div class="game-card-banner banner-tp">
-                        <span class="game-badge hot">POPULAR</span>
-                        <div class="game-card-icon">🃏</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">3 Patti (Teen Patti)</h3>
-                            <p class="game-desc">Play Blind, Chaal & Show with Trio, Pure Sequence & Color!</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">2,810 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Game 17: Rummy -->
-                <div class="game-card" data-category="card" onclick="switchView('game-rummy')">
-                    <div class="game-card-banner banner-rummy">
-                        <span class="game-badge">13 CARDS</span>
-                        <div class="game-card-icon">🂠</div>
-                    </div>
-                    <div class="game-card-body">
-                        <div>
-                            <h3 class="game-title">Indian Rummy</h3>
-                            <p class="game-desc">13-Card Points Rummy. Form Pure Sequence, Sets and Declare!</p>
-                        </div>
-                        <div class="game-footer-meta">
-                            <span class="active-players">1,940 Playing</span>
-                            <button class="btn-play-game">Play Now</button>
-                        </div>
-                    </div>
-                </div>
-                </div>
-
-            </div>
-        </div>
 
         <!-- ================= VIEW 2: DRAGON VS TIGER ================= -->
         <div id="view-game-dragon-tiger" class="view-screen">
@@ -699,8 +825,9 @@
             </div>
 
             <div class="aviator-container">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
                     <div id="aviator-history" style="display:flex; gap:4px; overflow-x:auto;"></div>
+                    <span id="aviator-fair-hash" class="fair-hash-pill">🛡️ Provably Fair</span>
                 </div>
 
                 <div class="aviator-canvas-wrap">
@@ -710,7 +837,11 @@
                     </div>
                 </div>
 
-                <div style="display:flex; justify-content:center; gap:16px; margin-top:20px; align-items:center;">
+                <div style="display:flex; justify-content:center; gap:14px; margin-top:18px; align-items:center; flex-wrap:wrap;">
+                    <div class="auto-cashout-box">
+                        <label>Auto Cashout:</label>
+                        <input type="number" id="aviator-auto-cashout" step="0.1" min="0" max="100" placeholder="Off (e.g. 2.0)" oninput="if(window.aviatorGame) window.aviatorGame.setAutoCashout(this.value)">
+                    </div>
                     <button class="btn-promo-action" id="aviator-bet-btn" style="font-size:16px; padding:14px 32px;" onclick="window.aviatorGame.placeBet()">BET ₹100</button>
                     <button class="btn-cashout-glow" id="aviator-cashout-btn" style="display:none;" onclick="window.aviatorGame.cashOut()">CASH OUT</button>
                 </div>
@@ -744,9 +875,13 @@
 
                 <div class="mines-grid-5x5" id="mines-grid-board"></div>
 
-                <div style="display:flex; justify-content:center; gap:14px; margin-top:16px;">
+                <div style="display:flex; justify-content:center; gap:12px; margin-top:16px; flex-wrap:wrap;">
                     <button class="btn-promo-action" id="mines-start-btn" onclick="window.minesGame.startGame()">START GAME (₹100)</button>
+                    <button class="btn-secondary" id="mines-random-btn" style="display:none;" onclick="window.minesGame.pickRandomTile()">🎲 Random Tile</button>
                     <button class="btn-cashout-glow" id="mines-cashout-btn" style="display:none;" onclick="window.minesGame.cashOut()">CASH OUT</button>
+                </div>
+                <div style="text-align:center; margin-top:10px;">
+                    <span id="mines-fair-hash" class="fair-hash-pill">🛡️ Provably Fair</span>
                 </div>
 
                 <div class="chip-selector-bar" id="mines-chips"></div>
@@ -877,6 +1012,7 @@
             </div>
 
             <div class="mines-board-container">
+                <div id="limbo-history" style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-bottom:10px;"></div>
                 <div class="limbo-result-box">
                     <div class="limbo-result" id="limbo-result-number">1.00x</div>
                 </div>
@@ -905,6 +1041,7 @@
             </div>
 
             <div class="mines-board-container">
+                <div id="dice-history" style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-bottom:8px;"></div>
                 <div style="text-align:center; margin:16px 0;">
                     <div class="dice-result" id="dice-result-value">50</div>
                     <div id="dice-target-label" style="font-size:12px; color:#8e9bb4; margin-top:4px;">Win on 0 - 49</div>
@@ -1006,6 +1143,16 @@
         </div>
 
     </main>
+    </div>
+
+    <!-- MOBILE BOTTOM NAVIGATION -->
+    <nav class="mobile-bottom-nav">
+        <button class="mbn-item active" onclick="sidebarNav('all', null); switchView('dashboard');"><span>🏠</span>Lobby</button>
+        <button class="mbn-item" onclick="switchView('game-aviator')"><span>✈️</span>Aviator</button>
+        <button class="mbn-item" onclick="switchView('game-teen-patti')"><span>🃏</span>3 Patti</button>
+        <button class="mbn-item" onclick="openModal('modal-spin')"><span>🎡</span>Spin</button>
+        <button class="mbn-item" onclick="openModal('modal-deposit')"><span>🪙</span>Chips</button>
+    </nav>
 
     <!-- ================= MODALS ================= -->
 
@@ -1172,6 +1319,7 @@
 
     <!-- SCRIPTS -->
     <script src="js/sound.js"></script>
+    <script src="js/fairness.js"></script>
     <script src="js/auth.js"></script>
     <script src="games/dragonTiger.js"></script>
     <script src="games/colorGame.js"></script>

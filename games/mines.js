@@ -44,10 +44,16 @@ class MinesGame {
         this.mines = [];
 
         while (this.mines.length < this.mineCount) {
-            const idx = Math.floor(Math.random() * this.gridSize);
+            const rand = window.fairnessEngine ? window.fairnessEngine.nextFloat('mines') : Math.random();
+            const idx = Math.floor(rand * this.gridSize);
             if (!this.mines.includes(idx)) {
                 this.mines.push(idx);
             }
+        }
+
+        const hashEl = document.getElementById('mines-fair-hash');
+        if (hashEl && window.fairnessEngine && window.fairnessEngine.lastRoundHash) {
+            hashEl.textContent = `🛡️ Hash: ${window.fairnessEngine.lastRoundHash.slice(0, 10)}...`;
         }
 
         this.renderGrid();
@@ -55,11 +61,23 @@ class MinesGame {
         window.showToast(`Mines started (${this.mineCount} Mines)! Tap tiles for Gems.`, "info");
     }
 
+    pickRandomTile() {
+        if (!this.isPlaying) return;
+        const available = [];
+        for (let i = 0; i < this.gridSize; i++) {
+            if (!this.revealed.includes(i)) available.push(i);
+        }
+        if (available.length === 0) return;
+        const pick = available[Math.floor(Math.random() * available.length)];
+        this.clickTile(pick);
+    }
+
     clickTile(idx) {
         if (!this.isPlaying || this.revealed.includes(idx)) return;
 
         if (this.mines.includes(idx)) {
             window.soundSystem.lose();
+            if (window.fairnessEngine) window.fairnessEngine.recordBet('Mines', this.betAmount, 0, 0);
             this.gameOver(false, idx);
             window.showToast("💥 BOOM! Hit a hidden mine!", "error");
         } else {
@@ -109,6 +127,7 @@ class MinesGame {
         const winAmount = Math.floor(this.betAmount * mult);
         window.appState.addWallet(winAmount);
         window.soundSystem.win();
+        if (window.fairnessEngine) window.fairnessEngine.recordBet('Mines', this.betAmount, mult, winAmount);
 
         window.showToast(`🎉 Cashed out ₹${winAmount.toLocaleString()} at ${mult}x!`, 'success');
         this.gameOver(true);
@@ -153,6 +172,10 @@ class MinesGame {
         if (startBtn) {
             startBtn.style.display = this.isPlaying ? 'none' : 'inline-block';
             startBtn.textContent = `START GAME (₹${this.betAmount})`;
+        }
+        const randomBtn = document.getElementById('mines-random-btn');
+        if (randomBtn) {
+            randomBtn.style.display = this.isPlaying ? 'inline-block' : 'none';
         }
         if (cashBtn) {
             cashBtn.style.display = this.isPlaying ? 'inline-block' : 'none';
