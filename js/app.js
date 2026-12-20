@@ -540,7 +540,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupChipButtons('trx', val => { if (window.trxGame) window.trxGame.selectedChip = val; }, 50);
 });
 
-// BDG Promotion & Agent Referral Modal helpers
+// Royal Club Promotion & Agent Referral Modal helpers
 function openPromoModal() {
     const codeEl = document.getElementById('promo-invite-code');
     const id = (window.appState && window.appState.playerId && window.appState.playerId !== 'GUEST')

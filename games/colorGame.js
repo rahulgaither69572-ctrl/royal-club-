@@ -1,4 +1,4 @@
-// BDG Win Go (Red Green Violet + Big/Small + 30s/1m/3m/5m Timer Modes)
+// Royal Win Go (Red Green Violet + Big/Small + 30s/1m/3m/5m Timer Modes)
 class ColorPredictionGame {
     constructor() {
         this.modeSeconds = 30; // 30, 60, 180, 300

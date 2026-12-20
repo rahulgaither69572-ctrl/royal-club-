@@ -1,4 +1,4 @@
-// BDG-Style Lottery Games: K3 Lotre, 5D Lotre, and TRX Win Go
+// Royal Club Lottery Games: K3 Lotre, 5D Lotre, and TRX Win Go
 class K3LotreGame {
     constructor() {
         this.timer = 60;

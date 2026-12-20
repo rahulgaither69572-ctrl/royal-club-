@@ -62,7 +62,7 @@
         <aside class="app-sidebar">
             <div class="sidebar-section-label">CASINO LOBBY</div>
             <button class="sidebar-nav-item active" onclick="sidebarNav('all', this)"><span>🏠</span> All Games <span class="nav-count">19</span></button>
-            <button class="sidebar-nav-item" onclick="sidebarNav('lottery', this)"><span>🎱</span> BDG Lotteries <span class="nav-count">4</span></button>
+            <button class="sidebar-nav-item" onclick="sidebarNav('lottery', this)"><span>🎱</span> Royal Lotteries <span class="nav-count">4</span></button>
             <button class="sidebar-nav-item" onclick="sidebarNav('crash', this)"><span>✈️</span> Crash & Limbo</button>
             <button class="sidebar-nav-item" onclick="sidebarNav('mines', this)"><span>💎</span> Mines & Tower</button>
             <button class="sidebar-nav-item" onclick="sidebarNav('slot', this)"><span>🎰</span> Slots & Wheels</button>
@@ -119,7 +119,7 @@
                 <!-- Categories Filter -->
                 <div class="category-filter">
                     <button class="cat-pill active" onclick="filterGames('all', event)">✨ All Games</button>
-                    <button class="cat-pill" onclick="filterGames('lottery', event)">🎱 BDG Lotteries</button>
+                    <button class="cat-pill" onclick="filterGames('lottery', event)">🎱 Royal Lotteries</button>
                     <button class="cat-pill" onclick="filterGames('crash', event)">✈️ Crash & Limbo</button>
                     <button class="cat-pill" onclick="filterGames('mines', event)">💎 Mines & Tower</button>
                     <button class="cat-pill" onclick="filterGames('slot', event)">🎰 Slots & Wheels</button>
@@ -130,10 +130,10 @@
                 <!-- Games Grid -->
                 <div class="games-grid">
 
-                    <!-- BDG Lottery 1: Win Go -->
-                    <div class="game-card" data-category="lottery fast" data-name="win go wingo red green violet color prediction bdg" onclick="switchView('game-color')">
+                    <!-- Royal Lottery 1: Win Go -->
+                    <div class="game-card" data-category="lottery fast" data-name="win go wingo red green violet color prediction royal" onclick="switchView('game-color')">
                         <div class="game-card-banner banner-color">
-                            <span class="game-badge hot">🔥 BDG WIN GO</span>
+                            <span class="game-badge hot">🔥 WIN GO</span>
                             <span class="rtp-pill">30s–5m</span>
                             <div class="game-card-icon">🔴 🟢 🟣</div>
                         </div>
@@ -149,8 +149,8 @@
                         </div>
                     </div>
 
-                    <!-- BDG Lottery 2: K3 Lotre -->
-                    <div class="game-card" data-category="lottery table" data-name="k3 lotre dice lottery bdg" onclick="switchView('game-k3')">
+                    <!-- Royal Lottery 2: K3 Lotre -->
+                    <div class="game-card" data-category="lottery table" data-name="k3 lotre dice lottery royal" onclick="switchView('game-k3')">
                         <div class="game-card-banner art-k3">
                             <span class="game-badge hot">207x MAX</span>
                             <span class="rtp-pill">3 DICE</span>
@@ -168,8 +168,8 @@
                         </div>
                     </div>
 
-                    <!-- BDG Lottery 3: 5D Lotre -->
-                    <div class="game-card" data-category="lottery" data-name="5d lotre lottery bdg" onclick="switchView('game-5d')">
+                    <!-- Royal Lottery 3: 5D Lotre -->
+                    <div class="game-card" data-category="lottery" data-name="5d lotre lottery royal" onclick="switchView('game-5d')">
                         <div class="game-card-banner art-5d">
                             <span class="game-badge">5 DIGITS</span>
                             <span class="rtp-pill">9x BALLS</span>
@@ -187,8 +187,8 @@
                         </div>
                     </div>
 
-                    <!-- BDG Lottery 4: TRX Win Go -->
-                    <div class="game-card" data-category="lottery fast" data-name="trx win go tron hash lottery bdg" onclick="switchView('game-trx')">
+                    <!-- Royal Lottery 4: TRX Win Go -->
+                    <div class="game-card" data-category="lottery fast" data-name="trx win go tron hash lottery royal" onclick="switchView('game-trx')">
                         <div class="game-card-banner art-trx">
                             <span class="game-badge hot">⛓️ TRON HASH</span>
                             <span class="rtp-pill">LIVE BLOCK</span>
@@ -640,11 +640,11 @@
             </div>
         </div>
 
-        <!-- ================= VIEW 3: BDG WIN GO (COLOR PREDICTION) ================= -->
+        <!-- ================= VIEW 3: ROYAL WIN GO (COLOR PREDICTION) ================= -->
         <div id="view-game-color" class="view-screen">
             <div class="game-view-header">
                 <button class="btn-back" onclick="switchView('dashboard')">← Lobby</button>
-                <div class="game-view-title">🎨 BDG Win Go</div>
+                <div class="game-view-title">🎨 Royal Win Go</div>
                 <div></div>
             </div>
 
@@ -683,7 +683,7 @@
                 </button>
             </div>
 
-            <!-- Big / Small Bet Buttons (BDG Signature) -->
+            <!-- Big / Small Bet Buttons (Royal Win Go) -->
             <div class="wingo-size-buttons">
                 <button class="btn-size-bet btn-big" onclick="window.colorGame.placeBet('size', 'big')">BIG (5–9) • 2x</button>
                 <button class="btn-size-bet btn-small" onclick="window.colorGame.placeBet('size', 'small')">SMALL (0–4) • 2x</button>
@@ -1584,7 +1584,7 @@
         </div>
     </div>
 
-    <!-- Modal 6: BDG Promotion & Agent Referral Modal -->
+    <!-- Modal 6: Royal Promotion & Agent Referral Modal -->
     <div class="app-modal-overlay" id="modal-promotion">
         <div class="modal-card">
             <button class="modal-close-btn" onclick="closeModal('modal-promotion')">✕</button>
@@ -1623,7 +1623,7 @@
     <script src="js/auth.js"></script>
     <script src="games/dragonTiger.js"></script>
     <script src="games/colorGame.js"></script>
-    <script src="games/bdgLotteries.js"></script>
+    <script src="games/royalLotteries.js"></script>
     <script src="games/andarBahar.js"></script>
     <script src="games/teenPatti.js"></script>
     <script src="games/rummy.js"></script>
