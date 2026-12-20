@@ -2777,6 +2777,154 @@ body {
     .main-content { padding: 16px 14px 82px 14px; }
 }
 
+/* ================= BDG LOTTERY STYLES (WIN GO, K3, 5D, TRX) ================= */
+.art-k3 { background: radial-gradient(circle at 50% 35%, #065f46, #041d17); }
+.art-5d { background: radial-gradient(circle at 50% 35%, #7c2d12, #270e05); }
+.art-trx { background: radial-gradient(circle at 50% 35%, #991b1b, #230606); }
+
+.wingo-mode-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.wingo-mode-tab, .fived-pos-tab {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+    font-weight: 700;
+    font-size: 12px;
+    padding: 9px 6px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.wingo-mode-tab.active, .fived-pos-tab.active {
+    background: linear-gradient(135deg, #ffd700, #f59e0b);
+    color: #000;
+    border-color: #ffd700;
+    font-weight: 800;
+}
+
+.wingo-size-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.btn-size-bet {
+    border: none;
+    padding: 13px 10px;
+    border-radius: 14px;
+    font-weight: 800;
+    font-size: 14px;
+    color: #fff;
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.btn-size-bet:hover { transform: scale(1.03); }
+.btn-big { background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; }
+.btn-small { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+
+.bg-big { background: #d97706; }
+.bg-small { background: #2563eb; }
+
+/* K3 Dice */
+.k3-dice-tray {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin: 12px 0;
+}
+
+.k3-die {
+    width: 64px;
+    height: 64px;
+    background: linear-gradient(135deg, #047857, #064e3b);
+    border: 2px solid #34d399;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    color: #fff;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+.k3-quick-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.k3-sums-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.k3-sum-btn {
+    background: #1f2937;
+    border: 1px solid #374151;
+    border-radius: 10px;
+    padding: 8px 4px;
+    color: #fff;
+    font-weight: 800;
+    font-size: 15px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.k3-sum-btn small { font-size: 10px; color: #ffd700; font-weight: 600; }
+.k3-sum-btn:hover { border-color: #ffd700; transform: scale(1.04); }
+
+/* 5D Balls */
+.fived-balls-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.fived-ball-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.fived-ball {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #3b82f6, #1e40af);
+    border: 2px solid #93c5fd;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    font-weight: 900;
+    color: #fff;
+}
+
+.fived-ball.sum {
+    background: linear-gradient(135deg, #ffd700, #d97706);
+    border-color: #fef08a;
+    color: #000;
+}
+
+
 
 
 

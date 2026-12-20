@@ -1,21 +1,22 @@
-// Red Green Violet Color Prediction Game
+// BDG Win Go (Red Green Violet + Big/Small + 30s/1m/3m/5m Timer Modes)
 class ColorPredictionGame {
     constructor() {
+        this.modeSeconds = 30; // 30, 60, 180, 300
         this.timer = 30;
-        this.period = 20261204045;
+        this.period = 20261220045;
         this.selectedChip = 50;
         this.currentBets = [];
         this.interval = null;
         this.modalTimeout = null;
         this.history = [
-            { period: 20261204044, number: 7, colors: ['green'], size: 'Big' },
-            { period: 20261204043, number: 2, colors: ['red'], size: 'Small' },
-            { period: 20261204042, number: 0, colors: ['red', 'violet'], size: 'Small' },
-            { period: 20261204041, number: 8, colors: ['red'], size: 'Big' },
-            { period: 20261204040, number: 5, colors: ['green', 'violet'], size: 'Big' },
-            { period: 20261204039, number: 3, colors: ['green'], size: 'Small' },
-            { period: 20261204038, number: 6, colors: ['red'], size: 'Big' },
-            { period: 20261204037, number: 1, colors: ['green'], size: 'Small' },
+            { period: 20261220044, number: 7, colors: ['green'], size: 'Big' },
+            { period: 20261220043, number: 2, colors: ['red'], size: 'Small' },
+            { period: 20261220042, number: 0, colors: ['red', 'violet'], size: 'Small' },
+            { period: 20261220041, number: 8, colors: ['red'], size: 'Big' },
+            { period: 20261220040, number: 5, colors: ['green', 'violet'], size: 'Big' },
+            { period: 20261220039, number: 3, colors: ['green'], size: 'Small' },
+            { period: 20261220038, number: 6, colors: ['red'], size: 'Big' },
+            { period: 20261220037, number: 1, colors: ['green'], size: 'Small' },
         ];
     }
 
@@ -25,9 +26,21 @@ class ColorPredictionGame {
         this.startLoop();
     }
 
+    setMode(seconds, btnEl) {
+        if (this.currentBets.length > 0) {
+            window.showToast("Finish current round bets before switching timer!", "warning");
+            return;
+        }
+        this.modeSeconds = seconds;
+        document.querySelectorAll('.wingo-mode-tab').forEach(b => b.classList.remove('active'));
+        if (btnEl) btnEl.classList.add('active');
+        this.startLoop();
+        window.showToast(`Win Go switched to ${seconds === 30 ? '30s' : (seconds / 60) + ' Min'} mode!`, 'info');
+    }
+
     startLoop() {
         if (this.interval) clearInterval(this.interval);
-        this.timer = 30;
+        this.timer = this.modeSeconds;
         this.updateHeader();
 
         this.interval = setInterval(() => {
@@ -82,7 +95,8 @@ class ColorPredictionGame {
     }
 
     resolveRound() {
-        const resultNum = Math.floor(Math.random() * 10);
+        const raw = window.fairnessEngine ? window.fairnessEngine.nextFloat('wingo') : Math.random();
+        const resultNum = Math.floor(raw * 10);
         let colors = [];
         if (resultNum === 0) colors = ['red', 'violet'];
         else if (resultNum === 5) colors = ['green', 'violet'];
@@ -102,7 +116,9 @@ class ColorPredictionGame {
         if (this.history.length > 20) this.history.pop();
 
         let totalWin = 0;
+        let totalBet = 0;
         this.currentBets.forEach(bet => {
+            totalBet += bet.amount;
             if (bet.type === 'color') {
                 if (bet.value === 'violet' && colors.includes('violet')) {
                     totalWin += bet.amount * 4.5;
@@ -110,6 +126,10 @@ class ColorPredictionGame {
                     totalWin += resultNum === 5 ? bet.amount * 1.5 : bet.amount * 2;
                 } else if (bet.value === 'red' && colors.includes('red')) {
                     totalWin += resultNum === 0 ? bet.amount * 1.5 : bet.amount * 2;
+                }
+            } else if (bet.type === 'size') {
+                if (bet.value === size.toLowerCase()) {
+                    totalWin += bet.amount * 2;
                 }
             } else if (bet.type === 'number') {
                 if (bet.value === resultNum) {
@@ -123,8 +143,10 @@ class ColorPredictionGame {
         if (totalWin > 0) {
             window.appState.addWallet(totalWin);
             window.soundSystem.win();
+            if (window.fairnessEngine && totalBet > 0) window.fairnessEngine.recordBet('Win Go', totalBet, totalWin / totalBet, totalWin);
         } else if (this.currentBets.length > 0) {
             window.soundSystem.lose();
+            if (window.fairnessEngine && totalBet > 0) window.fairnessEngine.recordBet('Win Go', totalBet, 0, 0);
         }
 
         this.period++;
@@ -144,7 +166,7 @@ class ColorPredictionGame {
 
         if (numEl) numEl.textContent = res.number;
         if (colorEl) {
-            colorEl.innerHTML = res.colors.map(c => `<span class="tag-color tag-${c}">${c.toUpperCase()}</span>`).join(' + ');
+            colorEl.innerHTML = res.colors.map(c => `<span class="tag-color tag-${c}">${c.toUpperCase()}</span>`).join(' + ') + ` <span class="tag-color" style="background:#334155;">${res.size.toUpperCase()}</span>`;
         }
         if (winEl) {
             if (win > 0) {
@@ -179,6 +201,7 @@ class ColorPredictionGame {
 
     getBadgeClass(bet) {
         if (bet.type === 'color') return `bg-${bet.value}`;
+        if (bet.type === 'size') return bet.value === 'big' ? 'bg-big' : 'bg-small';
         const n = parseInt(bet.value);
         if (n === 0 || n === 5) return 'bg-violet';
         return [1, 3, 7, 9].includes(n) ? 'bg-green' : 'bg-red';

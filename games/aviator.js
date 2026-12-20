@@ -59,15 +59,18 @@ class AviatorGame {
     }
 
     generateCrashPoint() {
-        // Provably Fair crash distribution with ~3% house edge
+        // Dynamic Aviator crash curve: mix of early crashes near 1x and frequent long flights (10x - 80x+)
         const r = window.fairnessEngine ? window.fairnessEngine.nextFloat('aviator') : Math.random();
         const hashEl = document.getElementById('aviator-fair-hash');
         if (hashEl && window.fairnessEngine && window.fairnessEngine.lastRoundHash) {
             hashEl.textContent = `🛡️ Hash: ${window.fairnessEngine.lastRoundHash.slice(0, 10)}...`;
         }
-        if (r < 0.04) return 1.00;
-        const point = 0.97 / (1 - r);
-        return +Math.min(100, Math.max(1.01, point)).toFixed(2);
+        if (r < 0.06) return 1.00; // Instant crash
+        if (r < 0.28) return +(1.02 + Math.random() * 0.45).toFixed(2); // Early crash near 1x (1.02x - 1.47x)
+        if (r < 0.62) return +(1.50 + Math.random() * 3.00).toFixed(2); // Medium flight (1.50x - 4.50x)
+        if (r < 0.85) return +(4.50 + Math.random() * 10.50).toFixed(2); // Long flight (4.50x - 15.00x)
+        if (r < 0.96) return +(15.00 + Math.random() * 35.00).toFixed(2); // Big flight (15x - 50x)
+        return +(50.00 + Math.random() * 50.00).toFixed(2); // Mega flight (50x - 100x)
     }
 
     startWaitingRound() {
@@ -160,7 +163,8 @@ class AviatorGame {
             if (this.state !== 'FLYING') return;
 
             const elapsedSec = (time - this.startTime) / 1000;
-            this.multiplier = +(1.00 + Math.pow(elapsedSec, 1.45) * 0.42).toFixed(2);
+            // Smooth Spribe-style exponential takeoff curve (starts steady, accelerates at higher multipliers)
+            this.multiplier = +Math.exp(0.165 * elapsedSec).toFixed(2);
 
             const multEl = document.getElementById('aviator-multiplier-text');
             if (multEl) multEl.textContent = `${this.multiplier.toFixed(2)}x`;

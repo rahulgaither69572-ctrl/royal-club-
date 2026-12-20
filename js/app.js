@@ -209,6 +209,18 @@ function switchView(viewName) {
             window.aimAndWinGame = new window.AimAndWinGame();
             window.aimAndWinGame.init();
             window.appState.activeGame = window.aimAndWinGame;
+        } else if (viewName === 'game-k3') {
+            window.k3Game = new window.K3LotreGame();
+            window.k3Game.init();
+            window.appState.activeGame = window.k3Game;
+        } else if (viewName === 'game-5d') {
+            window.fiveDGame = new window.FiveDLotreGame();
+            window.fiveDGame.init();
+            window.appState.activeGame = window.fiveDGame;
+        } else if (viewName === 'game-trx') {
+            window.trxGame = new window.TrxWinGoGame();
+            window.trxGame.init();
+            window.appState.activeGame = window.trxGame;
         }
     }
 }
@@ -523,4 +535,32 @@ document.addEventListener('DOMContentLoaded', () => {
     setupChipButtons('wheelout', val => { if (window.wheelOutGame) window.wheelOutGame.setBet(val); }, 100);
     setupChipButtons('tappy', val => { if (window.tappyBirdGame) window.tappyBirdGame.setBet(val); }, 100);
     setupChipButtons('aim', val => { if (window.aimAndWinGame) window.aimAndWinGame.setBet(val); }, 100);
+    setupChipButtons('k3', val => { if (window.k3Game) window.k3Game.selectedChip = val; }, 50);
+    setupChipButtons('fived', val => { if (window.fiveDGame) window.fiveDGame.selectedChip = val; }, 50);
+    setupChipButtons('trx', val => { if (window.trxGame) window.trxGame.selectedChip = val; }, 50);
 });
+
+// BDG Promotion & Agent Referral Modal helpers
+function openPromoModal() {
+    const codeEl = document.getElementById('promo-invite-code');
+    const id = (window.appState && window.appState.playerId && window.appState.playerId !== 'GUEST')
+        ? window.appState.playerId
+        : 'RC-845226';
+    if (codeEl) codeEl.textContent = id;
+    openModal('modal-promotion');
+}
+
+function copyInviteLink() {
+    const codeEl = document.getElementById('promo-invite-code');
+    const code = codeEl ? codeEl.textContent : 'RC-845226';
+    const link = `${window.location.origin}/?invite=${code}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(() => {
+            window.showToast(`🎁 Invite link copied! Code: ${code}`, 'success');
+        }).catch(() => {
+            window.showToast(`Invite Code: ${code}`, 'info');
+        });
+    } else {
+        window.showToast(`Invite Code: ${code}`, 'info');
+    }
+}

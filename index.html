@@ -61,7 +61,8 @@
         <!-- DESKTOP SIDEBAR -->
         <aside class="app-sidebar">
             <div class="sidebar-section-label">CASINO LOBBY</div>
-            <button class="sidebar-nav-item active" onclick="sidebarNav('all', this)"><span>🏠</span> All Games <span class="nav-count">17</span></button>
+            <button class="sidebar-nav-item active" onclick="sidebarNav('all', this)"><span>🏠</span> All Games <span class="nav-count">20</span></button>
+            <button class="sidebar-nav-item" onclick="sidebarNav('lottery', this)"><span>🎱</span> BDG Lotteries <span class="nav-count">4</span></button>
             <button class="sidebar-nav-item" onclick="sidebarNav('crash', this)"><span>✈️</span> Crash & Limbo</button>
             <button class="sidebar-nav-item" onclick="sidebarNav('mines', this)"><span>💎</span> Mines & Tower</button>
             <button class="sidebar-nav-item" onclick="sidebarNav('slot', this)"><span>🎰</span> Slots & Wheels</button>
@@ -69,6 +70,7 @@
             <button class="sidebar-nav-item" onclick="sidebarNav('arcade', this)"><span>🎯</span> Arcade & Action</button>
 
             <div class="sidebar-section-label" style="margin-top: 16px;">VIP & REWARDS</div>
+            <button class="sidebar-nav-item" onclick="openPromoModal()"><span>🎁</span> Promotion / Refer</button>
             <button class="sidebar-nav-item" onclick="openModal('modal-spin')"><span>🎡</span> Daily Lucky Spin</button>
             <button class="sidebar-nav-item" onclick="openProfileModal()"><span>🪪</span> My Player ID</button>
             <button class="sidebar-nav-item" onclick="rotateFairSeed()"><span>🛡️</span> Provably Fair</button>
@@ -117,6 +119,7 @@
                 <!-- Categories Filter -->
                 <div class="category-filter">
                     <button class="cat-pill active" onclick="filterGames('all', event)">✨ All Games</button>
+                    <button class="cat-pill" onclick="filterGames('lottery', event)">🎱 BDG Lotteries</button>
                     <button class="cat-pill" onclick="filterGames('crash', event)">✈️ Crash & Limbo</button>
                     <button class="cat-pill" onclick="filterGames('mines', event)">💎 Mines & Tower</button>
                     <button class="cat-pill" onclick="filterGames('slot', event)">🎰 Slots & Wheels</button>
@@ -126,6 +129,82 @@
 
                 <!-- Games Grid -->
                 <div class="games-grid">
+
+                    <!-- BDG Lottery 1: Win Go -->
+                    <div class="game-card" data-category="lottery fast" data-name="win go wingo red green violet color prediction bdg" onclick="switchView('game-color')">
+                        <div class="game-card-banner banner-color">
+                            <span class="game-badge hot">🔥 BDG WIN GO</span>
+                            <span class="rtp-pill">30s–5m</span>
+                            <div class="game-card-icon">🔴 🟢 🟣</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">Win Go (Color + Big/Small)</h3>
+                                <p class="game-desc">30s, 1m, 3m & 5m timers! Bet Color, Big/Small & 0–9.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">9,240</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BDG Lottery 2: K3 Lotre -->
+                    <div class="game-card" data-category="lottery table" data-name="k3 lotre dice lottery bdg" onclick="switchView('game-k3')">
+                        <div class="game-card-banner art-k3">
+                            <span class="game-badge hot">207x MAX</span>
+                            <span class="rtp-pill">3 DICE</span>
+                            <div class="game-card-icon">🎲 🎲 🎲</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">K3 Lotre</h3>
+                                <p class="game-desc">3-Dice Lottery! Bet Total Sum 3–18, Big/Small, Odd/Even.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">4,620</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BDG Lottery 3: 5D Lotre -->
+                    <div class="game-card" data-category="lottery" data-name="5d lotre lottery bdg" onclick="switchView('game-5d')">
+                        <div class="game-card-banner art-5d">
+                            <span class="game-badge">5 DIGITS</span>
+                            <span class="rtp-pill">9x BALLS</span>
+                            <div class="game-card-icon">🎱 5️⃣ 🇩</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">5D Lotre</h3>
+                                <p class="game-desc">Predict Positions A–E & Sum! Big/Small, Odd/Even, 0–9.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">3,850</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- BDG Lottery 4: TRX Win Go -->
+                    <div class="game-card" data-category="lottery fast" data-name="trx win go tron hash lottery bdg" onclick="switchView('game-trx')">
+                        <div class="game-card-banner art-trx">
+                            <span class="game-badge hot">⛓️ TRON HASH</span>
+                            <span class="rtp-pill">LIVE BLOCK</span>
+                            <div class="game-card-icon">⛓️ 🔴</div>
+                        </div>
+                        <div class="game-card-body">
+                            <div>
+                                <h3 class="game-title">TRX Win Go</h3>
+                                <p class="game-desc">Blockchain Tron Block Hash lottery with Color & Big/Small.</p>
+                            </div>
+                            <div class="game-footer-meta">
+                                <span class="active-players">5,110</span>
+                                <button class="btn-play-game">Play</button>
+                            </div>
+                        </div>
+                    </div>
 
                     <!-- Game 1: Aviator Crash -->
                     <div class="game-card" data-category="crash fast" data-name="aviator crash plane" onclick="switchView('game-aviator')">
@@ -580,18 +659,26 @@
             </div>
         </div>
 
-        <!-- ================= VIEW 3: COLOR PREDICTION ================= -->
+        <!-- ================= VIEW 3: BDG WIN GO (COLOR PREDICTION) ================= -->
         <div id="view-game-color" class="view-screen">
             <div class="game-view-header">
                 <button class="btn-back" onclick="switchView('dashboard')">← Lobby</button>
-                <div class="game-view-title">🎨 Red Green Violet</div>
+                <div class="game-view-title">🎨 BDG Win Go</div>
                 <div></div>
+            </div>
+
+            <!-- Timer Mode Tabs -->
+            <div class="wingo-mode-tabs">
+                <button class="wingo-mode-tab active" onclick="window.colorGame.setMode(30, this)">⚡ Win Go 30s</button>
+                <button class="wingo-mode-tab" onclick="window.colorGame.setMode(60, this)">🕒 Win Go 1 Min</button>
+                <button class="wingo-mode-tab" onclick="window.colorGame.setMode(180, this)">🕒 Win Go 3 Min</button>
+                <button class="wingo-mode-tab" onclick="window.colorGame.setMode(300, this)">🕒 Win Go 5 Min</button>
             </div>
 
             <div class="color-game-header">
                 <div class="period-info">
                     <h3>Period Number</h3>
-                    <span id="color-period">20261122045</span>
+                    <span id="color-period">20261220045</span>
                 </div>
                 <div class="color-countdown">
                     <h3>Count Down</h3>
@@ -613,6 +700,12 @@
                     <span>🔴 Red</span>
                     <small>2x Odds</small>
                 </button>
+            </div>
+
+            <!-- Big / Small Bet Buttons (BDG Signature) -->
+            <div class="wingo-size-buttons">
+                <button class="btn-size-bet btn-big" onclick="window.colorGame.placeBet('size', 'big')">BIG (5–9) • 2x</button>
+                <button class="btn-size-bet btn-small" onclick="window.colorGame.placeBet('size', 'small')">SMALL (0–4) • 2x</button>
             </div>
 
             <!-- Numbers 0-9 Grid -->
@@ -1142,6 +1235,202 @@
             </div>
         </div>
 
+        <!-- ================= VIEW 19: K3 LOTRE (3-DICE LOTTERY) ================= -->
+        <div id="view-game-k3" class="view-screen">
+            <div class="game-view-header">
+                <button class="btn-back" onclick="switchView('dashboard')">← Lobby</button>
+                <div class="game-view-title">🎲 K3 Lotre (3 Dice)</div>
+                <div></div>
+            </div>
+
+            <div class="color-game-header">
+                <div class="period-info">
+                    <h3>K3 Period</h3>
+                    <span id="k3-period">20261220101</span>
+                </div>
+                <div class="color-countdown">
+                    <h3>Count Down</h3>
+                    <span id="k3-timer">01:00</span>
+                </div>
+            </div>
+
+            <div class="mines-board-container">
+                <div class="k3-dice-tray">
+                    <div class="k3-die" id="k3-die-1">⚁</div>
+                    <div class="k3-die" id="k3-die-2">⚄</div>
+                    <div class="k3-die" id="k3-die-3">⚃</div>
+                </div>
+                <div id="k3-last-sum" style="text-align:center;font-size:13px;color:#ffd700;font-weight:700;margin-bottom:14px;">Last Sum: 11 (Big • Odd)</div>
+
+                <div class="k3-quick-grid">
+                    <button class="btn-size-bet btn-big" onclick="window.k3Game.placeBet('big', 'BIG', 2)">BIG (11–18) • 2x</button>
+                    <button class="btn-size-bet btn-small" onclick="window.k3Game.placeBet('small', 'SMALL', 2)">SMALL (3–10) • 2x</button>
+                    <button class="btn-color-bet btn-green" style="padding:12px;" onclick="window.k3Game.placeBet('odd', 'ODD', 2)">ODD • 2x</button>
+                    <button class="btn-color-bet btn-violet" style="padding:12px;" onclick="window.k3Game.placeBet('even', 'EVEN', 2)">EVEN • 2x</button>
+                </div>
+
+                <button class="btn-promo-action" style="width:100%;margin:10px 0;" onclick="window.k3Game.placeBet('triple', 'ANY TRIPLE', 34)">🔥 Any 3 Same (Triple) • 34x</button>
+
+                <div class="k3-sums-grid">
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '3', 207)">3<small>207x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '4', 69)">4<small>69x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '5', 34)">5<small>34x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '6', 20)">6<small>20x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '7', 13.8)">7<small>13.8x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '8', 9.8)">8<small>9.8x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '9', 8.2)">9<small>8.2x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '10', 7.6)">10<small>7.6x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '11', 7.6)">11<small>7.6x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '12', 8.2)">12<small>8.2x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '13', 9.8)">13<small>9.8x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '14', 13.8)">14<small>13.8x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '15', 20)">15<small>20x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '16', 34)">16<small>34x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '17', 69)">17<small>69x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '18', 207)">18<small>207x</small></button>
+                </div>
+
+                <div class="chip-selector-bar" id="k3-chips"></div>
+                <div class="mybets-list" id="k3-mybets-list" style="margin-top:12px;"></div>
+            </div>
+
+            <div class="record-table-wrap">
+                <h4 style="margin-bottom:10px;color:#ffd700;font-size:14px;">K3 Recent Results</h4>
+                <table class="record-table">
+                    <thead><tr><th>Period</th><th>Sum</th><th>Size / Parity</th><th>Dice</th></tr></thead>
+                    <tbody id="k3-history-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ================= VIEW 20: 5D LOTRE (5-DIGIT LOTTERY) ================= -->
+        <div id="view-game-5d" class="view-screen">
+            <div class="game-view-header">
+                <button class="btn-back" onclick="switchView('dashboard')">← Lobby</button>
+                <div class="game-view-title">🎱 5D Lotre</div>
+                <div></div>
+            </div>
+
+            <div class="color-game-header">
+                <div class="period-info">
+                    <h3>5D Period</h3>
+                    <span id="fived-period">20261220201</span>
+                </div>
+                <div class="color-countdown">
+                    <h3>Count Down</h3>
+                    <span id="fived-timer">01:00</span>
+                </div>
+            </div>
+
+            <div class="mines-board-container">
+                <div class="fived-balls-row">
+                    <div class="fived-ball-wrap"><span>A</span><div class="fived-ball" id="fived-ball-A">4</div></div>
+                    <div class="fived-ball-wrap"><span>B</span><div class="fived-ball" id="fived-ball-B">8</div></div>
+                    <div class="fived-ball-wrap"><span>C</span><div class="fived-ball" id="fived-ball-C">1</div></div>
+                    <div class="fived-ball-wrap"><span>D</span><div class="fived-ball" id="fived-ball-D">9</div></div>
+                    <div class="fived-ball-wrap"><span>E</span><div class="fived-ball" id="fived-ball-E">3</div></div>
+                    <div class="fived-ball-wrap"><span>SUM</span><div class="fived-ball sum" id="fived-ball-sum">25</div></div>
+                </div>
+
+                <div class="wingo-mode-tabs" style="margin-bottom:10px;">
+                    <button class="fived-pos-tab active" onclick="window.fiveDGame.setPosition('A', this)">A</button>
+                    <button class="fived-pos-tab" onclick="window.fiveDGame.setPosition('B', this)">B</button>
+                    <button class="fived-pos-tab" onclick="window.fiveDGame.setPosition('C', this)">C</button>
+                    <button class="fived-pos-tab" onclick="window.fiveDGame.setPosition('D', this)">D</button>
+                    <button class="fived-pos-tab" onclick="window.fiveDGame.setPosition('E', this)">E</button>
+                    <button class="fived-pos-tab" onclick="window.fiveDGame.setPosition('SUM', this)">SUM</button>
+                </div>
+                <div id="fived-active-pos-label" style="text-align:center;font-size:12px;color:#ffd700;font-weight:700;margin-bottom:10px;">Position A (0–9)</div>
+
+                <div class="k3-quick-grid">
+                    <button class="btn-size-bet btn-big" onclick="window.fiveDGame.placeBet('big', 'BIG', 2)">BIG • 2x</button>
+                    <button class="btn-size-bet btn-small" onclick="window.fiveDGame.placeBet('small', 'SMALL', 2)">SMALL • 2x</button>
+                    <button class="btn-color-bet btn-green" style="padding:12px;" onclick="window.fiveDGame.placeBet('odd', 'ODD', 2)">ODD • 2x</button>
+                    <button class="btn-color-bet btn-violet" style="padding:12px;" onclick="window.fiveDGame.placeBet('even', 'EVEN', 2)">EVEN • 2x</button>
+                </div>
+
+                <div class="numbers-grid" style="margin-top:12px;">
+                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 0, 9)">0 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 1, 9)">1 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 2, 9)">2 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 3, 9)">3 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 4, 9)">4 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 5, 9)">5 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 6, 9)">6 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 7, 9)">7 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 8, 9)">8 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 9, 9)">9 (9x)</div>
+                </div>
+
+                <div class="chip-selector-bar" id="fived-chips"></div>
+                <div class="mybets-list" id="fived-mybets-list" style="margin-top:12px;"></div>
+            </div>
+
+            <div class="record-table-wrap">
+                <h4 style="margin-bottom:10px;color:#ffd700;font-size:14px;">5D Recent Results</h4>
+                <table class="record-table">
+                    <thead><tr><th>Period</th><th>Result (A B C D E)</th><th>Sum</th></tr></thead>
+                    <tbody id="fived-history-body"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ================= VIEW 21: TRX WIN GO (TRON BLOCKCHAIN) ================= -->
+        <div id="view-game-trx" class="view-screen">
+            <div class="game-view-header">
+                <button class="btn-back" onclick="switchView('dashboard')">← Lobby</button>
+                <div class="game-view-title">⛓️ TRX Win Go</div>
+                <div id="trx-block-num" style="color:#38bdf8;font-family:monospace;font-weight:800;">#67489210</div>
+            </div>
+
+            <div class="color-game-header">
+                <div class="period-info">
+                    <h3>TRX Period</h3>
+                    <span id="trx-period">20261220301</span>
+                    <div id="trx-last-hash" style="font-size:11px;color:#38bdf8;font-family:monospace;margin-top:2px;">Waiting for next Tron Block...</div>
+                </div>
+                <div class="color-countdown">
+                    <h3>Count Down</h3>
+                    <span id="trx-timer">01:00</span>
+                </div>
+            </div>
+
+            <div class="color-action-buttons">
+                <button class="btn-color-bet btn-green" onclick="window.trxGame.placeBet('color', 'green')"><span>🟢 Green</span><small>2x Odds</small></button>
+                <button class="btn-color-bet btn-violet" onclick="window.trxGame.placeBet('color', 'violet')"><span>🟣 Violet</span><small>4.5x Odds</small></button>
+                <button class="btn-color-bet btn-red" onclick="window.trxGame.placeBet('color', 'red')"><span>🔴 Red</span><small>2x Odds</small></button>
+            </div>
+
+            <div class="wingo-size-buttons">
+                <button class="btn-size-bet btn-big" onclick="window.trxGame.placeBet('size', 'big')">BIG (5–9) • 2x</button>
+                <button class="btn-size-bet btn-small" onclick="window.trxGame.placeBet('size', 'small')">SMALL (0–4) • 2x</button>
+            </div>
+
+            <div class="numbers-grid">
+                <div class="btn-number-bet num-0" onclick="window.trxGame.placeBet('number', 0)">0 (9x)</div>
+                <div class="btn-number-bet num-1" onclick="window.trxGame.placeBet('number', 1)">1 (9x)</div>
+                <div class="btn-number-bet num-2" onclick="window.trxGame.placeBet('number', 2)">2 (9x)</div>
+                <div class="btn-number-bet num-3" onclick="window.trxGame.placeBet('number', 3)">3 (9x)</div>
+                <div class="btn-number-bet num-4" onclick="window.trxGame.placeBet('number', 4)">4 (9x)</div>
+                <div class="btn-number-bet num-5" onclick="window.trxGame.placeBet('number', 5)">5 (9x)</div>
+                <div class="btn-number-bet num-6" onclick="window.trxGame.placeBet('number', 6)">6 (9x)</div>
+                <div class="btn-number-bet num-7" onclick="window.trxGame.placeBet('number', 7)">7 (9x)</div>
+                <div class="btn-number-bet num-8" onclick="window.trxGame.placeBet('number', 8)">8 (9x)</div>
+                <div class="btn-number-bet num-9" onclick="window.trxGame.placeBet('number', 9)">9 (9x)</div>
+            </div>
+
+            <div class="chip-selector-bar" id="trx-chips"></div>
+            <div class="mybets-list" id="trx-mybets-list" style="margin-top:12px;"></div>
+
+            <div class="record-table-wrap">
+                <h4 style="margin-bottom:10px;color:#ffd700;font-size:14px;">TRX Block Hash History</h4>
+                <table class="record-table">
+                    <thead><tr><th>Period</th><th>Block / Hash</th><th>Result</th><th>Color</th></tr></thead>
+                    <tbody id="trx-history-body"></tbody>
+                </table>
+            </div>
+        </div>
+
     </main>
     </div>
 
@@ -1314,6 +1603,36 @@
         </div>
     </div>
 
+    <!-- Modal 6: BDG Promotion & Agent Referral Modal -->
+    <div class="app-modal-overlay" id="modal-promotion">
+        <div class="modal-card">
+            <button class="modal-close-btn" onclick="closeModal('modal-promotion')">✕</button>
+            <h3 class="modal-title">🎁 Agent Promotion & Refer</h3>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;">Doston ko invite karein aur har bet par VIP commission kamayein!</p>
+
+            <div class="player-id-box">
+                <div>
+                    <span style="font-size: 11px; color: var(--text-muted); display: block;">YOUR INVITATION CODE</span>
+                    <strong id="promo-invite-code" style="font-size: 18px; color: #ffd700; letter-spacing: 1px;">RC-845226</strong>
+                </div>
+                <button class="btn-copy-id" onclick="copyInviteLink()">📋 Copy Link</button>
+            </div>
+
+            <div class="profile-stats-grid" style="margin-bottom: 16px;">
+                <div class="pstat-item">
+                    <span class="pstat-label">Invite Bonus</span>
+                    <strong class="pstat-val" style="color:#00e676;">+₹2,000 / Friend</strong>
+                </div>
+                <div class="pstat-item">
+                    <span class="pstat-label">Agent Commission</span>
+                    <strong class="pstat-val" style="color:#ffd700;">Up to 1.5% Rebate</strong>
+                </div>
+            </div>
+
+            <button class="btn-promo-action" style="width: 100%;" onclick="copyInviteLink()">🔗 Share Invitation Link</button>
+        </div>
+    </div>
+
     <!-- Toast Notification Container -->
     <div id="toast-container"></div>
 
@@ -1323,6 +1642,7 @@
     <script src="js/auth.js"></script>
     <script src="games/dragonTiger.js"></script>
     <script src="games/colorGame.js"></script>
+    <script src="games/bdgLotteries.js"></script>
     <script src="games/andarBahar.js"></script>
     <script src="games/teenPatti.js"></script>
     <script src="games/rummy.js"></script>
