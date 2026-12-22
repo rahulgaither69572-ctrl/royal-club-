@@ -18,7 +18,7 @@ class LimboGame {
         const el = document.getElementById('limbo-history');
         if (!el) return;
         el.innerHTML = this.history.slice(0, 10).map(item =>
-            `<span class="aviator-badge ${item.won ? 'badge-high' : 'badge-low'}" style="${item.won ? 'border-color:#00e676;color:#00e676;' : 'border-color:#ef4444;color:#ff8a80;'}">${item.val}x</span>`
+            `<span class="aviator-badge ${item.won ? 'badge-high' : 'badge-low'}" style="${item.won ? 'border-color:#45c486;color:#45c486;' : 'border-color:#ef4444;color:#ef6a6a;'}">${item.val}x</span>`
         ).join('');
     }
 
@@ -29,6 +29,7 @@ class LimboGame {
     }
 
     setTarget(mult) {
+        if (this.isRolling) return;
         const val = parseFloat(mult);
         this.targetMultiplier = isNaN(val) ? 1.01 : Math.min(1000, Math.max(1.01, val));
         this.updateWinChance();
@@ -44,12 +45,16 @@ class LimboGame {
         const rollBtn = document.getElementById('limbo-roll-btn');
         if (rollBtn) {
             rollBtn.disabled = this.isRolling;
-            rollBtn.textContent = `🚀 BET (₹${this.betAmount})`;
+            rollBtn.textContent = `BET (₹${this.betAmount})`;
         }
+        const input = document.getElementById('limbo-target-input');
+        if (input) input.disabled = this.isRolling;
     }
 
     roll() {
         if (this.isRolling) return;
+        const input = document.getElementById('limbo-target-input');
+        if (input) input.value = this.targetMultiplier.toFixed(2); // show the target actually used
         if (window.appState.wallet < this.betAmount) {
             window.showToast("Insufficient Balance! Recharge chips.", "error");
             return;
@@ -59,7 +64,6 @@ class LimboGame {
         window.soundSystem.chip();
         this.isRolling = true;
         this.updateButtons();
-
         const numEl = document.getElementById('limbo-result-number');
         if (numEl) numEl.className = 'limbo-result';
 
@@ -83,9 +87,9 @@ class LimboGame {
         this.updateButtons();
 
         // Fair Limbo curve (1% house edge, clamped safely 1.00 - 1000.00)
-        const raw = window.fairnessEngine ? window.fairnessEngine.nextFloat('limbo') : Math.random();
+        const raw = window.fairnessEngine.nextFloat('limbo');
         const rand = Math.max(0.00099, raw);
-        const outcome = +Math.min(1000, Math.max(1.00, 0.99 / rand)).toFixed(2);
+        const outcome = Math.floor(Math.min(1000, Math.max(1.00, 0.99 / rand)) * 100) / 100;
 
         const numEl = document.getElementById('limbo-result-number');
         if (numEl) numEl.textContent = `${outcome.toFixed(2)}x`;
@@ -112,7 +116,7 @@ class LimboGame {
 
     destroy() {
         if (this.animInterval) clearInterval(this.animInterval);
-        this.isRolling = false;
+        if (this.isRolling) this.finalizeRoll();
     }
 }
 
@@ -136,7 +140,7 @@ class DiceGame {
         const el = document.getElementById('dice-history');
         if (!el) return;
         el.innerHTML = this.history.slice(0, 10).map(item =>
-            `<span class="aviator-badge ${item.won ? 'badge-high' : 'badge-low'}" style="${item.won ? 'border-color:#00e676;color:#00e676;' : 'border-color:#ef4444;color:#ff8a80;'}">${item.val}</span>`
+            `<span class="aviator-badge ${item.won ? 'badge-high' : 'badge-low'}" style="${item.won ? 'border-color:#45c486;color:#45c486;' : 'border-color:#ef4444;color:#ef6a6a;'}">${item.val}</span>`
         ).join('');
     }
 
@@ -147,11 +151,13 @@ class DiceGame {
     }
 
     setSlider(val) {
+        if (this.isRolling) return;
         this.sliderValue = Math.min(98, Math.max(2, parseInt(val) || 50));
         this.updateStats();
     }
 
     toggleMode() {
+        if (this.isRolling) return;
         this.isRollOver = !this.isRollOver;
         this.updateStats();
     }
@@ -160,8 +166,12 @@ class DiceGame {
         const rollBtn = document.getElementById('dice-roll-btn');
         if (rollBtn) {
             rollBtn.disabled = this.isRolling;
-            rollBtn.textContent = `🎲 ROLL DICE (₹${this.betAmount})`;
+            rollBtn.textContent = `ROLL DICE (₹${this.betAmount})`;
         }
+        ['dice-slider', 'dice-mode-btn'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.disabled = this.isRolling;
+        });
     }
 
     updateStats() {
@@ -214,7 +224,7 @@ class DiceGame {
         this.updateButtons();
 
         // 0..99 (100 outcomes): Under => 0..(slider-1) [slider outcomes], Over => slider..99 [100-slider outcomes]
-        const raw = window.fairnessEngine ? window.fairnessEngine.nextFloat('dice') : Math.random();
+        const raw = window.fairnessEngine.nextFloat('dice');
         const resultVal = Math.floor(raw * 100);
         const diceValEl = document.getElementById('dice-result-value');
         if (diceValEl) diceValEl.textContent = resultVal;
@@ -244,7 +254,7 @@ class DiceGame {
 
     destroy() {
         if (this.animInterval) clearInterval(this.animInterval);
-        this.isRolling = false;
+        if (this.isRolling) this.finalizeDiceRoll();
     }
 }
 

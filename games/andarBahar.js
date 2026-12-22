@@ -8,7 +8,7 @@ class AndarBaharGame {
         this.selectedChip = 50;
         this.myBets = { andar: 0, bahar: 0 };
         this.dealInterval = null;
-        this.history = ['ANDAR', 'BAHAR', 'ANDAR', 'ANDAR', 'BAHAR'];
+        this.history = Array.from({ length: 8 }, () => Math.random() < 0.5 ? 'ANDAR' : 'BAHAR');
     }
 
     init() {
@@ -33,11 +33,7 @@ class AndarBaharGame {
             });
         });
 
-        for (let i = deck.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [deck[i], deck[j]] = [deck[j], deck[i]];
-        }
-        return deck;
+        return window.fairnessEngine.shuffle(deck, 'andar-bahar');
     }
 
     getFirstDealSide() {
@@ -74,7 +70,7 @@ class AndarBaharGame {
         if (this.state !== 'BETTING') return;
         const totalRefund = this.myBets.andar + this.myBets.bahar;
         if (totalRefund > 0) {
-            window.appState.addWallet(totalRefund);
+            window.appState.creditWallet(totalRefund);
             this.myBets = { andar: 0, bahar: 0 };
             this.updateBetLabels();
             window.showToast("Bets cleared and refunded!", "info");
@@ -83,7 +79,7 @@ class AndarBaharGame {
 
     placeBet(side) {
         if (this.state !== 'BETTING') {
-            window.showToast("Dealing already in progress!", "warning");
+            window.showToast(this.state === 'FINISHED' ? 'Press "Play Next Round" to see the new joker first.' : 'Cards are being dealt.', "warning");
             return;
         }
         if (window.appState.wallet < this.selectedChip) {
@@ -112,36 +108,37 @@ class AndarBaharGame {
             dealBtn.textContent = 'Dealing...';
         }
 
-        let nextSide = this.getFirstDealSide();
+        const nextSide = this.getFirstDealSide();
         this.setStatus(`Dealing started on ${nextSide.toUpperCase()}...`);
 
+        this.nextSide = nextSide;
         this.dealInterval = setInterval(() => {
-            if (this.deck.length === 0) {
-                clearInterval(this.dealInterval);
+            window.soundSystem.cardFlip();
+            this.dealCard();
+        }, 320);
+    }
+
+    dealCard() {
+        const card = this.deck.pop();
+        this.lastCard = card;
+
+        if (this.nextSide === 'andar') {
+            this.andarCards.push(card);
+            this.renderPiles();
+            if (card.val.rank === this.jokerCard.val.rank) {
+                this.endRound('ANDAR');
                 return;
             }
-
-            const card = this.deck.pop();
-            window.soundSystem.cardFlip();
-
-            if (nextSide === 'andar') {
-                this.andarCards.push(card);
-                this.renderPiles();
-                if (card.val.rank === this.jokerCard.val.rank) {
-                    this.endRound('ANDAR');
-                    return;
-                }
-                nextSide = 'bahar';
-            } else {
-                this.baharCards.push(card);
-                this.renderPiles();
-                if (card.val.rank === this.jokerCard.val.rank) {
-                    this.endRound('BAHAR');
-                    return;
-                }
-                nextSide = 'andar';
+            this.nextSide = 'bahar';
+        } else {
+            this.baharCards.push(card);
+            this.renderPiles();
+            if (card.val.rank === this.jokerCard.val.rank) {
+                this.endRound('BAHAR');
+                return;
             }
-        }, 480);
+            this.nextSide = 'andar';
+        }
     }
 
     endRound(winner) {
@@ -160,10 +157,12 @@ class AndarBaharGame {
             winAmount = Math.floor(this.myBets.bahar * (isFirstSideWinner ? 1.90 : 2.00));
         }
 
+        const totalBet = this.myBets.andar + this.myBets.bahar;
+        window.fairnessEngine.recordBet('Andar Bahar', totalBet, winAmount / totalBet, winAmount);
         if (winAmount > 0) {
             window.appState.addWallet(winAmount);
             window.soundSystem.win();
-            this.setStatus(`🎉 MATCH FOUND! ${winner} WINS! You won ₹${winAmount.toLocaleString()}`);
+            this.setStatus(`MATCH FOUND! ${winner} WINS! You won ₹${winAmount.toLocaleString()}`);
             window.showToast(`🎉 You Won ₹${winAmount.toLocaleString()} on ${winner}!`, 'success');
         } else {
             window.soundSystem.lose();
@@ -182,7 +181,7 @@ class AndarBaharGame {
     renderCardHTML(card, isHighlight = false) {
         const isRed = card.suit === '♥' || card.suit === '♦';
         return `
-            <div class="mini-card ${isRed ? 'card-red' : 'card-black'} ${isHighlight ? 'match-glow' : ''}">
+            <div class="mini-card ${isRed ? 'card-red' : 'card-black'} ${isHighlight ? 'match-glow' : ''} ${card === this.lastCard ? 'dealing-anim' : ''}">
                 <span class="mini-val">${card.val.name}</span>
                 <span class="mini-suit">${card.suit}</span>
             </div>
@@ -219,6 +218,10 @@ class AndarBaharGame {
     }
 
     updateBetLabels() {
+        ['andar', 'bahar'].forEach(side => {
+            const el = document.getElementById(`ab-title-${side}`);
+            if (el) el.textContent = `${side.toUpperCase()} (${side === this.getFirstDealSide() ? '1.90' : '2.00'}x)`;
+        });
         const aBet = document.getElementById('ab-mybet-andar');
         const bBet = document.getElementById('ab-mybet-bahar');
         if (aBet) aBet.textContent = '₹' + this.myBets.andar;
@@ -237,10 +240,17 @@ class AndarBaharGame {
             const cls = item === 'ANDAR' ? 'badge-andar' : 'badge-bahar';
             return `<span class="hist-badge ${cls}">${item[0]}</span>`;
         }).join('');
+        el.scrollLeft = el.scrollWidth;
     }
 
     destroy() {
         if (this.dealInterval) clearInterval(this.dealInterval);
+        const stake = this.myBets.andar + this.myBets.bahar;
+        if (this.state === 'BETTING' && stake > 0) {
+            this.myBets = { andar: 0, bahar: 0 };
+            window.appState.refundWallet(stake);
+        }
+        while (this.state === 'DEALING') this.dealCard(); // finish the deal at once
     }
 }
 

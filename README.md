@@ -1,117 +1,55 @@
-# 👑 Royal Gaming Club - Casino & Card Gaming Platform
+# Royal Club
 
-<p align="center">
-  <img src="https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="HTML5" />
-  <img src="https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white" alt="CSS3" />
-  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript" />
-  <img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js" />
-  <img src="https://img.shields.io/badge/License-MIT-gold?style=for-the-badge" alt="License" />
-</p>
+A browser-based gaming lobby with 20 card, crash, lottery and arcade games. Everything runs on free demo chips: there are no payments, no withdrawals and no backend.
 
-An all-in-one luxury casino and Indian card gaming web platform featuring **5 playable games** integrated into a single high-performance dashboard with realistic sounds, animations, and a reloadable virtual wallet system.
+Plain HTML, CSS and JavaScript, with no build step and no dependencies.
 
----
+## Games
 
-## 🎮 Included Games
+| Category | Games |
+|---|---|
+| Card tables | 3 Patti, Indian Rummy, Dragon vs Tiger, Andar Bahar |
+| Crash and dice | Aviator, Limbo, Dice, Balloon Mania |
+| Mines and tower | Mines, Chicken Road, Tower Rush |
+| Slots and wheels | Fortune Gems, Wheel Out, Scratch & Win |
+| Lotteries | Win Go, K3 Lotre, 5D Lotre, TRX Win Go (simulated blocks) |
+| Arcade | Tappy Bird, Aim & Win |
 
-| Game | Type | Features |
-|---|---|---|
-| 🐉 **Dragon vs Tiger** | Fast Card Duel | 12s live betting countdown, 2x & 9x payouts, bead road trend tracker |
-| 🔴 **Red Green Violet** | Color Prediction | 30s period rounds, Red (2x), Green (2x), Violet (4.5x), Numbers 0-9 (9x), live records |
-| 🎴 **Andar Bahar** | Classic Card Game | Opening Joker card, alternating card deal animation, match detector, clear bets option |
-| 🃏 **Teen Patti (3 Patti)** | Table Card Game | 3-player AI table, See Cards, Blind, Chaal, Pack, Show with genuine hand ranking |
-| 🂠 **Indian Rummy** | 13-Card Points Rummy | Pure/Impure sequence validator, Open/Closed deck, auto-sort, declare handler |
-
----
-
-## ✨ Key Features
-
-- 💎 **Luxury Gold & Dark Neon Theme**: Premium casino aesthetic built with responsive glassmorphism.
-- 📱 **Mobile & Desktop Responsive**: Fully optimized for mobile phone screens and widescreen desktop displays.
-- 🪙 **Virtual Wallet & Chip System**:
-  - Starting balance of ₹10,000 demo chips.
-  - Interactive chip selector (₹10, ₹50, ₹100, ₹500, ₹1,000, ₹5,000).
-  - Add Chips modal for instant demo recharges.
-  - Persistent state saved via browser `localStorage`.
-- 🎡 **Daily Lucky Spin & Win**: Interactive spinning wheel granting bonus chips up to ₹10,000.
-- 🔊 **Web Audio API Sound Engine**: Synthesized card flips, chip clinks, countdown ticks, and win/loss fanfares with zero external audio assets required.
-- ⚡ **Zero External Heavy Dependencies**: Pure Vanilla JS, CSS3, and HTML5 for instant load times.
-
----
-
-## 📁 Project Structure
-
-```
-gaming-platform/
-├── games/
-│   ├── andarBahar.js      # Andar Bahar game loop & deal animations
-│   ├── colorGame.js       # Red Green Violet prediction engine & history
-│   ├── dragonTiger.js     # Dragon vs Tiger betting & card evaluator
-│   ├── rummy.js           # 13-card Indian Rummy logic & card sorter
-│   └── teenPatti.js       # 3 Patti AI bot behaviors & hand evaluator
-├── .gitignore             # Git ignore file for clean repo
-├── app.js                 # App state, wallet management, views & modal controller
-├── index.html             # Main single-page application entry point
-├── package.json           # Node project manifest & start scripts
-├── README.md              # Project documentation
-├── server.js              # Lightweight Node.js local web server
-├── sound.js               # Web Audio API sound synthesizer
-└── style.css              # Custom casino theme styles & animations
-```
-
----
-
-## 🚀 Quick Start
-
-### Option 1: Direct Browser Run (No installation required)
-Simply double-click `index.html` or open it with any web browser (Chrome, Edge, Safari, Firefox).
-
-### Option 2: Using Node.js Local Server
-1. Clone this repository:
-   ```bash
-   git clone https://github.com/<YOUR-USERNAME>/<REPO-NAME>.git
-   cd <REPO-NAME>
-   ```
-2. Start the local server:
-   ```bash
-   npm start
-   ```
-3. Open your browser and navigate to:
-   ```
-   http://localhost:3000
-   ```
-
----
-
-## 🌐 Deploy to Free Web Hosting
-
-### Deploy to GitHub Pages:
-1. Go to your repository on GitHub.
-2. Go to **Settings** -> **Pages**.
-3. Under **Branch**, select `main` and root `/` folder, then click **Save**.
-4. Your game will be live at `https://<YOUR-USERNAME>.github.io/<REPO-NAME>/`!
-
-### Deploy to Vercel / Netlify:
-- Simply drag and drop this folder onto [Vercel](https://vercel.com) or [Netlify](https://netlify.com) for a 1-click live HTTPS deployment!
-
----
-
-## 📱 Convert to Android App (APK)
-
-This project is built mobile-first and can be packaged into an Android APK using **Capacitor**:
+## Run it
 
 ```bash
-npm install @capacitor/core @capacitor/cli @capacitor/android
-npx cap init "Royal Club" "com.royal.gamingclub"
-npx cap add android
-npx cap open android
+npm start
 ```
-Then build the signed APK from Android Studio!
 
----
+Then open http://localhost:3000. Opening `index.html` directly also works.
 
-## 📄 License
-This project is licensed under the MIT License - feel free to use it for personal, hobby, or educational projects.
+## Structure
 
----
-*Disclaimer: This platform uses virtual demo chips for entertainment and simulator purposes only.*
+```
+index.html               Lobby, game screens and dialogs
+style.css                All styles
+js/app.js                Wallet, navigation, chip bars, dialogs
+js/auth.js               Player ID and login (stored in this browser only)
+js/fairness.js           Seeded RNG, round verification, bet history
+js/lobby.js              Game catalogue, artwork, filter and search
+js/sound.js              Sound effects (Web Audio)
+games/*.js               One file per game or game family
+scripts/local-server.js  Local static server
+```
+
+To add a game: add its screen to `index.html`, its class to `games/`, an entry in `GAME_VIEWS` (`js/app.js`) and one in `LOBBY_GAMES` (`js/lobby.js`).
+
+## Rules worth knowing
+
+- **Results** come from SHA-256 of a server seed, client seed, round number and game name. The "Provably fair" dialog reveals the old seed on rotation and checks recent rounds. With no server, both seeds are in the browser.
+- **Return to player** is about 97% for Aviator, Balloon Mania, Chicken Road, Tower Rush, Fortune Gems, Wheel Out, Scratch & Win and Aim & Win (on hits); 98% for Mines, 98.5% for Dice, 99% for Limbo.
+- **Leaving a game** returns bets on rounds that have not started, and settles rounds in progress. Leaving 3 Patti folds the hand.
+- **Rummy** needs all 13 cards in sequences or sets, with one pure and one more sequence. Points are worth ₹2.
+
+## Limits
+
+Balances, accounts and passwords live in `localStorage`, so anyone can edit them. This is a demo and must not be used with real money.
+
+## Deploy
+
+The folder is a static site. It deploys to Vercel (`vercel.json` is included), Netlify or GitHub Pages as is.

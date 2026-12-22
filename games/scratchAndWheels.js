@@ -55,30 +55,32 @@ class ScratchGame {
         const scaledPrizes = this.getScaledPrizes();
 
         // Fair ~38% win rate weighted toward smaller prizes
-        const isWin = Math.random() < 0.38;
+        const rng = window.fairnessEngine.round('scratch');
+        const isWin = rng() < 0.38;
         this.tiles = [];
 
         if (isWin) {
-            const r = Math.random();
+            const r = rng();
             let prizeIdx = 0;
-            if (r < 0.45) prizeIdx = 0;       // 2x
-            else if (r < 0.75) prizeIdx = 1;  // 5x
-            else if (r < 0.90) prizeIdx = 2;  // 10x
-            else if (r < 0.97) prizeIdx = 3;  // 50x
-            else if (r < 0.995) prizeIdx = 4; // 250x
-            else prizeIdx = 5;                // 1000x
+            // Average winning prize is ~2.553x, so 38% win rate gives ~97% RTP
+            if (r < 0.90036) prizeIdx = 0;       // 2x
+            else if (r < 0.98276) prizeIdx = 1;  // 5x
+            else if (r < 0.99776) prizeIdx = 2;  // 10x
+            else if (r < 0.99976) prizeIdx = 3;  // 50x
+            else if (r < 0.99996) prizeIdx = 4;  // 250x
+            else prizeIdx = 5;                   // 1000x
 
             const chosen = scaledPrizes[prizeIdx];
             this.tiles.push(chosen, chosen, chosen);
             while (this.tiles.length < 9) {
-                const other = scaledPrizes[Math.floor(Math.random() * scaledPrizes.length)];
+                const other = scaledPrizes[Math.floor(rng() * scaledPrizes.length)];
                 if (other.val !== chosen.val && this.tiles.filter(t => t.val === other.val).length < 2) {
                     this.tiles.push(other);
                 }
             }
         } else {
             while (this.tiles.length < 9) {
-                const p = scaledPrizes[Math.floor(Math.random() * scaledPrizes.length)];
+                const p = scaledPrizes[Math.floor(rng() * scaledPrizes.length)];
                 if (this.tiles.filter(t => t.val === p.val).length < 2) {
                     this.tiles.push(p);
                 }
@@ -87,7 +89,7 @@ class ScratchGame {
 
         // Fisher-Yates shuffle
         for (let i = this.tiles.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
+            const j = Math.floor(rng() * (i + 1));
             [this.tiles[i], this.tiles[j]] = [this.tiles[j], this.tiles[i]];
         }
 
@@ -165,6 +167,8 @@ class ScratchGame {
             }
         }
 
+        const payout = winPrize ? winPrize.val : 0;
+        window.fairnessEngine.recordBet('Scratch & Win', this.ticketPrice, payout / this.ticketPrice, payout);
         if (winPrize) {
             this.tiles.forEach((t, idx) => {
                 if (t.val === winPrize.val) {
@@ -174,7 +178,7 @@ class ScratchGame {
             });
             window.appState.addWallet(winPrize.val);
             window.soundSystem.win();
-            window.showToast(`🎉 MATCH 3! You won ${winPrize.label}!`, 'success');
+            window.showToast(`MATCH 3! You won ${winPrize.label}!`, 'success');
         } else {
             window.soundSystem.lose();
             window.showToast("No 3 matches this time! Buy another ticket.", "info");
@@ -199,12 +203,14 @@ class ScratchGame {
 
         board.innerHTML = this.tiles.map((t, idx) => `
             <div id="scratch-cell-${idx}" class="scratch-cell ${this.revealed[idx] ? 'scratched' : ''}" onclick="window.scratchGame.scratchTile(${idx})">
-                ${this.revealed[idx] ? `<span class="scratch-prize">${t.label}</span>` : '🪙 SCRATCH'}
+                ${this.revealed[idx] ? `<span class="scratch-prize">${t.label}</span>` : 'Scratch'}
             </div>
         `).join('');
     }
 
-    destroy() {}
+    destroy() {
+        this.scratchAll(); // a paid ticket is always settled
+    }
 }
 
 class WheelOutGame {
@@ -213,18 +219,18 @@ class WheelOutGame {
         this.isSpinning = false;
         this.currentRotation = 0;
         this.spinTimeout = null;
-        // 10 visible segments with crisp labels and balanced casino weights
+        // 10 visible segments; weights total 1000 and give exactly 97% RTP
         this.segments = [
-            { mult: 0,    label: '0x',   color: '#334155', weight: 22 },
-            { mult: 2,    label: '2x',   color: '#3b82f6', weight: 18 },
-            { mult: 0.5,  label: '0.5x', color: '#64748b', weight: 18 },
-            { mult: 5,    label: '5x',   color: '#10b981', weight: 8 },
-            { mult: 1.5,  label: '1.5x', color: '#6366f1', weight: 16 },
-            { mult: 10,   label: '10x',  color: '#f59e0b', textColor: '#000', weight: 4 },
-            { mult: 0,    label: '0x',   color: '#1e293b', weight: 10 },
-            { mult: 25,   label: '25x',  color: '#ec4899', weight: 2 },
-            { mult: 1.2,  label: '1.2x', color: '#8b5cf6', weight: 12 },
-            { mult: 50,   label: '50x',  color: '#ffd700', textColor: '#000', weight: 1 }
+            { mult: 0,    label: '0x',   color: '#262c31', weight: 200 },
+            { mult: 2,    label: '2x',   color: '#31507a', weight: 130 },
+            { mult: 0.5,  label: '0.5x', color: '#3b434a', weight: 200 },
+            { mult: 5,    label: '5x',   color: '#2f7a5f', weight: 20 },
+            { mult: 1.5,  label: '1.5x', color: '#4d5a8c', weight: 140 },
+            { mult: 10,   label: '10x',  color: '#c98a3a', textColor: '#000', weight: 8 },
+            { mult: 0,    label: '0x',   color: '#2b3137', weight: 199 },
+            { mult: 25,   label: '25x',  color: '#9c4353', weight: 2 },
+            { mult: 1.2,  label: '1.2x', color: '#6b4a7d', weight: 100 },
+            { mult: 50,   label: '50x',  color: '#dcb15c', textColor: '#000', weight: 1 }
         ];
     }
 
@@ -238,7 +244,7 @@ class WheelOutGame {
             wheelEl.style.transform = `rotate(${this.currentRotation}deg)`;
         }
         const resEl = document.getElementById('wheelout-result');
-        if (resEl) resEl.innerHTML = '<span style="color:#8e9bb4;">Select bet & spin the Bonus Wheel!</span>';
+        if (resEl) resEl.innerHTML = '<span style="color:#9aa0a3;">Select bet & spin the Bonus Wheel!</span>';
         this.updateButtons();
     }
 
@@ -261,7 +267,7 @@ class WheelOutGame {
 
     pickWeightedIndex() {
         const totalWeight = this.segments.reduce((acc, s) => acc + s.weight, 0);
-        let r = Math.random() * totalWeight;
+        let r = window.fairnessEngine.nextFloat('wheel-out') * totalWeight;
         for (let i = 0; i < this.segments.length; i++) {
             r -= this.segments[i].weight;
             if (r <= 0) return i;
@@ -282,11 +288,11 @@ class WheelOutGame {
         this.updateButtons();
 
         const resEl = document.getElementById('wheelout-result');
-        if (resEl) resEl.innerHTML = '<span style="color:#ffd700;">🎡 Spinning Wheel...</span>';
+        if (resEl) resEl.innerHTML = '<span style="color:#dcb15c;">Spinning Wheel...</span>';
 
         const wheelEl = document.getElementById('wheelout-disc');
         const pickedIdx = this.pickWeightedIndex();
-        const winSegment = this.segments[pickedIdx];
+        this.winSegment = this.segments[pickedIdx];
 
         const segAngle = 360 / this.segments.length;
         // Slice center relative to 12 o'clock clockwise
@@ -303,31 +309,31 @@ class WheelOutGame {
             wheelEl.style.transform = `rotate(${this.currentRotation}deg)`;
         }
 
-        this.spinTimeout = setTimeout(() => {
-            this.isSpinning = false;
-            this.updateButtons();
+        this.spinTimeout = setTimeout(() => this.settleSpin(), 4150);
+    }
 
-            const winAmount = Math.floor(this.betAmount * winSegment.mult);
-            if (winAmount > 0) {
-                window.appState.addWallet(winAmount);
-                window.soundSystem.win();
-                if (resEl) {
-                    resEl.innerHTML = `<span style="color:#00e676; font-weight:800;">🎯 Landed on ${winSegment.label} — Won ₹${winAmount.toLocaleString()}!</span>`;
-                }
-                window.showToast(`🎡 Wheel stopped on ${winSegment.label}! Won ₹${winAmount.toLocaleString()}!`, 'success');
-            } else {
-                window.soundSystem.lose();
-                if (resEl) {
-                    resEl.innerHTML = `<span style="color:#ff3366; font-weight:800;">🎯 Landed on 0x — Better luck next spin!</span>`;
-                }
-                window.showToast('🎡 Wheel landed on 0x! Try again.', 'info');
-            }
-        }, 4150);
+    settleSpin() {
+        this.isSpinning = false;
+        this.updateButtons();
+
+        const { mult, label } = this.winSegment;
+        const payout = Math.floor(this.betAmount * mult);
+        const isProfit = mult > 1;
+        if (isProfit) window.appState.addWallet(payout);
+        else window.appState.creditWallet(payout);
+        window.fairnessEngine.recordBet('Wheel Out', this.betAmount, mult, payout);
+        window.soundSystem[isProfit ? 'win' : 'lose']();
+
+        const text = isProfit ? `Landed on ${label}. You won ₹${payout.toLocaleString()}!`
+            : (payout > 0 ? `Landed on ${label}. ₹${payout.toLocaleString()} came back.` : 'Landed on 0x. No payout this time.');
+        const resEl = document.getElementById('wheelout-result');
+        if (resEl) resEl.innerHTML = `<span style="color:${isProfit ? '#45c486' : '#ef6a6a'}; font-weight:700;">${text}</span>`;
+        window.showToast(text, isProfit ? 'success' : 'info');
     }
 
     destroy() {
         if (this.spinTimeout) clearTimeout(this.spinTimeout);
-        this.isSpinning = false;
+        if (this.isSpinning) this.settleSpin();
     }
 }
 

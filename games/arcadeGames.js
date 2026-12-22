@@ -19,8 +19,9 @@ class TappyBirdGame {
         this.canvas = document.getElementById('tappy-canvas');
         if (this.canvas) {
             this.ctx = this.canvas.getContext('2d');
-            this.canvas.width = 400;
-            this.canvas.height = 320;
+            this.canvas.width = 800; // drawn at 2x for sharp screens
+            this.canvas.height = 640;
+            this.ctx.scale(2, 2);
             this.drawIdle();
         }
         this.keyHandler = (e) => {
@@ -53,6 +54,7 @@ class TappyBirdGame {
         window.soundSystem.chip();
 
         this.isPlaying = true;
+        this.waitingForFlap = true; // the bird hovers until the first flap
         this.birdY = 150;
         this.velocity = 0;
         this.hurdles = [
@@ -62,11 +64,14 @@ class TappyBirdGame {
         this.passedCount = 0;
 
         this.updateButtons();
-        this.loop();
+        this.lastFrame = null;
+        this.pendingMs = 0;
+        this.animFrame = requestAnimationFrame(t => this.loop(t));
     }
 
     flap() {
         if (!this.isPlaying) return;
+        this.waitingForFlap = false;
         this.velocity = this.jump;
         window.soundSystem.tick();
     }
@@ -84,7 +89,8 @@ class TappyBirdGame {
         window.appState.addWallet(winAmount);
         window.soundSystem.win();
 
-        window.showToast(`🎉 Cashed out ₹${winAmount.toLocaleString()} at ${mult}x!`, 'success');
+        window.fairnessEngine.recordBet('Tappy Bird', this.betAmount, mult, winAmount);
+        window.showToast(`Cashed out ₹${winAmount.toLocaleString()} at ${mult}x!`, 'success');
         this.gameOver(false);
     }
 
@@ -92,20 +98,33 @@ class TappyBirdGame {
         this.isPlaying = false;
         cancelAnimationFrame(this.animFrame);
         if (crashed) {
+            window.fairnessEngine.recordBet('Tappy Bird', this.betAmount, 0, 0);
             window.soundSystem.lose();
             window.showToast("💥 Bird crashed! Round ended.", "error");
         }
         this.updateButtons();
-        this.drawIdle();
+        this.drawGame(crashed ? `Crashed after ${this.passedCount} gate${this.passedCount === 1 ? '' : 's'}` : `Landed at ${this.getMultiplier().toFixed(2)}x`);
     }
 
-    loop() {
+    // Fixed 60 steps per second, so speed does not depend on the display's refresh rate
+    loop(time) {
+        this.pendingMs += this.lastFrame === null ? 0 : Math.min(100, time - this.lastFrame);
+        this.lastFrame = time;
+        while (this.isPlaying && this.pendingMs >= 1000 / 60) {
+            this.pendingMs -= 1000 / 60;
+            this.step();
+        }
         if (!this.isPlaying) return;
+        this.drawGame();
+        this.animFrame = requestAnimationFrame(t => this.loop(t));
+    }
 
+    step() {
+        if (this.waitingForFlap) return;
         this.velocity += this.gravity;
         this.birdY += this.velocity;
 
-        if (this.birdY < 14 || this.birdY > this.canvas.height - 14) {
+        if (this.birdY < 14 || this.birdY > 306) {
             this.gameOver(true);
             return;
         }
@@ -138,51 +157,69 @@ class TappyBirdGame {
                 passed: false
             });
         }
-
-        this.drawGame();
-        this.animFrame = requestAnimationFrame(() => this.loop());
     }
 
     drawIdle() {
         if (!this.ctx) return;
-        const ctx = this.ctx;
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-        ctx.fillStyle = '#ffd700';
-        ctx.font = 'bold 15px Poppins, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('Tap Canvas / FLAP / Spacebar to fly!', this.canvas.width / 2, this.canvas.height / 2);
+        this.hurdles = [{ x: 250, gapY: 150 }];
+        this.drawGame('Press Start, then flap');
     }
 
-    drawGame() {
+    drawGame(message = this.waitingForFlap ? 'Flap to take off' : '') {
+        if (!this.ctx) return;
         const ctx = this.ctx;
-        const w = this.canvas.width;
-        const h = this.canvas.height;
-
-        ctx.fillStyle = '#0f172a';
+        const w = 400;
+        const h = 320;
+        ctx.fillStyle = '#28586f';
         ctx.fillRect(0, 0, w, h);
-
-        this.hurdles.forEach(pipe => {
-            ctx.fillStyle = '#1e293b';
-            ctx.strokeStyle = '#ffd700';
-            ctx.lineWidth = 3;
-
-            ctx.fillRect(pipe.x, 0, 40, pipe.gapY - 46);
-            ctx.strokeRect(pipe.x, 0, 40, pipe.gapY - 46);
-
-            ctx.fillRect(pipe.x, pipe.gapY + 46, 40, h - (pipe.gapY + 46));
-            ctx.strokeRect(pipe.x, pipe.gapY + 46, 40, h - (pipe.gapY + 46));
-
-            ctx.strokeStyle = '#00e676';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(pipe.x + 4, pipe.gapY - 42, 32, 84);
+        ctx.fillStyle = '#326a83';
+        [[60, 250, 70], [190, 275, 90], [330, 255, 75]].forEach(([x, y, r]) => {
+            ctx.beginPath();
+            ctx.arc(x, y + 50, r, 0, Math.PI * 2);
+            ctx.fill();
         });
 
-        ctx.font = '24px Poppins, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('🐥', 90, this.birdY);
+        this.hurdles.forEach(pipe => {
+            const top = pipe.gapY - 46;
+            const bottom = pipe.gapY + 46;
+            ctx.fillStyle = '#3f9468';
+            ctx.fillRect(pipe.x + 3, 0, 34, top);
+            ctx.fillRect(pipe.x + 3, bottom, 34, h - bottom);
+            ctx.fillStyle = '#2f7552';
+            ctx.fillRect(pipe.x, top - 14, 40, 14);
+            ctx.fillRect(pipe.x, bottom, 40, 14);
+        });
+
+        // Bird
+        ctx.save();
+        ctx.translate(90, this.birdY);
+        ctx.rotate(Math.max(-0.4, Math.min(0.9, this.velocity * 0.07)));
+        const ellipse = (x, y, rx, ry, color) => {
+            ctx.beginPath();
+            ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+        };
+        ctx.beginPath();
+        ctx.moveTo(10, -3); ctx.lineTo(21, 2); ctx.lineTo(10, 6);
+        ctx.fillStyle = '#e2693f';
+        ctx.fill();
+        ellipse(0, 0, 14, 11, '#e9bd55');
+        ellipse(-5, this.velocity < 0 ? 4 : -2, 7, 4.5, '#c8953a');
+        ellipse(6, -4, 4, 4, '#ffffff');
+        ellipse(7.5, -4, 1.8, 1.8, '#1c1f22');
+        ctx.restore();
+
+        if (message) {
+            ctx.font = '700 17px Archivo, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const half = ctx.measureText(message).width / 2 + 16;
+            ctx.fillStyle = 'rgba(16, 19, 22, 0.85)';
+            ctx.fillRect(w / 2 - half, 34, half * 2, 40);
+            ctx.fillStyle = '#f2f0ea';
+            ctx.fillText(message, w / 2, 54);
+        }
     }
 
     updateButtons() {
@@ -207,6 +244,11 @@ class TappyBirdGame {
     }
 
     destroy() {
+        if (this.isPlaying && this.passedCount === 0) {
+            this.isPlaying = false;
+            window.appState.refundWallet(this.betAmount);
+        }
+        this.cashOut();
         cancelAnimationFrame(this.animFrame);
         if (this.keyHandler) document.removeEventListener('keydown', this.keyHandler);
         this.isPlaying = false;
@@ -219,10 +261,10 @@ class AimAndWinGame {
         this.betAmount = 100;
         this.animFrame = null;
         this.targets = [
-            { x: 20, y: 30, vx: 0.25, vy: 0.18, val: 2,  size: 50, color: '#3b82f6' },
-            { x: 60, y: 65, vx: -0.35, vy: 0.28, val: 5, size: 40, color: '#10b981' },
-            { x: 80, y: 25, vx: -0.48, vy: -0.35, val: 10, size: 34, color: '#f59e0b' },
-            { x: 45, y: 20, vx: 0.62, vy: 0.45, val: 25, size: 28, color: '#ef4444' }
+            { x: 20, y: 30, vx: 0.25, vy: 0.18, val: 2,  size: 50, color: '#3f6ea8' },
+            { x: 60, y: 65, vx: -0.35, vy: 0.28, val: 5, size: 40, color: '#2f7a5f' },
+            { x: 80, y: 25, vx: -0.48, vy: -0.35, val: 10, size: 34, color: '#b87a2c' },
+            { x: 45, y: 20, vx: 0.62, vy: 0.45, val: 25, size: 28, color: '#b34549' }
         ];
     }
 
@@ -243,12 +285,15 @@ class AimAndWinGame {
     }
 
     startMoving() {
-        const step = () => {
+        let last = null;
+        const step = (time) => {
+            const frames = last === null ? 0 : Math.min(6, (time - last) * 60 / 1000);
+            last = time;
             this.targets.forEach((t, idx) => {
-                t.x += t.vx;
-                t.y += t.vy;
-                if (t.x < 8 || t.x > 88) t.vx *= -1;
-                if (t.y < 10 || t.y > 82) t.vy *= -1;
+                t.x += t.vx * frames;
+                t.y += t.vy * frames;
+                if ((t.x < 2 && t.vx < 0) || (t.x > 86 && t.vx > 0)) t.vx *= -1;
+                if ((t.y < 4 && t.vy < 0) || (t.y > 80 && t.vy > 0)) t.vy *= -1;
 
                 const el = document.getElementById(`aim-target-${idx}`);
                 if (el) {
@@ -268,6 +313,7 @@ class AimAndWinGame {
             return;
         }
         window.appState.deductWallet(this.betAmount);
+        window.fairnessEngine.recordBet('Aim & Win', this.betAmount, 0, 0);
         window.soundSystem.lose();
         this.spawnArrowEffect(e.offsetX, e.offsetY, false);
         window.showToast("💨 Arrow missed the target! Aim directly on a moving ring.", "info");
@@ -289,9 +335,11 @@ class AimAndWinGame {
             this.spawnArrowEffect(e.clientX - rect.left, e.clientY - rect.top, true);
         }
 
-        // Skill + precision odds based on target speed/size
-        const hitChance = multiplier >= 25 ? 0.32 : (multiplier >= 10 ? 0.50 : (multiplier >= 5 ? 0.65 : 0.85));
-        const isHit = Math.random() < hitChance;
+        // Every target returns 97% on average, whatever its multiplier
+        const hitChance = 0.97 / multiplier;
+        const isHit = window.fairnessEngine.nextFloat('aim-and-win') < hitChance;
+        const payout = isHit ? this.betAmount * multiplier : 0;
+        window.fairnessEngine.recordBet('Aim & Win', this.betAmount, multiplier, payout);
 
         if (isHit) {
             const winAmount = Math.floor(this.betAmount * multiplier);

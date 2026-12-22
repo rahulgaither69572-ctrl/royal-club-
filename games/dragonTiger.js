@@ -6,7 +6,7 @@ class DragonTigerGame {
         this.selectedChip = 50;
         this.myBets = { dragon: 0, tie: 0, tiger: 0 };
         this.botBets = { dragon: 18500, tie: 1200, tiger: 19200 };
-        this.history = ['D', 'T', 'D', 'D', 'T', 'TIE', 'T', 'D', 'T', 'D'];
+        this.history = Array.from({ length: 10 }, () => Math.random() < 1 / 13 ? 'TIE' : (Math.random() < 0.5 ? 'D' : 'T'));
         this.interval = null;
         this.timeouts = [];
         this.dragonCard = null;
@@ -31,18 +31,22 @@ class DragonTigerGame {
             tiger: Math.floor(Math.random() * 8000 + 12000)
         };
         this.updateUI();
-
+        const clock = document.getElementById('dt-timer');
+        if (clock) {
+            clock.textContent = `${this.timer}s`;
+            clock.style.color = '';
+        }
         this.interval = setInterval(() => {
             if (this.state === 'DEALING') return;
             this.timer--;
             const timerEl = document.getElementById('dt-timer');
-            if (timerEl) {
+            if (timerEl && this.state === 'BETTING') {
                 timerEl.textContent = Math.max(0, this.timer) + 's';
                 if (this.timer <= 3 && this.timer > 0) {
                     window.soundSystem.tick();
-                    timerEl.style.color = '#ff4d4f';
+                    timerEl.style.color = '#ef6a6a';
                 } else {
-                    timerEl.style.color = '#ffd700';
+                    timerEl.style.color = '#dcb15c';
                 }
             }
 
@@ -113,14 +117,13 @@ class DragonTigerGame {
             { name: 'K', rank: 13 }
         ];
 
-        const dCard = {
-            suit: suits[Math.floor(Math.random() * suits.length)],
-            val: values[Math.floor(Math.random() * values.length)]
-        };
-        const tCard = {
-            suit: suits[Math.floor(Math.random() * suits.length)],
-            val: values[Math.floor(Math.random() * values.length)]
-        };
+        const rng = window.fairnessEngine.round('dragon-tiger');
+        const draw = () => ({
+            suit: suits[Math.floor(rng() * suits.length)],
+            val: values[Math.floor(rng() * values.length)]
+        });
+        const dCard = draw();
+        const tCard = draw();
 
         this.dragonCard = dCard;
         this.tigerCard = tCard;
@@ -139,55 +142,50 @@ class DragonTigerGame {
                 window.soundSystem.cardFlip();
                 this.renderCard('dt-card-tiger', tCard);
 
-                let winner = '';
-                if (dCard.val.rank > tCard.val.rank) {
-                    winner = 'dragon';
-                    this.history.push('D');
-                } else if (tCard.val.rank > dCard.val.rank) {
-                    winner = 'tiger';
-                    this.history.push('T');
-                } else {
-                    winner = 'tie';
-                    this.history.push('TIE');
-                }
-
-                if (this.history.length > 20) this.history.shift();
-                this.renderHistory();
-
-                let winAmount = 0;
-                let tieRefund = 0;
-                if (winner === 'dragon' && this.myBets.dragon > 0) {
-                    winAmount = this.myBets.dragon * 2;
-                } else if (winner === 'tiger' && this.myBets.tiger > 0) {
-                    winAmount = this.myBets.tiger * 2;
-                } else if (winner === 'tie') {
-                    if (this.myBets.tie > 0) winAmount = this.myBets.tie * 9;
-                    // Standard casino rule: 50% refund on Dragon/Tiger bets on a Tie
-                    tieRefund = Math.floor((this.myBets.dragon + this.myBets.tiger) * 0.5);
-                }
-
-                this.highlightWinner(winner);
-
-                const totalPayout = winAmount + tieRefund;
-                if (totalPayout > 0) {
-                    window.appState.addWallet(totalPayout);
-                    window.soundSystem.win();
-                    if (tieRefund > 0 && winAmount === 0) {
-                        window.showToast(`TIE! 50% stake refunded (₹${tieRefund.toLocaleString()})`, 'info');
-                    } else {
-                        window.showToast(`🎉 You Won ₹${totalPayout.toLocaleString()} in Dragon vs Tiger!`, 'success');
-                    }
-                } else if (this.myBets.dragon > 0 || this.myBets.tiger > 0 || this.myBets.tie > 0) {
-                    window.soundSystem.lose();
-                    window.showToast(`Round finished. Winner: ${winner.toUpperCase()}`, 'info');
-                }
-
-                this.state = 'RESULT';
-                this.timer = 4;
+                this.settleRound();
             }, 750);
             this.timeouts.push(t2);
         }, 550);
         this.timeouts.push(t1);
+    }
+
+    settleRound() {
+        const diff = this.dragonCard.val.rank - this.tigerCard.val.rank;
+        const winner = diff > 0 ? 'dragon' : (diff < 0 ? 'tiger' : 'tie');
+        this.history.push({ dragon: 'D', tiger: 'T', tie: 'TIE' }[winner]);
+        if (this.history.length > 20) this.history.shift();
+        this.renderHistory();
+        this.highlightWinner(winner);
+
+        this.state = 'RESULT';
+        this.timer = 4;
+        const timerEl = document.getElementById('dt-timer');
+        if (timerEl) {
+            timerEl.textContent = winner === 'tie' ? 'Tie' : `${winner[0].toUpperCase()}${winner.slice(1)} wins`;
+            timerEl.style.color = '';
+        }
+
+        const { dragon, tiger, tie } = this.myBets;
+        const totalBet = dragon + tiger + tie;
+        if (totalBet === 0) return;
+
+        const winAmount = winner === 'tie' ? tie * 9 : this.myBets[winner] * 2;
+        // Standard casino rule: half of Dragon/Tiger bets come back on a tie
+        const tieRefund = winner === 'tie' ? Math.floor((dragon + tiger) * 0.5) : 0;
+        const totalPayout = winAmount + tieRefund;
+        window.appState.addWallet(winAmount);
+        window.appState.creditWallet(tieRefund);
+        window.fairnessEngine.recordBet('Dragon vs Tiger', totalBet, totalPayout / totalBet, totalPayout);
+
+        if (winAmount > 0) {
+            window.soundSystem.win();
+            window.showToast(`You won ₹${totalPayout.toLocaleString()} on ${winner.toUpperCase()}!`, 'success');
+        } else if (tieRefund > 0) {
+            window.showToast(`Tie. Half your stake is back (₹${tieRefund.toLocaleString()}).`, 'info');
+        } else {
+            window.soundSystem.lose();
+            window.showToast(`${winner.toUpperCase()} won this round.`, 'info');
+        }
     }
 
     renderCard(elemId, card) {
@@ -219,6 +217,7 @@ class DragonTigerGame {
             let cls = item === 'D' ? 'badge-dragon' : (item === 'T' ? 'badge-tiger' : 'badge-tie');
             return `<span class="hist-badge ${cls}">${item}</span>`;
         }).join('');
+        container.scrollLeft = container.scrollWidth;
     }
 
     updateBetLabels() {
@@ -253,6 +252,13 @@ class DragonTigerGame {
     destroy() {
         if (this.interval) clearInterval(this.interval);
         this.clearTimeouts();
+        const stake = this.myBets.dragon + this.myBets.tie + this.myBets.tiger;
+        if (this.state === 'BETTING' && stake > 0) {
+            this.myBets = { dragon: 0, tie: 0, tiger: 0 };
+            window.appState.refundWallet(stake);
+        } else if (this.state === 'DEALING') {
+            this.settleRound(); // cards are already drawn
+        }
     }
 }
 

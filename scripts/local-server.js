@@ -16,8 +16,20 @@ const MIME_TYPES = {
 };
 
 const server = http.createServer((req, res) => {
-    let safeUrl = req.url.split('?')[0];
-    let filePath = path.join(ROOT_DIR, safeUrl === '/' ? 'index.html' : safeUrl);
+    let urlPath;
+    try {
+        urlPath = decodeURIComponent(req.url.split('?')[0]);
+    } catch (e) {
+        res.writeHead(400, { 'Content-Type': 'text/plain' });
+        return res.end('400 Bad Request');
+    }
+    let filePath = path.join(ROOT_DIR, urlPath === '/' ? 'index.html' : urlPath);
+    const relative = path.relative(ROOT_DIR, filePath);
+    // Serve only files inside the project, and never dotfiles such as .git
+    if (relative.startsWith('..') || path.isAbsolute(relative) || relative.split(path.sep).some(p => p.startsWith('.'))) {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        return res.end('404 Not Found');
+    }
     let ext = path.extname(filePath).toLowerCase();
     let contentType = MIME_TYPES[ext] || 'application/octet-stream';
 

@@ -16,6 +16,7 @@ class TeenPattiGame {
             window.showToast("New Boot ₹" + val + " will apply on next hand!", "info");
         }
         this.boot = val;
+        if (this.roundState !== 'BETTING') this.updateButtons();
     }
 
     clearBotTimeouts() {
@@ -34,11 +35,7 @@ class TeenPattiGame {
         ];
         let deck = [];
         suits.forEach(s => values.forEach(v => deck.push({ suit: s, val: v })));
-        for (let i = deck.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [deck[i], deck[j]] = [deck[j], deck[i]];
-        }
-        return deck;
+        return window.fairnessEngine.shuffle(deck, 'teen-patti');
     }
 
     evaluateHand(cards) {
@@ -64,10 +61,10 @@ class TeenPattiGame {
         const isPureSeq = isSeq && isFlush;
         const isPair = (r1 === r2 || r2 === r3 || r1 === r3);
 
-        if (isTrio) return { type: 'Trail (Trio) 🔥', score: 6000000 + r3 * 1000 };
-        if (isPureSeq) return { type: 'Pure Sequence ⭐', score: 5000000 + seqRank * 1000 };
-        if (isSeq) return { type: 'Sequence ✨', score: 4000000 + seqRank * 1000 };
-        if (isFlush) return { type: 'Color (Flush) 💎', score: 3000000 + r3 * 1000 + r2 * 50 + r1 };
+        if (isTrio) return { type: 'Trail (Trio)', score: 6000000 + r3 * 1000 };
+        if (isPureSeq) return { type: 'Pure Sequence', score: 5000000 + seqRank * 1000 };
+        if (isSeq) return { type: 'Sequence', score: 4000000 + seqRank * 1000 };
+        if (isFlush) return { type: 'Color (Flush)', score: 3000000 + r3 * 1000 + r2 * 50 + r1 };
         if (isPair) {
             let pairRank = (r1 === r2) ? r1 : ((r2 === r3) ? r2 : r1);
             let kicker = (r1 === r2) ? r3 : ((r2 === r3) ? r1 : r2);
@@ -77,19 +74,40 @@ class TeenPattiGame {
     }
 
     init() {
-        this.startNewTable();
+        // The boot is only taken once the player asks for a hand
+        const backs = this.renderCardHTML(null, false).repeat(3);
+        ['tp-bot1', 'tp-bot2', 'tp-player'].forEach(seat => {
+            const cards = document.getElementById(`${seat}-cards`);
+            const status = document.getElementById(`${seat}-status`);
+            if (cards) {
+                cards.innerHTML = backs;
+                cards.classList.remove('folded');
+            }
+            if (status) {
+                status.textContent = 'WAITING';
+                status.className = 'player-tag';
+            }
+        });
+        const potEl = document.getElementById('tp-pot-amount');
+        if (potEl) potEl.textContent = '₹0';
+        const hintEl = document.getElementById('tp-hand-hint');
+        if (hintEl) hintEl.textContent = 'Choose a boot amount, then deal.';
+        this.updateButtons();
     }
 
     startNewTable() {
         this.clearBotTimeouts();
         if (window.appState.wallet < this.boot) {
             window.showToast("Insufficient Balance for Boot! Recharge chips.", "error");
+            this.roundState = 'IDLE';
+            this.updateButtons();
             return;
         }
 
         const deck = this.createDeck();
         this.pot = this.boot * 3;
         window.appState.deductWallet(this.boot);
+        this.staked = this.boot;
 
         this.players = [
             { id: 0, name: 'You', isBot: false, cards: [deck.pop(), deck.pop(), deck.pop()], seen: false, packed: false },
@@ -108,7 +126,6 @@ class TeenPattiGame {
         window.soundSystem.cardFlip();
         this.renderTable();
         this.updateButtons();
-        window.showToast(`New 3 Patti Hand! Boot ₹${this.boot}`, "info");
     }
 
     seeCards() {
@@ -129,18 +146,17 @@ class TeenPattiGame {
         const player = this.players[0];
         if (!player || player.packed) return;
 
-        if (isRaise) {
-            this.currentBet = Math.min(this.boot * 16, this.currentBet * 2);
-        }
-
-        const cost = player.seen ? this.currentBet * 2 : this.currentBet;
+        const newBet = isRaise ? Math.min(this.boot * 16, this.currentBet * 2) : this.currentBet;
+        const cost = player.seen ? newBet * 2 : newBet;
         if (window.appState.wallet < cost) {
             window.showToast("Insufficient Balance for Chaal!", "error");
             return;
         }
 
+        this.currentBet = newBet;
         this.isProcessingTurn = true;
         window.appState.deductWallet(cost);
+        this.staked += cost;
         this.pot += cost;
         window.soundSystem.chip();
         this.renderTable();
@@ -155,6 +171,7 @@ class TeenPattiGame {
         if (!player || player.packed) return;
 
         player.packed = true;
+        this.recordHand(0);
         window.soundSystem.lose();
         window.showToast("You packed (folded)!", "warning");
         this.renderTable();
@@ -181,6 +198,7 @@ class TeenPattiGame {
         }
 
         window.appState.deductWallet(showCost);
+        this.staked += showCost;
         this.pot += showCost;
         this.roundState = 'SHOW';
         this.isProcessingTurn = false;
@@ -203,10 +221,11 @@ class TeenPattiGame {
         });
 
         const hintEl = document.getElementById('tp-hand-hint');
+        this.recordHand(winner && winner.id === 0 ? this.pot : 0);
         if (winner && winner.id === 0) {
             window.appState.addWallet(this.pot);
             window.soundSystem.win();
-            if (hintEl) hintEl.textContent = `🏆 YOU WON ₹${this.pot.toLocaleString()} (${winner.handResult.type})`;
+            if (hintEl) hintEl.textContent = `YOU WON ₹${this.pot.toLocaleString()} (${winner.handResult.type})`;
             window.showToast(`🎉 You Won ₹${this.pot.toLocaleString()} with ${winner.handResult.type}!`, 'success');
         } else if (winner) {
             window.soundSystem.lose();
@@ -223,9 +242,10 @@ class TeenPattiGame {
             const winner = active[0];
             const hintEl = document.getElementById('tp-hand-hint');
             if (winner.id === 0) {
+                this.recordHand(this.pot);
                 window.appState.addWallet(this.pot);
                 window.soundSystem.win();
-                if (hintEl) hintEl.textContent = `🏆 Opponents Packed! Won ₹${this.pot.toLocaleString()}`;
+                if (hintEl) hintEl.textContent = `Opponents Packed! Won ₹${this.pot.toLocaleString()}`;
                 window.showToast(`🎉 All opponents packed! You won ₹${this.pot.toLocaleString()}!`, 'success');
             } else {
                 window.soundSystem.lose();
@@ -251,7 +271,12 @@ class TeenPattiGame {
             const t2 = setTimeout(() => {
                 if (this.roundState !== 'BETTING') return;
                 this.botTurn(2);
-                this.checkOnlyOneLeft();
+                if (this.checkOnlyOneLeft()) return;
+                // Player has packed and both bots are still in: settle the hand between them
+                if (this.players[0].packed) {
+                    this.resolveBotShow();
+                    return;
+                }
                 this.roundCount++;
                 this.isProcessingTurn = false;
                 this.updateButtons();
@@ -259,6 +284,29 @@ class TeenPattiGame {
             this.botTimeouts.push(t2);
         }, 750);
         this.botTimeouts.push(t1);
+    }
+
+    recordHand(payout) {
+        window.fairnessEngine.recordBet('3 Patti', this.staked, payout / this.staked, payout);
+    }
+
+    resolveBotShow() {
+        const active = this.players.filter(p => !p.packed);
+        active.forEach(p => {
+            p.seen = true;
+            p.handResult = this.evaluateHand(p.cards);
+        });
+        const winner = active.reduce((best, p) => p.handResult.score > best.handResult.score ? p : best);
+
+        this.roundState = 'SHOW';
+        this.isProcessingTurn = false;
+        window.soundSystem.cardFlip();
+        this.renderTable();
+
+        const hintEl = document.getElementById('tp-hand-hint');
+        if (hintEl) hintEl.textContent = `${winner.name} Won the Pot (${winner.handResult.type})`;
+        window.showToast(`${winner.name} won with ${winner.handResult.type}!`, 'info');
+        this.updateButtons();
     }
 
     botTurn(botIndex) {
@@ -285,13 +333,13 @@ class TeenPattiGame {
         this.renderTable();
     }
 
-    renderCardHTML(card, isRevealed) {
+    renderCardHTML(card, isRevealed, flip = false) {
         if (!isRevealed) {
             return `<div class="tp-card-view card-back"><div class="card-pattern">♠</div></div>`;
         }
         const isRed = card.suit === '♥' || card.suit === '♦';
         return `
-            <div class="tp-card-view card-front ${isRed ? 'card-red' : 'card-black'} card-flipped">
+            <div class="tp-card-view card-front ${isRed ? 'card-red' : 'card-black'} ${flip ? 'card-flipped' : ''}">
                 <div class="card-corner top-left"><span>${card.val.name}</span><span>${card.suit}</span></div>
                 <div class="card-center">${card.suit}</div>
                 <div class="card-corner bottom-right"><span>${card.val.name}</span><span>${card.suit}</span></div>
@@ -308,7 +356,10 @@ class TeenPattiGame {
             const cardsEl = document.getElementById(`tp-bot${idx}-cards`);
             const statusEl = document.getElementById(`tp-bot${idx}-status`);
             if (cardsEl && bot) {
-                cardsEl.innerHTML = bot.cards.map(c => this.renderCardHTML(c, this.roundState === 'SHOW')).join('');
+                const revealed = this.roundState === 'SHOW';
+                cardsEl.innerHTML = bot.cards.map(c => this.renderCardHTML(c, revealed, !bot.shown)).join('');
+                cardsEl.classList.toggle('folded', bot.packed);
+                bot.shown = revealed;
             }
             if (statusEl && bot) {
                 statusEl.textContent = bot.packed ? 'PACKED' : (bot.seen ? 'SEEN' : 'BLIND');
@@ -320,7 +371,9 @@ class TeenPattiGame {
         const pCards = document.getElementById('tp-player-cards');
         const pStatus = document.getElementById('tp-player-status');
         if (pCards && p) {
-            pCards.innerHTML = p.cards.map(c => this.renderCardHTML(c, p.seen)).join('');
+            pCards.innerHTML = p.cards.map(c => this.renderCardHTML(c, p.seen, !p.shown)).join('');
+            pCards.classList.toggle('folded', p.packed);
+            p.shown = p.seen;
         }
         if (pStatus && p) {
             pStatus.textContent = p.packed ? 'PACKED' : (p.seen ? 'SEEN' : 'BLIND');
@@ -339,9 +392,12 @@ class TeenPattiGame {
         const p = this.players[0];
         const activeCount = this.players.filter(pl => !pl.packed).length;
 
-        if (this.roundState === 'SHOW') {
+        if (this.roundState !== 'BETTING') {
             [seeBtn, chaalBtn, raiseBtn, packBtn, showBtn].forEach(b => { if (b) b.style.display = 'none'; });
-            if (restartBtn) restartBtn.style.display = 'inline-block';
+            if (restartBtn) {
+                restartBtn.style.display = 'inline-block';
+                restartBtn.textContent = `${this.players.length ? 'Next Hand' : 'Deal Hand'} (₹${this.boot})`;
+            }
             return;
         }
 
@@ -372,13 +428,19 @@ class TeenPattiGame {
         }
         if (showBtn) {
             showBtn.style.display = (p && !p.packed && activeCount === 2) ? 'inline-block' : 'none';
-            showBtn.textContent = `🏆 Show (₹${cost})`;
+            showBtn.textContent = `Show (₹${cost})`;
         }
     }
 
     destroy() {
         this.clearBotTimeouts();
         this.isProcessingTurn = false;
+        const player = this.players[0];
+        if (this.roundState === 'BETTING' && player && !player.packed) {
+            this.recordHand(0);
+            window.showToast('You left the table, so your hand was folded.', 'info');
+        }
+        this.roundState = 'IDLE';
     }
 }
 

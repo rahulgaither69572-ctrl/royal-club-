@@ -8,11 +8,7 @@ class ChickenRoadGame {
         this.roundFinished = false;
         this.difficulty = 'medium'; // easy, medium, hard
         this.trapLanes = [];
-        this.multiplierSets = {
-            easy:   [1.15, 1.38, 1.68, 2.10, 2.75, 3.60, 4.80, 6.50],
-            medium: [1.28, 1.72, 2.35, 3.30, 4.80, 7.20, 12.00, 22.00],
-            hard:   [1.55, 2.50, 4.20, 7.20, 13.00, 24.00, 48.00, 100.00]
-        };
+        this.maxMultipliers = { easy: 6.5, medium: 22, hard: 100 };
     }
 
     init() {
@@ -33,12 +29,22 @@ class ChickenRoadGame {
     setDifficulty(diff) {
         if (this.isPlaying) return;
         this.difficulty = diff;
+        this.currentLane = 0;
+        this.roundFinished = false;
+        this.trapLanes = [];
         this.renderRoad(false);
         this.updateStats();
     }
 
+    // Chance of a lane being safe, chosen so that crossing all lanes pays the advertised maximum
+    getSafeChance() {
+        return Math.pow(0.97 / this.maxMultipliers[this.difficulty], 1 / this.totalLanes);
+    }
+
+    // Every lane pays 97% on average, wherever the player stops
     getMultipliers() {
-        return this.multiplierSets[this.difficulty] || this.multiplierSets.medium;
+        const safe = this.getSafeChance();
+        return Array.from({ length: this.totalLanes }, (_, i) => Math.round(97 / Math.pow(safe, i + 1)) / 100);
     }
 
     startGame() {
@@ -55,13 +61,11 @@ class ChickenRoadGame {
         this.roundFinished = false;
         this.currentLane = 0;
 
-        const trapChance = this.difficulty === 'easy' ? 0.16 : (this.difficulty === 'hard' ? 0.36 : 0.25);
+        const rng = window.fairnessEngine.round('chicken-road');
+        const safe = this.getSafeChance();
         this.trapLanes = [];
         for (let i = 1; i <= this.totalLanes; i++) {
-            if (Math.random() < trapChance) this.trapLanes.push(i);
-        }
-        if (this.trapLanes.length === 0) {
-            this.trapLanes.push(Math.floor(Math.random() * 5) + 2);
+            if (rng() >= safe) this.trapLanes.push(i);
         }
 
         this.renderRoad(false);
@@ -80,6 +84,7 @@ class ChickenRoadGame {
             this.currentLane = nextLane;
             this.isPlaying = false;
             this.roundFinished = true;
+            window.fairnessEngine.recordBet('Chicken Road', this.betAmount, 0, 0);
             this.renderRoad(true);
             this.updateStats();
             window.showToast("💥 Ouch! Chicken got hit by traffic!", "error");
@@ -102,6 +107,7 @@ class ChickenRoadGame {
         const mult = this.getMultipliers()[this.currentLane - 1];
         const winAmount = Math.floor(this.betAmount * mult);
         window.appState.addWallet(winAmount);
+        window.fairnessEngine.recordBet('Chicken Road', this.betAmount, mult, winAmount);
         window.soundSystem.win();
 
         window.showToast(`🎉 Chicken escaped! Won ₹${winAmount.toLocaleString()} at ${mult}x!`, 'success');
@@ -127,7 +133,7 @@ class ChickenRoadGame {
             if (isPast) laneClass += ' lane-passed';
             if (isChickenHere) laneClass += isDead ? ' lane-dead' : ' lane-active';
 
-            let icon = '🛣️';
+            let icon = '';
             if (isChickenHere) {
                 icon = isDead ? '🍗💥' : '🐔';
             } else if (isPast) {
@@ -139,8 +145,8 @@ class ChickenRoadGame {
             html += `
                 <div class="${laneClass}">
                     <span class="lane-number">Lane ${i}</span>
-                    <span class="lane-mult">${mult}x</span>
-                    <div class="lane-character">${icon}</div>
+                    <span class="lane-mult">${mult.toFixed(2)}x</span>
+                    <div class="lane-character ${isChickenHere && (isDead || !this.roundFinished) ? 'hop' : ''}">${icon}</div>
                 </div>
             `;
         }
@@ -148,7 +154,7 @@ class ChickenRoadGame {
         html += `
             <div class="road-lane lane-start">
                 <span>Start Zone</span>
-                <div>${this.currentLane === 0 ? '🐔 Ready' : '🏁'}</div>
+                <div>${this.currentLane === 0 ? '🐔' : ''}</div>
             </div>
         `;
 
@@ -166,7 +172,8 @@ class ChickenRoadGame {
         const multEl = document.getElementById('chicken-current-mult');
         const diffSel = document.getElementById('chicken-diff-select');
 
-        if (multEl) multEl.textContent = `${mult.toFixed(2)}x`;
+        const hit = this.roundFinished && this.trapLanes.includes(this.currentLane);
+        if (multEl) multEl.textContent = hit ? '0.00x' : `${mult.toFixed(2)}x`;
         if (diffSel) diffSel.disabled = this.isPlaying;
 
         if (startBtn) {
@@ -181,7 +188,14 @@ class ChickenRoadGame {
         }
     }
 
-    destroy() {}
+    destroy() {
+        // Leaving mid-round takes the current win, or returns the stake if nothing was played yet
+        if (this.isPlaying && this.currentLane === 0) {
+            this.isPlaying = false;
+            window.appState.refundWallet(this.betAmount);
+        }
+        this.cashOut();
+    }
 }
 
 window.ChickenRoadGame = ChickenRoadGame;

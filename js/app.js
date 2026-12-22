@@ -38,17 +38,33 @@ class AppState {
         this.updateHeaderUI();
     }
 
+    // Game winnings: these count towards the player's total wins and VIP level
     addWallet(amount) {
+        this.changeBalance(amount, true);
+    }
+
+    // Deposits, bonuses and returned stakes: balance only
+    creditWallet(amount) {
+        this.changeBalance(amount, false);
+    }
+
+    refundWallet(amount) {
+        this.creditWallet(amount);
+        window.showToast(`You left before the round started. ₹${amount.toLocaleString()} was returned.`, 'info');
+    }
+
+    changeBalance(amount, isWin) {
         const cleanAmt = Math.floor(amount);
+        if (cleanAmt <= 0) return;
         this.wallet += cleanAmt;
-        this.save(true, cleanAmt);
-        this.animateBalanceChange('+₹' + cleanAmt, 'positive');
+        this.save(isWin, cleanAmt);
+        this.animateBalanceChange('+₹' + cleanAmt.toLocaleString(), 'positive');
     }
 
     deductWallet(amount) {
         this.wallet = Math.max(0, this.wallet - Math.floor(amount));
         this.save(false, 0);
-        this.animateBalanceChange('-₹' + Math.floor(amount), 'negative');
+        this.animateBalanceChange('−₹' + Math.floor(amount).toLocaleString(), 'negative');
     }
 
     animateBalanceChange(text, type) {
@@ -75,14 +91,14 @@ class AppState {
         const authBtn = document.getElementById('btn-header-auth');
         if (authBtn) {
             if (window.authSystem && window.authSystem.currentUser) {
-                authBtn.textContent = '👤 Profile';
+                authBtn.textContent = 'Profile';
                 authBtn.classList.remove('btn-auth-highlight');
                 authBtn.onclick = () => openProfileModal();
             } else {
-                authBtn.textContent = '🔐 Login / Register';
+                authBtn.textContent = 'Log in';
                 authBtn.classList.add('btn-auth-highlight');
                 authBtn.onclick = () => {
-                    switchAuthTab('register');
+                    switchAuthTab('login');
                     openModal('modal-auth');
                 };
             }
@@ -98,153 +114,130 @@ window.showToast = function(msg, type = 'info') {
     if (!container) return;
     const toast = document.createElement('div');
     toast.className = `app-toast toast-${type}`;
-    let icon = 'ℹ️';
-    if (type === 'success') icon = '🎉';
-    if (type === 'error') icon = '⚠️';
-    if (type === 'warning') icon = '🔔';
-
-    toast.innerHTML = `<span class="toast-icon">${icon}</span><span class="toast-text">${msg}</span>`;
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    // The coloured edge shows the type, so leading emoji are dropped
+    toast.textContent = msg.replace(/^(\p{Extended_Pictographic}\uFE0F?\s*)+/u, '');
     container.appendChild(toast);
+    while (container.children.length > 3) container.firstChild.remove();
     setTimeout(() => {
         toast.classList.add('fade-out');
-        setTimeout(() => toast.remove(), 400);
+        setTimeout(() => toast.remove(), 300);
     }, 2800);
 };
 
-// Navigation controller
-function switchView(viewName) {
-    window.soundSystem.click();
+// Round number for a timed lottery: date + round of the day
+window.makePeriod = function(roundSeconds) {
+    const now = new Date();
+    const date = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+    const secondOfDay = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    return date * 10000 + Math.floor(secondOfDay / roundSeconds) + 1;
+};
 
-    // Destroy active game if exiting
-    if (window.appState.activeGame && window.appState.activeGame.destroy) {
-        window.appState.activeGame.destroy();
-        window.appState.activeGame = null;
-        window.appState.activeGameType = null;
-    }
+// ---------- Games ----------
+// Restarts a CSS animation class on an element
+window.replayAnimation = (el, cls) => {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+};
 
-    // Hide all view screens
-    document.querySelectorAll('.view-screen').forEach(el => el.classList.remove('active-view'));
+const readInput = (id, apply) => {
+    const el = document.getElementById(id);
+    if (el) apply(el.value);
+};
+const activateFirstTab = selector => {
+    document.querySelectorAll(selector).forEach((b, i) => b.classList.toggle('active', i === 0));
+};
 
-    if (viewName === 'dashboard') {
-        const dash = document.getElementById('view-dashboard');
-        if (dash) dash.classList.add('active-view');
-        window.appState.currentView = 'dashboard';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-    }
+// ref: global used by inline handlers, chips: id prefix of the chip bar,
+// sync: makes a new game match the controls already on screen
+const GAME_VIEWS = {
+    'game-dragon-tiger': { cls: 'DragonTigerGame', ref: 'dragonTigerGame', chips: 'dt', bet: 50 },
+    'game-color': { cls: 'ColorPredictionGame', ref: 'colorGame', chips: 'color', bet: 50, sync: () => activateFirstTab('.wingo-mode-tab') },
+    'game-andar-bahar': { cls: 'AndarBaharGame', ref: 'andarBaharGame', chips: 'ab', bet: 50 },
+    'game-teen-patti': { cls: 'TeenPattiGame', ref: 'teenPattiGame', chips: 'tp', bet: 50 },
+    'game-rummy': { cls: 'RummyGame', ref: 'rummyGame' },
+    'game-aviator': { cls: 'AviatorGame', ref: 'aviatorGame', chips: 'aviator', bet: 100, sync: g => readInput('aviator-auto-cashout', v => g.setAutoCashout(v)) },
+    'game-mines': { cls: 'MinesGame', ref: 'minesGame', chips: 'mines', bet: 100, sync: g => readInput('mines-count-select', v => g.setMineCount(v)) },
+    'game-balloon': { cls: 'BalloonManiaGame', ref: 'balloonManiaGame', chips: 'bm', bet: 100 },
+    'game-chicken-road': { cls: 'ChickenRoadGame', ref: 'chickenRoadGame', chips: 'chicken', bet: 100, sync: g => readInput('chicken-diff-select', v => g.setDifficulty(v)) },
+    'game-fortune-gems': { cls: 'FortuneGemsGame', ref: 'fortuneGemsGame', chips: 'fg', bet: 50 },
+    'game-tower-rush': { cls: 'TowerRushGame', ref: 'towerRushGame', chips: 'tower', bet: 100, sync: g => readInput('tower-diff-select', v => g.setDifficulty(v)) },
+    'game-limbo': { cls: 'LimboGame', ref: 'limboGame', chips: 'limbo', bet: 100, sync: g => readInput('limbo-target-input', v => g.setTarget(v)) },
+    'game-dice': { cls: 'DiceGame', ref: 'diceGame', chips: 'dice', bet: 100, sync: g => readInput('dice-slider', v => g.setSlider(v)) },
+    'game-scratch': { cls: 'ScratchGame', ref: 'scratchGame', chips: 'scratch', bet: 100 },
+    'game-wheelout': { cls: 'WheelOutGame', ref: 'wheelOutGame', chips: 'wheelout', bet: 100 },
+    'game-tappy-bird': { cls: 'TappyBirdGame', ref: 'tappyBirdGame', chips: 'tappy', bet: 100 },
+    'game-aim-and-win': { cls: 'AimAndWinGame', ref: 'aimAndWinGame', chips: 'aim', bet: 100 },
+    'game-k3': { cls: 'K3LotreGame', ref: 'k3Game', chips: 'k3', bet: 50 },
+    'game-5d': { cls: 'FiveDLotreGame', ref: 'fiveDGame', chips: 'fived', bet: 50, sync: g => { activateFirstTab('.fived-pos-tab'); g.setPosition('A', document.querySelector('.fived-pos-tab')); } },
+    'game-trx': { cls: 'TrxWinGoGame', ref: 'trxGame', chips: 'trx', bet: 50 }
+};
+const selectedChips = {};
+const gameHistories = {};
 
-    // Game views
-    const gameScreen = document.getElementById(`view-${viewName}`);
-    if (gameScreen) {
-        gameScreen.classList.add('active-view');
-        window.appState.currentView = viewName;
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-
-        // Instantiate corresponding game
-        if (viewName === 'game-dragon-tiger') {
-            window.dragonTigerGame = new window.DragonTigerGame();
-            window.dragonTigerGame.init();
-            window.appState.activeGame = window.dragonTigerGame;
-        } else if (viewName === 'game-color') {
-            window.colorGame = new window.ColorPredictionGame();
-            window.colorGame.init();
-            window.appState.activeGame = window.colorGame;
-        } else if (viewName === 'game-andar-bahar') {
-            window.andarBaharGame = new window.AndarBaharGame();
-            window.andarBaharGame.init();
-            window.appState.activeGame = window.andarBaharGame;
-        } else if (viewName === 'game-teen-patti') {
-            window.teenPattiGame = new window.TeenPattiGame();
-            window.teenPattiGame.init();
-            window.appState.activeGame = window.teenPattiGame;
-        } else if (viewName === 'game-rummy') {
-            window.rummyGame = new window.RummyGame();
-            window.rummyGame.init();
-            window.appState.activeGame = window.rummyGame;
-        } else if (viewName === 'game-aviator') {
-            window.aviatorGame = new window.AviatorGame();
-            window.aviatorGame.init();
-            window.appState.activeGame = window.aviatorGame;
-        } else if (viewName === 'game-mines') {
-            window.minesGame = new window.MinesGame();
-            window.minesGame.init();
-            window.appState.activeGame = window.minesGame;
-        } else if (viewName === 'game-balloon') {
-            window.balloonManiaGame = new window.BalloonManiaGame();
-            window.balloonManiaGame.init();
-            window.appState.activeGame = window.balloonManiaGame;
-        } else if (viewName === 'game-chicken-road') {
-            window.chickenRoadGame = new window.ChickenRoadGame();
-            window.chickenRoadGame.init();
-            window.appState.activeGame = window.chickenRoadGame;
-        } else if (viewName === 'game-fortune-gems') {
-            window.fortuneGemsGame = new window.FortuneGemsGame();
-            window.fortuneGemsGame.init();
-            window.appState.activeGame = window.fortuneGemsGame;
-        } else if (viewName === 'game-tower-rush') {
-            window.towerRushGame = new window.TowerRushGame();
-            window.towerRushGame.init();
-            window.appState.activeGame = window.towerRushGame;
-        } else if (viewName === 'game-limbo') {
-            window.limboGame = new window.LimboGame();
-            window.limboGame.init();
-            window.appState.activeGame = window.limboGame;
-        } else if (viewName === 'game-dice') {
-            window.diceGame = new window.DiceGame();
-            window.diceGame.init();
-            window.appState.activeGame = window.diceGame;
-        } else if (viewName === 'game-scratch') {
-            window.scratchGame = new window.ScratchGame();
-            window.scratchGame.init();
-            window.appState.activeGame = window.scratchGame;
-        } else if (viewName === 'game-wheelout') {
-            window.wheelOutGame = new window.WheelOutGame();
-            window.wheelOutGame.init();
-            window.appState.activeGame = window.wheelOutGame;
-        } else if (viewName === 'game-tappy-bird') {
-            window.tappyBirdGame = new window.TappyBirdGame();
-            window.tappyBirdGame.init();
-            window.appState.activeGame = window.tappyBirdGame;
-        } else if (viewName === 'game-aim-and-win') {
-            window.aimAndWinGame = new window.AimAndWinGame();
-            window.aimAndWinGame.init();
-            window.appState.activeGame = window.aimAndWinGame;
-        } else if (viewName === 'game-k3') {
-            window.k3Game = new window.K3LotreGame();
-            window.k3Game.init();
-            window.appState.activeGame = window.k3Game;
-        } else if (viewName === 'game-5d') {
-            window.fiveDGame = new window.FiveDLotreGame();
-            window.fiveDGame.init();
-            window.appState.activeGame = window.fiveDGame;
-        } else if (viewName === 'game-trx') {
-            window.trxGame = new window.TrxWinGoGame();
-            window.trxGame.init();
-            window.appState.activeGame = window.trxGame;
-        }
-    }
+function setGameBet(game, amount) {
+    if (game.setBet) game.setBet(amount);
+    else if (game.setBoot) game.setBoot(amount);
+    else game.selectedChip = amount;
 }
 
-// Chip Selector Helper
-function setupChipButtons(gamePrefix, callback, defaultVal = 50) {
-    const chips = [10, 50, 100, 500, 1000, 5000];
-    const container = document.getElementById(`${gamePrefix}-chips`);
-    if (!container) return;
+// Settles or refunds whatever is open in the current game, then closes it
+function leaveActiveGame() {
+    const game = window.appState.activeGame;
+    window.appState.activeGame = null;
+    if (game && game.destroy) game.destroy();
+}
 
-    container.innerHTML = chips.map(c => `
-        <button class="chip-btn ${c === defaultVal ? 'active' : ''}" data-val="${c}">
-            <div class="chip-inner">₹${c}</div>
-        </button>
+function switchView(viewName, fromHistory = false) {
+    const screen = document.getElementById(`view-${viewName}`);
+    if (!screen) return;
+    window.soundSystem.click();
+    leaveActiveGame();
+
+    document.querySelectorAll('.view-screen').forEach(el => el.classList.remove('active-view'));
+    screen.classList.add('active-view');
+    window.appState.currentView = viewName;
+    window.scrollTo(0, 0);
+    if (!fromHistory && (history.state?.view || 'dashboard') !== viewName) {
+        history.pushState({ view: viewName }, '');
+    }
+    document.querySelectorAll('.mbn-item').forEach(b => b.classList.toggle('active', b.dataset.view === viewName));
+
+    const config = GAME_VIEWS[viewName];
+    if (!config) return;
+    const game = new window[config.cls]();
+    window[config.ref] = game;
+    window.appState.activeGame = game;
+    if (game.history) game.history = gameHistories[viewName] ??= game.history;
+    if (config.chips) setGameBet(game, selectedChips[config.chips] || config.bet);
+    game.init();
+    if (config.sync) config.sync(game);
+}
+
+window.addEventListener('popstate', e => switchView(e.state?.view || 'dashboard', true));
+// Closing or reloading the tab settles open bets the same way as going back to the lobby
+window.addEventListener('pagehide', leaveActiveGame);
+window.addEventListener('pageshow', e => { if (e.persisted) switchView('dashboard', true); });
+
+// Chip bar: the highlighted chip always matches what the game will actually bet
+function setupChipButtons(config) {
+    const container = document.getElementById(`${config.chips}-chips`);
+    if (!container) return;
+    container.innerHTML = [10, 50, 100, 500, 1000, 5000].map(c => `
+        <button class="chip-btn ${c === config.bet ? 'active' : ''}" data-val="${c}">₹${c.toLocaleString()}</button>
     `).join('');
 
-    container.querySelectorAll('.chip-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            window.soundSystem.chip();
-            container.querySelectorAll('.chip-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            const val = parseInt(btn.getAttribute('data-val'));
-            callback(val);
-        });
+    container.addEventListener('click', e => {
+        const btn = e.target.closest('.chip-btn');
+        const game = window[config.ref];
+        if (!btn || !game) return;
+        window.soundSystem.chip();
+        setGameBet(game, Number(btn.dataset.val));
+        const actual = game.betAmount ?? game.ticketPrice ?? game.boot ?? game.selectedChip;
+        selectedChips[config.chips] = actual;
+        container.querySelectorAll('.chip-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.val) === actual));
     });
 }
 
@@ -262,7 +255,6 @@ window.renderLabeledWheelSVG = function(containerId, segments) {
 
     let paths = '';
     let labels = '';
-    let pegs = '';
 
     for (let i = 0; i < n; i++) {
         const startDeg = i * segAngle - 90;
@@ -277,7 +269,7 @@ window.renderLabeledWheelSVG = function(containerId, segments) {
         const largeArc = segAngle > 180 ? 1 : 0;
 
         const seg = segments[i];
-        paths += `<path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${seg.color}" stroke="#ffd700" stroke-width="2" />`;
+        paths += `<path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${seg.color}" stroke="#15191c" stroke-width="2" />`;
 
         // Label positioned radially inside slice
         const midDeg = startDeg + segAngle / 2;
@@ -288,21 +280,15 @@ window.renderLabeledWheelSVG = function(containerId, segments) {
         const textColor = seg.textColor || '#ffffff';
         const fontSize = n >= 10 ? 13 : 15;
 
-        labels += `<text x="${tx.toFixed(2)}" y="${ty.toFixed(2)}" fill="${textColor}" font-size="${fontSize}" font-weight="900" font-family="Poppins, sans-serif" text-anchor="middle" dominant-baseline="central" transform="rotate(${midDeg + 90} ${tx.toFixed(2)} ${ty.toFixed(2)})" style="text-shadow: 0 1px 3px rgba(0,0,0,0.85);">${seg.label}</text>`;
+        labels += `<text x="${tx.toFixed(2)}" y="${ty.toFixed(2)}" fill="${textColor}" font-size="${fontSize}" font-weight="700" font-family="Archivo, sans-serif" text-anchor="middle" dominant-baseline="central" transform="rotate(${midDeg + 90} ${tx.toFixed(2)} ${ty.toFixed(2)})">${seg.label}</text>`;
 
-        // Rim peg on boundary
-        const px = cx + (r - 5) * Math.cos(startRad);
-        const py = cy + (r - 5) * Math.sin(startRad);
-        pegs += `<circle cx="${px.toFixed(2)}" cy="${py.toFixed(2)}" r="4" fill="#fff" stroke="#b45309" stroke-width="1.5" />`;
     }
 
     el.innerHTML = `
         <svg viewBox="0 0 ${size} ${size}" width="100%" height="100%" style="display:block; border-radius:50%;">
             ${paths}
             ${labels}
-            ${pegs}
-            <circle cx="${cx}" cy="${cy}" r="24" fill="#121626" stroke="#ffd700" stroke-width="4" />
-            <text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="18">👑</text>
+            <circle cx="${cx}" cy="${cy}" r="22" fill="#15191c" stroke="#dcb15c" stroke-width="3" />
         </svg>
     `;
 };
@@ -319,41 +305,56 @@ function closeModal(id) {
     if (modal) modal.classList.remove('active');
 }
 
-// Add Demo Cash function
+// Free demo chips
 function addDemoCash(amt) {
-    window.appState.addWallet(amt);
+    window.appState.creditWallet(amt);
     window.soundSystem.win();
-    window.showToast(`₹${amt.toLocaleString()} Demo Chips added to your wallet!`, 'success');
+    window.showToast(`₹${amt.toLocaleString()} demo chips added.`, 'success');
     closeModal('modal-deposit');
 }
 
-// Daily Spin Wheel (with visible prize labels & exact top-pointer landing math)
+// Daily spin wheel: one spin per player per day
 const DAILY_SPIN_SEGMENTS = [
-    { val: 200,   label: '₹200',    color: '#ef4444' },
-    { val: 500,   label: '₹500',    color: '#f59e0b', textColor: '#000' },
-    { val: 1000,  label: '₹1,000',  color: '#10b981' },
-    { val: 2000,  label: '₹2,000',  color: '#06b6d4', textColor: '#000' },
-    { val: 5000,  label: '₹5,000',  color: '#8b5cf6' },
-    { val: 10000, label: '₹10,000', color: '#ec4899' }
+    { val: 200,   label: '₹200',    color: '#2f5d50' },
+    { val: 500,   label: '₹500',    color: '#8a3b3f' },
+    { val: 1000,  label: '₹1,000',  color: '#31507a' },
+    { val: 2000,  label: '₹2,000',  color: '#6b4a7d' },
+    { val: 5000,  label: '₹5,000',  color: '#a4622f' },
+    { val: 10000, label: '₹10,000', color: '#dcb15c', textColor: '#1d1608' }
 ];
+const dailySpinKey = () => 'gp_daily_spin_' + window.appState.playerId;
+const hasSpunToday = () => localStorage.getItem(dailySpinKey()) === new Date().toDateString();
+
+function openSpinModal() {
+    refreshSpinButton();
+    openModal('modal-spin');
+}
+
+function refreshSpinButton() {
+    const btn = document.getElementById('daily-spin-btn');
+    if (!btn) return;
+    btn.disabled = isSpinning || hasSpunToday();
+    btn.textContent = !isSpinning && hasSpunToday() ? 'Come back tomorrow' : 'Spin now';
+}
+
 let isSpinning = false;
 let dailySpinRotation = 0;
 
 function spinWheel() {
-    if (isSpinning) return;
+    if (isSpinning || hasSpunToday()) return;
     const wheel = document.getElementById('spin-disc');
     const resEl = document.getElementById('daily-spin-result');
-    const btn = document.getElementById('daily-spin-btn');
     if (!wheel) return;
 
     isSpinning = true;
-    if (btn) btn.disabled = true;
-    if (resEl) resEl.innerHTML = '<span style="color:#ffd700;">🎡 Spinning... Good Luck!</span>';
+    localStorage.setItem(dailySpinKey(), new Date().toDateString());
+    refreshSpinButton();
+    if (resEl) resEl.textContent = 'Spinning...';
     window.soundSystem.cardFlip();
 
     const n = DAILY_SPIN_SEGMENTS.length;
     const segAngle = 360 / n;
-    const pickedIdx = Math.floor(Math.random() * n);
+    const pickedIdx = Math.floor(window.fairnessEngine.nextFloat('daily-spin') * n);
     const winSeg = DAILY_SPIN_SEGMENTS[pickedIdx];
 
     // Align slice center directly under top pointer (12 o'clock)
@@ -369,123 +370,76 @@ function spinWheel() {
 
     setTimeout(() => {
         isSpinning = false;
-        if (btn) btn.disabled = false;
-        window.appState.addWallet(winSeg.val);
+        refreshSpinButton();
+        window.appState.creditWallet(winSeg.val);
         window.soundSystem.win();
-        if (resEl) {
-            resEl.innerHTML = `<span style="color:#00e676; font-weight:800;">🎯 Landed on ${winSeg.label}! Added to Wallet!</span>`;
-        }
-        window.showToast(`🎉 Lucky Spin stopped on ${winSeg.label}!`, 'success');
+        if (resEl) resEl.textContent = `You got ${winSeg.label}. It is in your wallet.`;
+        window.showToast(`Daily spin: ${winSeg.label} added.`, 'success');
     }, 3950);
 }
 
-// Category filter on dashboard - Fixed cross-browser event handling
-function filterGames(category, eventRef) {
-    window.soundSystem.click();
-    document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
-    
-    // Safely resolve clicked element
-    const clickedBtn = (eventRef && eventRef.currentTarget) || (window.event && window.event.currentTarget);
-    if (clickedBtn) {
-        clickedBtn.classList.add('active');
-    }
-
-    const cards = document.querySelectorAll('.game-card');
-    cards.forEach(card => {
-        const cat = card.getAttribute('data-category');
-        if (category === 'all' || cat.includes(category)) {
-            card.style.display = 'flex';
-        } else {
-            card.style.display = 'none';
-        }
-    });
+// ---------- Provably fair ----------
+function openFairModal() {
+    renderFairModal();
+    openModal('modal-fair');
 }
 
-// Sidebar navigation helper
-function sidebarNav(category, btnEl) {
-    if (window.appState.currentView !== 'dashboard') {
-        switchView('dashboard');
-    }
-    document.querySelectorAll('.sidebar-nav-item').forEach(item => item.classList.remove('active'));
-    if (btnEl) btnEl.classList.add('active');
+function renderFairModal() {
+    const fair = window.fairnessEngine;
+    const { previous, rounds } = fair.state;
+    const set = (id, text) => { document.getElementById(id).textContent = text; };
+    set('fair-server-hash', fair.serverSeedHash);
+    set('fair-client-seed', fair.clientSeed);
+    set('fair-nonce', fair.nonce);
+    set('fair-prev-seed', previous ? previous.serverSeed : 'Rotate your seeds to reveal the current one.');
 
-    const pills = document.querySelectorAll('.cat-pill');
-    pills.forEach(p => {
-        p.classList.remove('active');
-        if ((p.getAttribute('onclick') || '').includes(`'${category}'`)) {
-            p.classList.add('active');
-        }
-    });
-
-    const cards = document.querySelectorAll('.game-card');
-    cards.forEach(card => {
-        const cat = card.getAttribute('data-category') || '';
-        card.style.display = (category === 'all' || cat.includes(category)) ? 'flex' : 'none';
-    });
-}
-
-// Instant Game Search
-function searchGames(query) {
-    const q = (query || '').trim().toLowerCase();
-    if (window.appState.currentView !== 'dashboard' && q.length > 0) {
-        switchView('dashboard');
-    }
-    const cards = document.querySelectorAll('.game-card');
-    cards.forEach(card => {
-        const name = (card.getAttribute('data-name') || '').toLowerCase();
-        const title = (card.querySelector('.game-title')?.textContent || '').toLowerCase();
-        card.style.display = (!q || name.includes(q) || title.includes(q)) ? 'flex' : 'none';
-    });
-}
-
-// Rotate Provably Fair Client Seed
-function rotateFairSeed() {
-    if (!window.fairnessEngine) return;
-    const newSeed = window.fairnessEngine.rotateClientSeed();
-    if (window.soundSystem) window.soundSystem.click();
-    window.showToast(`🛡️ New Provably Fair Client Seed: ${newSeed} (Nonce reset to 1)`, 'success');
-}
-
-// Periodic live winner notification simulator
-function startLiveWinnerFeed() {
-    const games = [
-        'Aviator', 'Mines', 'Dragon vs Tiger', 'Fortune Gems', 'Chicken Road',
-        '3 Patti', 'Color Prediction', 'Tower Rush', 'Limbo', 'Wheel Out',
-        'Balloon Mania', 'Andar Bahar', 'Rummy', 'Tappy Bird', 'Scratch & Win'
-    ];
-    setInterval(() => {
-        const userDigits = Math.floor(Math.random() * 89 + 10);
-        const winGame = games[Math.floor(Math.random() * games.length)];
-        const amount = Math.floor(Math.random() * 450 + 50) * 100;
-        const bannerTicker = document.getElementById('live-ticker-text');
-        if (bannerTicker) {
-            bannerTicker.textContent = `🔥 User 98***${userDigits} just won ₹${amount.toLocaleString()} in ${winGame}! | 🏆 Mega Jackpot Pool: ₹12,48,900 | 🛡️ Provably Fair RNG`;
-        }
-    }, 5500);
-
-    if (window.fairnessEngine) {
-        window.fairnessEngine.renderLiveFeed();
-        setInterval(() => {
-            if (window.appState.currentView === 'dashboard') {
-                window.fairnessEngine.simulateBotBet();
+    const list = previous ? previous.rounds : rounds;
+    document.getElementById('fair-rounds').innerHTML = list.length === 0
+        ? '<tr><td colspan="3">No rounds played with these seeds.</td></tr>'
+        : list.map(r => {
+            let check = 'Rotate to verify';
+            if (previous) {
+                const ok = fair.sha256(previous.serverSeed) === previous.serverHash
+                    && fair.roundHash(previous.serverSeed, previous.clientSeed, r.nonce, r.game) === r.hash;
+                check = ok ? '<span class="payout-win">Matches</span>' : '<span class="payout-loss">Mismatch</span>';
             }
-        }, 4200);
-    }
+            return `<tr><td>${r.game}</td><td class="mono">${r.hash.slice(0, 12)}…</td><td>${check}</td></tr>`;
+        }).join('');
+}
+
+function rotateFairSeed() {
+    window.fairnessEngine.rotateSeeds();
+    window.soundSystem.click();
+    renderFairModal();
+    window.showToast('New seeds are active. The previous server seed is now revealed.', 'success');
 }
 
 // Initialization on DOM Ready
 document.addEventListener('DOMContentLoaded', () => {
     window.appState.loadFromAuth(true);
-    startLiveWinnerFeed();
+    initLobby();
+    window.fairnessEngine.renderLiveFeed();
+    setInterval(() => {
+        if (window.appState.currentView === 'dashboard') window.fairnessEngine.simulateBotBet();
+    }, 4200);
+
+    // An invite link fills in the referral code on the register form
+    const invite = new URLSearchParams(location.search).get('invite');
+    if (invite) document.getElementById('reg-referral').value = invite.slice(0, 20);
 
     // Prompt Register/Login once per session if user is not logged in
-    if (window.authSystem && !window.authSystem.currentUser && !sessionStorage.getItem('gp_auth_prompted')) {
+    if (!window.authSystem.currentUser && !sessionStorage.getItem('gp_auth_prompted')) {
         sessionStorage.setItem('gp_auth_prompted', '1');
         setTimeout(() => {
-            if (typeof switchAuthTab === 'function') switchAuthTab('register');
+            if (window.appState.currentView !== 'dashboard') return;
+            switchAuthTab('register');
             openModal('modal-auth');
         }, 400);
     }
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') document.querySelectorAll('.app-modal-overlay.active').forEach(m => m.classList.remove('active'));
+    });
 
     // Close modal when clicking outside on dark overlay
     document.querySelectorAll('.app-modal-overlay').forEach(overlay => {
@@ -506,7 +460,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (soundBtn) {
         soundBtn.addEventListener('click', () => {
             const isMuted = window.soundSystem.toggleMute();
-            soundBtn.textContent = isMuted ? '🔇' : '🔊';
+            soundBtn.classList.toggle('is-muted', isMuted);
+            soundBtn.setAttribute('aria-pressed', String(isMuted));
             window.showToast(isMuted ? 'Sound Muted' : 'Sound Enabled', 'info');
         });
     }
@@ -516,51 +471,27 @@ document.addEventListener('DOMContentLoaded', () => {
         window.renderLabeledWheelSVG('spin-disc', DAILY_SPIN_SEGMENTS);
     }
 
-    // Set up chip selectors for each game
-    setupChipButtons('dt', val => { if (window.dragonTigerGame) window.dragonTigerGame.selectedChip = val; }, 50);
-    setupChipButtons('color', val => { if (window.colorGame) window.colorGame.selectedChip = val; }, 50);
-    setupChipButtons('ab', val => { if (window.andarBaharGame) window.andarBaharGame.selectedChip = val; }, 50);
-    setupChipButtons('tp', val => { if (window.teenPattiGame) window.teenPattiGame.setBoot(val); }, 50);
-
-    // Chip selectors for new games (default ₹100, Fortune Gems ₹50)
-    setupChipButtons('aviator', val => { if (window.aviatorGame) window.aviatorGame.setBet(val); }, 100);
-    setupChipButtons('mines', val => { if (window.minesGame) window.minesGame.setBet(val); }, 100);
-    setupChipButtons('bm', val => { if (window.balloonManiaGame) window.balloonManiaGame.setBet(val); }, 100);
-    setupChipButtons('chicken', val => { if (window.chickenRoadGame) window.chickenRoadGame.setBet(val); }, 100);
-    setupChipButtons('fg', val => { if (window.fortuneGemsGame) window.fortuneGemsGame.setBet(val); }, 50);
-    setupChipButtons('tower', val => { if (window.towerRushGame) window.towerRushGame.setBet(val); }, 100);
-    setupChipButtons('limbo', val => { if (window.limboGame) window.limboGame.setBet(val); }, 100);
-    setupChipButtons('dice', val => { if (window.diceGame) window.diceGame.setBet(val); }, 100);
-    setupChipButtons('scratch', val => { if (window.scratchGame) window.scratchGame.setBet(val); }, 100);
-    setupChipButtons('wheelout', val => { if (window.wheelOutGame) window.wheelOutGame.setBet(val); }, 100);
-    setupChipButtons('tappy', val => { if (window.tappyBirdGame) window.tappyBirdGame.setBet(val); }, 100);
-    setupChipButtons('aim', val => { if (window.aimAndWinGame) window.aimAndWinGame.setBet(val); }, 100);
-    setupChipButtons('k3', val => { if (window.k3Game) window.k3Game.selectedChip = val; }, 50);
-    setupChipButtons('fived', val => { if (window.fiveDGame) window.fiveDGame.selectedChip = val; }, 50);
-    setupChipButtons('trx', val => { if (window.trxGame) window.trxGame.selectedChip = val; }, 50);
+    Object.values(GAME_VIEWS).filter(c => c.chips).forEach(setupChipButtons);
 });
 
-// Royal Club Promotion & Agent Referral Modal helpers
+// ---------- Invite ----------
+const inviteCode = () => (window.appState.playerId === 'GUEST' ? null : window.appState.playerId);
+
 function openPromoModal() {
-    const codeEl = document.getElementById('promo-invite-code');
-    const id = (window.appState && window.appState.playerId && window.appState.playerId !== 'GUEST')
-        ? window.appState.playerId
-        : 'RC-845226';
-    if (codeEl) codeEl.textContent = id;
+    if (!inviteCode()) {
+        window.showToast('Create a player ID first to get your invite code.', 'info');
+        switchAuthTab('register');
+        openModal('modal-auth');
+        return;
+    }
+    document.getElementById('promo-invite-code').textContent = inviteCode();
     openModal('modal-promotion');
 }
 
 function copyInviteLink() {
-    const codeEl = document.getElementById('promo-invite-code');
-    const code = codeEl ? codeEl.textContent : 'RC-845226';
-    const link = `${window.location.origin}/?invite=${code}`;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(link).then(() => {
-            window.showToast(`🎁 Invite link copied! Code: ${code}`, 'success');
-        }).catch(() => {
-            window.showToast(`Invite Code: ${code}`, 'info');
-        });
-    } else {
-        window.showToast(`Invite Code: ${code}`, 'info');
-    }
+    const code = inviteCode();
+    const link = `${location.origin}${location.pathname}?invite=${code}`;
+    const fallback = () => window.showToast(`Your invite code: ${code}`, 'info');
+    if (!navigator.clipboard) return fallback();
+    navigator.clipboard.writeText(link).then(() => window.showToast('Invite link copied.', 'success'), fallback);
 }

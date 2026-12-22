@@ -55,10 +55,10 @@ class AuthSystem {
         const cleanPwd = (password || '').trim();
         const cleanRef = (referral || '').trim().toUpperCase();
 
-        if (cleanName.length < 3) {
-            return { ok: false, msg: 'Username kam se kam 3 letters ka hona chahiye!' };
+        if (!/^[\p{L}\p{M}\p{N} ._-]{3,20}$/u.test(cleanName)) {
+            return { ok: false, msg: 'Username 3-20 letters ka ho, sirf letters, numbers, space, . _ - ke saath.' };
         }
-        if (!/^[a-zA-Z0-9._%+-@]{5,}$/.test(cleanMobile)) {
+        if (!/^(\+91)?[6-9]\d{9}$/.test(cleanMobile) && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(cleanMobile)) {
             return { ok: false, msg: 'Valid 10-digit Mobile Number ya Email dalein!' };
         }
         if (cleanPwd.length < 4) {
@@ -76,7 +76,11 @@ class AuthSystem {
 
         const playerId = this.generateUniquePlayerId();
         let bonusChips = 10000;
-        if (cleanRef.length >= 4) {
+        const hasReferral = /^RC-\d{6}$/.test(cleanRef);
+        if (cleanRef && !hasReferral) {
+            return { ok: false, msg: 'Referral code RC-123456 jaisa hona chahiye. Nahi hai to khaali chhod dein.' };
+        }
+        if (hasReferral) {
             bonusChips += 2000; // Referral bonus
         }
 
@@ -97,7 +101,7 @@ class AuthSystem {
         this.currentUser = newUser;
         localStorage.setItem(this.SESSION_KEY, playerId);
 
-        return { ok: true, user: newUser, bonusApplied: cleanRef.length >= 4 };
+        return { ok: true, user: newUser, bonusApplied: hasReferral };
     }
 
     login({ identifier, password }) {
@@ -183,6 +187,7 @@ function switchAuthTab(tab) {
 
 function handleRegisterSubmit(e) {
     e.preventDefault();
+    switchView('dashboard'); // settle any open bet on the current wallet first
     const username = document.getElementById('reg-username').value;
     const mobile = document.getElementById('reg-mobile').value;
     const password = document.getElementById('reg-password').value;
@@ -196,6 +201,7 @@ function handleRegisterSubmit(e) {
     }
 
     window.appState.loadFromAuth();
+    window.fairnessEngine.renderLiveFeed();
     closeModal('modal-auth');
     if (window.soundSystem) window.soundSystem.win();
     const extraMsg = res.bonusApplied ? ' (+₹2,000 Referral Bonus!)' : '';
@@ -205,6 +211,7 @@ function handleRegisterSubmit(e) {
 
 function handleLoginSubmit(e) {
     e.preventDefault();
+    switchView('dashboard'); // settle any open bet on the current wallet first
     const identifier = document.getElementById('login-identifier').value;
     const password = document.getElementById('login-password').value;
 
@@ -216,6 +223,7 @@ function handleLoginSubmit(e) {
     }
 
     window.appState.loadFromAuth();
+    window.fairnessEngine.renderLiveFeed();
     closeModal('modal-auth');
     if (window.soundSystem) window.soundSystem.win();
     window.showToast(`👋 Welcome back ${res.user.username} (${res.user.playerId})!`, 'success');
@@ -266,8 +274,10 @@ function copyPlayerId() {
 }
 
 function handleLogout() {
+    switchView('dashboard'); // settle any open bet on this account first
     window.authSystem.logout();
     window.appState.loadFromAuth();
+    window.fairnessEngine.renderLiveFeed();
     closeModal('modal-profile');
     if (window.soundSystem) window.soundSystem.click();
     window.showToast('Logged out successfully! Login or Register a new account.', 'info');

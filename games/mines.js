@@ -17,6 +17,9 @@ class MinesGame {
     setMineCount(count) {
         if (this.isPlaying) return;
         this.mineCount = Math.min(24, Math.max(1, parseInt(count) || 3));
+        this.revealed = [];
+        this.lost = false;
+        this.renderGrid();
         this.updateStats();
     }
 
@@ -40,20 +43,16 @@ class MinesGame {
         window.soundSystem.chip();
 
         this.isPlaying = true;
+        this.lost = false;
         this.revealed = [];
         this.mines = [];
 
-        while (this.mines.length < this.mineCount) {
-            const rand = window.fairnessEngine ? window.fairnessEngine.nextFloat('mines') : Math.random();
-            const idx = Math.floor(rand * this.gridSize);
-            if (!this.mines.includes(idx)) {
-                this.mines.push(idx);
-            }
-        }
+        const tiles = Array.from({ length: this.gridSize }, (_, i) => i);
+        this.mines = window.fairnessEngine.shuffle(tiles, 'mines').slice(0, this.mineCount);
 
         const hashEl = document.getElementById('mines-fair-hash');
         if (hashEl && window.fairnessEngine && window.fairnessEngine.lastRoundHash) {
-            hashEl.textContent = `🛡️ Hash: ${window.fairnessEngine.lastRoundHash.slice(0, 10)}...`;
+            hashEl.textContent = `Hash: ${window.fairnessEngine.lastRoundHash.slice(0, 10)}...`;
         }
 
         this.renderGrid();
@@ -73,7 +72,11 @@ class MinesGame {
     }
 
     clickTile(idx) {
-        if (!this.isPlaying || this.revealed.includes(idx)) return;
+        if (!this.isPlaying) {
+            window.showToast('Press Start Game first.', 'info');
+            return;
+        }
+        if (this.revealed.includes(idx)) return;
 
         if (this.mines.includes(idx)) {
             window.soundSystem.lose();
@@ -135,6 +138,7 @@ class MinesGame {
 
     gameOver(won, explodedIdx = null) {
         this.isPlaying = false;
+        this.lost = !won;
 
         for (let i = 0; i < this.gridSize; i++) {
             const tileEl = document.getElementById(`mine-tile-${i}`);
@@ -164,9 +168,9 @@ class MinesGame {
         const cashBtn = document.getElementById('mines-cashout-btn');
         const mineSelect = document.getElementById('mines-count-select');
 
-        if (multEl) multEl.textContent = `${mult.toFixed(2)}x`;
+        if (multEl) multEl.textContent = this.lost ? '0.00x' : `${mult.toFixed(2)}x`;
         if (nextEl) nextEl.textContent = `${nextMult.toFixed(2)}x`;
-        if (profitEl) profitEl.textContent = `₹${winAmt.toLocaleString()}`;
+        if (profitEl) profitEl.textContent = `₹${(this.isPlaying && this.revealed.length ? winAmt - this.betAmount : 0).toLocaleString()}`;
         if (mineSelect) mineSelect.disabled = this.isPlaying;
 
         if (startBtn) {
@@ -195,7 +199,14 @@ class MinesGame {
         `).join('');
     }
 
-    destroy() {}
+    destroy() {
+        // Leaving mid-round takes the current win, or returns the stake if nothing was played yet
+        if (this.isPlaying && this.revealed.length === 0) {
+            this.isPlaying = false;
+            window.appState.refundWallet(this.betAmount);
+        }
+        this.cashOut();
+    }
 }
 
 window.MinesGame = MinesGame;

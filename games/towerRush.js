@@ -7,11 +7,6 @@ class TowerRushGame {
         this.isPlaying = false;
         this.roundFinished = false;
         this.difficulty = 'normal'; // easy (4 doors, 1 bomb), normal (3 doors, 1 bomb), hard (3 doors, 2 bombs)
-        this.multiplierSets = {
-            easy:   [1.30, 1.72, 2.28, 3.02, 4.00, 5.30, 7.00, 9.30],
-            normal: [1.45, 2.15, 3.20, 4.80, 7.20, 10.80, 16.20, 24.50],
-            hard:   [2.90, 8.50, 25.00, 72.00, 210.00, 600.00, 1500.00, 3000.00]
-        };
         this.floors = [];
     }
 
@@ -33,6 +28,9 @@ class TowerRushGame {
     setDifficulty(diff) {
         if (this.isPlaying) return;
         this.difficulty = diff;
+        this.currentFloor = 0;
+        this.roundFinished = false;
+        this.floors = [];
         this.renderTower(false);
         this.updateStats();
     }
@@ -41,8 +39,15 @@ class TowerRushGame {
         return this.difficulty === 'easy' ? 4 : 3;
     }
 
+    getBombCount() {
+        return this.difficulty === 'hard' ? 2 : 1;
+    }
+
+    // Every floor pays 97% on average, wherever the player stops
     getMultipliers() {
-        return this.multiplierSets[this.difficulty] || this.multiplierSets.normal;
+        const doors = this.getDoorCount();
+        const odds = doors / (doors - this.getBombCount());
+        return Array.from({ length: this.totalFloors }, (_, i) => Math.round(97 * Math.pow(odds, i + 1)) / 100);
     }
 
     startGame() {
@@ -60,13 +65,14 @@ class TowerRushGame {
         this.currentFloor = 0;
 
         const doorCount = this.getDoorCount();
-        const bombCount = this.difficulty === 'hard' ? 2 : 1;
+        const bombCount = this.getBombCount();
+        const rng = window.fairnessEngine.round('tower-rush');
 
         this.floors = [];
         for (let i = 0; i < this.totalFloors; i++) {
             const bombs = [];
             while (bombs.length < bombCount) {
-                const d = Math.floor(Math.random() * doorCount);
+                const d = Math.floor(rng() * doorCount);
                 if (!bombs.includes(d)) bombs.push(d);
             }
             this.floors.push({ bombDoors: bombs, chosenDoor: null });
@@ -87,6 +93,7 @@ class TowerRushGame {
             window.soundSystem.lose();
             this.isPlaying = false;
             this.roundFinished = true;
+            window.fairnessEngine.recordBet('Tower Rush', this.betAmount, 0, 0);
             this.renderTower(true);
             this.updateStats();
             window.showToast("💥 BOMB! Tower collapsed!", "error");
@@ -108,6 +115,7 @@ class TowerRushGame {
         const mult = this.getMultipliers()[this.currentFloor - 1];
         const winAmount = Math.floor(this.betAmount * mult);
         window.appState.addWallet(winAmount);
+        window.fairnessEngine.recordBet('Tower Rush', this.betAmount, mult, winAmount);
         window.soundSystem.win();
 
         window.showToast(`🎉 Tower conquered! Won ₹${winAmount.toLocaleString()} at ${mult}x!`, 'success');
@@ -157,7 +165,7 @@ class TowerRushGame {
 
             html += `
                 <div class="${rowClass}">
-                    <span class="floor-badge">F${f + 1} (${mult}x)</span>
+                    <span class="floor-badge">F${f + 1} <em>${mult.toLocaleString()}x</em></span>
                     <div class="floor-doors-wrap">${doorsHtml}</div>
                 </div>
             `;
@@ -175,7 +183,8 @@ class TowerRushGame {
         const multEl = document.getElementById('tower-current-mult');
         const diffSel = document.getElementById('tower-diff-select');
 
-        if (multEl) multEl.textContent = `${mult.toFixed(2)}x`;
+        const collapsed = this.roundFinished && this.floors[this.currentFloor] && this.floors[this.currentFloor].chosenDoor !== null;
+        if (multEl) multEl.textContent = collapsed ? '0.00x' : `${mult.toFixed(2)}x`;
         if (diffSel) diffSel.disabled = this.isPlaying;
 
         if (startBtn) {
@@ -189,7 +198,14 @@ class TowerRushGame {
         }
     }
 
-    destroy() {}
+    destroy() {
+        // Leaving mid-round takes the current win, or returns the stake if nothing was played yet
+        if (this.isPlaying && this.currentFloor === 0) {
+            this.isPlaying = false;
+            window.appState.refundWallet(this.betAmount);
+        }
+        this.cashOut();
+    }
 }
 
 window.TowerRushGame = TowerRushGame;
