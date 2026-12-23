@@ -1,0 +1,245 @@
+// HTTP API and static files
+const crypto = require('crypto');
+const path = require('path');
+const express = require('express');
+const { hashPassword, verifyPassword } = require('./passwords');
+
+const ROOT = path.join(__dirname, '..');
+const COOKIE = 'rc_session';
+const SESSION_DAYS = 30;
+const START_CHIPS = 10000;
+const REFERRAL_CHIPS = 2000;
+const MAX_CHANGE = 1e9;
+
+const sha256 = text => crypto.createHash('sha256').update(text).digest('hex');
+
+class ApiError extends Error {
+    constructor(status, message) {
+        super(message);
+        this.status = status;
+    }
+}
+
+// Counts attempts per key in memory. Use a shared store if you ever run more than one server.
+function createLimiter(max, windowMs) {
+    const hits = new Map();
+    setInterval(() => {
+        const now = Date.now();
+        for (const [key, h] of hits) if (h.until <= now) hits.delete(key);
+    }, windowMs).unref();
+    return {
+        hit(key) {
+            const now = Date.now();
+            let h = hits.get(key);
+            if (!h || h.until <= now) hits.set(key, h = { count: 0, until: now + windowMs });
+            if (++h.count > max) throw new ApiError(429, 'Bahut zyada koshish ho gayi. Thodi der baad try karein.');
+        },
+        clear: key => hits.delete(key)
+    };
+}
+
+const text = value => (typeof value === 'string' ? value : '');
+
+// Email in lower case, or mobile as +<digits>. Returns null when it is neither.
+function parseContact(value) {
+    const raw = text(value).trim().toLowerCase();
+    if (raw.length <= 254 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(raw)) return raw;
+    const mobile = raw.replace(/[\s()-]/g, '');
+    return /^\+[1-9]\d{7,14}$/.test(mobile) ? mobile : null;
+}
+
+function vipLevel(wins) {
+    if (wins >= 100000) return 'VIP 5 👑';
+    if (wins >= 50000) return 'VIP 4';
+    if (wins >= 20000) return 'VIP 3';
+    if (wins >= 5000) return 'VIP 2';
+    return 'VIP 1';
+}
+
+const publicUser = row => ({
+    playerId: row.player_id,
+    username: row.username,
+    mobile: row.contact,
+    wallet: Number(row.balance),
+    totalWins: Number(row.total_wins),
+    vipLevel: vipLevel(Number(row.total_wins)),
+    createdAt: row.created_at
+});
+
+function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', trustProxy = process.env.TRUST_PROXY } = {}) {
+    const app = express();
+    app.disable('x-powered-by');
+    // Number of proxies in front of the server, so that req.ip is the player's address
+    if (trustProxy) app.set('trust proxy', Number(trustProxy));
+
+    app.use((req, res, next) => {
+        res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
+        next();
+    });
+
+    const loginByIp = createLimiter(50, 15 * 60000);
+    const loginByAccount = createLimiter(10, 15 * 60000);
+    const registerByIp = createLimiter(20, 60 * 60000);
+    const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: secureCookies, path: '/' };
+
+    const readToken = req => {
+        const match = /(?:^|;\s*)rc_session=([\w-]+)/.exec(req.headers.cookie || '');
+        return match ? match[1] : null;
+    };
+
+    async function startSession(res, userId) {
+        const token = crypto.randomBytes(32).toString('base64url');
+        const expires = new Date(Date.now() + SESSION_DAYS * 86400000);
+        await db.query('DELETE FROM sessions WHERE expires_at < now()');
+        await db.query('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)', [sha256(token), userId, expires.toISOString()]);
+        res.cookie(COOKIE, token, { ...cookieOptions, expires });
+    }
+
+    async function requireUser(req, res, next) {
+        const token = readToken(req);
+        const { rows } = token ? await db.query(
+            `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
+             WHERE s.token_hash = $1 AND s.expires_at > now() AND u.status = 'active'`, [sha256(token)]) : { rows: [] };
+        if (!rows[0]) throw new ApiError(401, 'Pehle login karein.');
+        req.user = rows[0];
+        next();
+    }
+
+    const api = express.Router();
+    api.use((req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        // Browsers cannot send JSON to another site without its permission, which blocks forged requests
+        if (req.method !== 'GET' && !req.is('application/json')) throw new ApiError(415, 'JSON request chahiye.');
+        next();
+    });
+    api.use(express.json({ limit: '10kb' }));
+
+    api.post('/register', async (req, res) => {
+        const body = req.body || {};
+        const username = text(body.username).normalize('NFKC').trim();
+        const contact = parseContact(body.mobile);
+        const password = text(body.password);
+        const referral = text(body.referral).trim().toUpperCase();
+
+        if (!/^[\p{L}\p{M}\p{N} ._-]{3,20}$/u.test(username)) {
+            throw new ApiError(400, 'Username 3-20 letters ka ho, sirf letters, numbers, space, . _ - ke saath.');
+        }
+        if (/^rc-\d+$/i.test(username)) throw new ApiError(400, 'Username Player ID jaisa nahi ho sakta.');
+        if (!contact) throw new ApiError(400, 'Valid email, ya country code ke saath mobile number dalein (jaise +44 7700 900123).');
+        if (password.length < 8 || password.length > 128) throw new ApiError(400, 'Password 8 se 128 characters ka rakhein.');
+        registerByIp.hit(req.ip);
+
+        let referrer = null;
+        if (referral) {
+            referrer = (await db.query("SELECT id FROM users WHERE player_id = $1 AND status = 'active'", [referral])).rows[0];
+            if (!referrer) throw new ApiError(400, 'Yeh referral code nahi mila. Nahi hai to khaali chhod dein.');
+        }
+
+        const passwordHash = await hashPassword(password);
+        const chips = START_CHIPS + (referrer ? REFERRAL_CHIPS : 0);
+        let user;
+        for (let attempt = 0; !user; attempt++) {
+            const playerId = `RC-${crypto.randomInt(100000, 1000000)}`;
+            try {
+                user = await db.tx(async tx => {
+                    const { rows } = await tx.query(
+                        `INSERT INTO users (player_id, username, contact, password_hash, balance, referred_by)
+                         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+                        [playerId, username, contact, passwordHash, chips, referrer ? referrer.id : null]);
+                    await tx.query("INSERT INTO ledger (user_id, amount, balance_after, reason) VALUES ($1, $2, $2, 'signup')", [rows[0].id, chips]);
+                    return rows[0];
+                });
+            } catch (err) {
+                if (err.code !== '23505') throw err; // 23505: unique value already used
+                if (err.constraint !== 'users_player_id_key') {
+                    throw new ApiError(409, 'Yeh username ya contact pehle se registered hai. Login karein.');
+                }
+                if (attempt >= 10) throw err;
+            }
+        }
+        await startSession(res, user.id);
+        res.status(201).json({ user: publicUser(user), bonusApplied: !!referrer });
+    });
+
+    let dummyHash;
+    api.post('/login', async (req, res) => {
+        const body = req.body || {};
+        const identifier = text(body.identifier).normalize('NFKC').trim().toLowerCase().slice(0, 254);
+        const password = text(body.password);
+        if (!identifier || !password || password.length > 128) throw new ApiError(400, 'Player ID aur password dono dalein.');
+        loginByIp.hit(req.ip);
+
+        const { rows } = await db.query(
+            'SELECT * FROM users WHERE lower(player_id) = $1 OR lower(username) = $1 OR contact = $2 LIMIT 1',
+            [identifier, parseContact(identifier) || identifier]);
+        const user = rows[0];
+        const key = user ? `user:${user.id}` : `name:${identifier}`;
+        loginByAccount.hit(key);
+
+        // Do the same work and give the same answer whether or not the account exists
+        dummyHash = dummyHash || hashPassword(crypto.randomUUID());
+        const valid = await verifyPassword(password, user ? user.password_hash : await dummyHash);
+        if (!user || !valid) throw new ApiError(401, 'Player ID ya password galat hai.');
+        if (user.status !== 'active') throw new ApiError(403, 'Yeh account block hai. Support se baat karein.');
+
+        loginByAccount.clear(key);
+        await startSession(res, user.id);
+        res.json({ user: publicUser(user) });
+    });
+
+    api.post('/logout', async (req, res) => {
+        const token = readToken(req);
+        if (token) await db.query('DELETE FROM sessions WHERE token_hash = $1', [sha256(token)]);
+        res.clearCookie(COOKIE, cookieOptions);
+        res.json({ ok: true });
+    });
+
+    api.get('/me', requireUser, (req, res) => res.json({ user: publicUser(req.user) }));
+
+    // TEST CHIPS ONLY. The games still run in the browser, so the server has to believe the
+    // amounts it is sent. Remove this route when the games run on the server.
+    api.post('/wallet/changes', requireUser, async (req, res) => {
+        const { id, playerId, amount, win } = req.body || {};
+        if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(text(id)) || !Number.isInteger(amount) || Math.abs(amount) > MAX_CHANGE) {
+            throw new ApiError(400, 'Galat wallet request.');
+        }
+        // Another tab may have switched accounts since this change was made
+        if (playerId !== req.user.player_id) throw new ApiError(409, 'Account badal gaya hai. Page refresh karein.');
+
+        const user = await db.tx(async tx => {
+            // The row lock makes changes to one wallet happen one at a time
+            const current = (await tx.query('SELECT * FROM users WHERE id = $1 FOR UPDATE', [req.user.id])).rows[0];
+            const seen = await tx.query('SELECT 1 FROM ledger WHERE user_id = $1 AND request_id = $2', [current.id, id]);
+            if (seen.rows.length) return current;
+            const before = Number(current.balance);
+            const after = Math.max(0, before + amount);
+            const { rows } = await tx.query(
+                'UPDATE users SET balance = $2, total_wins = total_wins + $3 WHERE id = $1 RETURNING *',
+                [current.id, after, win === true && amount > 0 ? amount : 0]);
+            await tx.query(
+                "INSERT INTO ledger (user_id, amount, balance_after, reason, request_id) VALUES ($1, $2, $3, 'browser_game', $4)",
+                [current.id, after - before, after, id]);
+            return rows[0];
+        });
+        res.json({ user: publicUser(user) });
+    });
+
+    api.use((req, res) => res.status(404).json({ error: 'Not found' }));
+    api.use((err, req, res, next) => {
+        if (res.headersSent) return next(err);
+        const status = err.status || 500;
+        if (status >= 500) console.error(err);
+        const message = err instanceof ApiError ? err.message : status < 500 ? 'Galat request.' : 'Server mein dikkat hai. Thodi der baad try karein.';
+        res.status(status).json({ error: message });
+    });
+    app.use('/api', api);
+
+    // Only these files are public. Never serve the whole folder: it holds server code and data.
+    app.use('/js', express.static(path.join(ROOT, 'js')));
+    app.use('/games', express.static(path.join(ROOT, 'games')));
+    app.get('/style.css', (req, res) => res.sendFile('style.css', { root: ROOT }));
+    app.get(['/', '/index.html'], (req, res) => res.sendFile('index.html', { root: ROOT }));
+    return app;
+}
+
+module.exports = { createApp };

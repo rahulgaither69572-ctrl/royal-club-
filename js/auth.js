@@ -1,158 +1,120 @@
-// Player Authentication, Unique Player ID & Per-User Wallet Persistence
+// Player accounts. Accounts, sessions and balances live on the server; only the guest wallet stays in this browser.
 class AuthSystem {
     constructor() {
-        this.USERS_KEY = 'gp_users_db';
-        this.SESSION_KEY = 'gp_current_player_id';
         this.GUEST_WALLET_KEY = 'gp_guest_wallet';
-        this.users = this.loadUsers();
-        this.currentUser = this.loadSession();
-    }
-
-    loadUsers() {
-        try {
-            const raw = localStorage.getItem(this.USERS_KEY);
-            return raw ? JSON.parse(raw) : {};
-        } catch (e) {
-            return {};
-        }
-    }
-
-    saveUsers() {
-        localStorage.setItem(this.USERS_KEY, JSON.stringify(this.users));
-    }
-
-    loadSession() {
-        const sessionId = localStorage.getItem(this.SESSION_KEY);
-        if (sessionId && this.users[sessionId]) {
-            return this.users[sessionId];
-        }
-        return null;
-    }
-
-    hashPassword(pwd) {
-        // Lightweight client-side obfuscation for demo storage
-        let hash = 0;
-        const str = String(pwd) + '_rc_salt_2026';
-        for (let i = 0; i < str.length; i++) {
-            hash = ((hash << 5) - hash) + str.charCodeAt(i);
-            hash |= 0;
-        }
-        return 'h_' + Math.abs(hash).toString(36);
-    }
-
-    generateUniquePlayerId() {
-        let id;
-        do {
-            const num = Math.floor(100000 + Math.random() * 900000);
-            id = `RC-${num}`;
-        } while (this.users[id]);
-        return id;
-    }
-
-    register({ username, mobile, password, referral }) {
-        const cleanName = (username || '').trim();
-        const cleanMobile = (mobile || '').trim();
-        const cleanPwd = (password || '').trim();
-        const cleanRef = (referral || '').trim().toUpperCase();
-
-        if (!/^[\p{L}\p{M}\p{N} ._-]{3,20}$/u.test(cleanName)) {
-            return { ok: false, msg: 'Username 3-20 letters ka ho, sirf letters, numbers, space, . _ - ke saath.' };
-        }
-        if (!/^(\+91)?[6-9]\d{9}$/.test(cleanMobile) && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(cleanMobile)) {
-            return { ok: false, msg: 'Valid 10-digit Mobile Number ya Email dalein!' };
-        }
-        if (cleanPwd.length < 4) {
-            return { ok: false, msg: 'Password kam se kam 4 characters ka rakhein!' };
-        }
-
-        // Check duplicate mobile or username
-        const existing = Object.values(this.users).find(
-            u => u.mobile.toLowerCase() === cleanMobile.toLowerCase() ||
-                 u.username.toLowerCase() === cleanName.toLowerCase()
-        );
-        if (existing) {
-            return { ok: false, msg: 'Yeh Username ya Mobile pehle se registered hai! Login karein.' };
-        }
-
-        const playerId = this.generateUniquePlayerId();
-        let bonusChips = 10000;
-        const hasReferral = /^RC-\d{6}$/.test(cleanRef);
-        if (cleanRef && !hasReferral) {
-            return { ok: false, msg: 'Referral code RC-123456 jaisa hona chahiye. Nahi hai to khaali chhod dein.' };
-        }
-        if (hasReferral) {
-            bonusChips += 2000; // Referral bonus
-        }
-
-        const newUser = {
-            playerId,
-            username: cleanName,
-            mobile: cleanMobile,
-            passwordHash: this.hashPassword(cleanPwd),
-            wallet: bonusChips,
-            vipLevel: 'VIP 1',
-            totalWins: 0,
-            createdAt: new Date().toISOString()
-        };
-
-        this.users[playerId] = newUser;
-        this.saveUsers();
-
-        this.currentUser = newUser;
-        localStorage.setItem(this.SESSION_KEY, playerId);
-
-        return { ok: true, user: newUser, bonusApplied: hasReferral };
-    }
-
-    login({ identifier, password }) {
-        const cleanId = (identifier || '').trim().toLowerCase();
-        const cleanPwd = (password || '').trim();
-
-        if (!cleanId || !cleanPwd) {
-            return { ok: false, msg: 'Player ID / Mobile aur Password dono dalein!' };
-        }
-
-        const foundUser = Object.values(this.users).find(
-            u => u.playerId.toLowerCase() === cleanId ||
-                 u.mobile.toLowerCase() === cleanId ||
-                 u.username.toLowerCase() === cleanId
-        );
-
-        if (!foundUser) {
-            return { ok: false, msg: 'Account nahi mila! Pehle Register karein.' };
-        }
-
-        if (foundUser.passwordHash !== this.hashPassword(cleanPwd)) {
-            return { ok: false, msg: 'Galat Password! Dobara check karein.' };
-        }
-
-        this.currentUser = foundUser;
-        localStorage.setItem(this.SESSION_KEY, foundUser.playerId);
-
-        return { ok: true, user: foundUser };
-    }
-
-    logout() {
         this.currentUser = null;
-        localStorage.removeItem(this.SESSION_KEY);
+        this.pending = []; // balance changes the server has not confirmed yet
+        this.flushing = null;
+        this.retryTimer = null;
     }
 
-    syncWallet(walletAmount, isWin = false, winDelta = 0) {
-        if (this.currentUser) {
-            this.currentUser.wallet = walletAmount;
-            if (isWin && winDelta > 0) {
-                this.currentUser.totalWins = (this.currentUser.totalWins || 0) + Math.floor(winDelta);
-            }
-            // Upgrade VIP level automatically on high balance/wins
-            if (this.currentUser.totalWins >= 100000) this.currentUser.vipLevel = 'VIP 5 👑';
-            else if (this.currentUser.totalWins >= 50000) this.currentUser.vipLevel = 'VIP 4';
-            else if (this.currentUser.totalWins >= 20000) this.currentUser.vipLevel = 'VIP 3';
-            else if (this.currentUser.totalWins >= 5000) this.currentUser.vipLevel = 'VIP 2';
+    async request(path, body) {
+        try {
+            const res = await fetch(`/api/${path}`, body ? {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+                keepalive: true // finish sending even if the page closes
+            } : undefined);
+            const data = await res.json();
+            return { ...data, ok: res.ok, status: res.status, msg: data.error };
+        } catch (e) {
+            return { ok: false, status: 0, msg: 'Server se connection nahi ho paya. Thodi der baad try karein.' };
+        }
+    }
 
-            this.users[this.currentUser.playerId] = this.currentUser;
-            this.saveUsers();
-        } else {
+    // Picks up the session from the cookie when the page opens
+    async restore() {
+        const res = await this.request('me');
+        if (!res.ok) return;
+        leaveActiveGame(); // settle a game opened meanwhile on the guest wallet
+        this.currentUser = res.user;
+        window.appState.loadFromAuth();
+        window.fairnessEngine.renderLiveFeed();
+    }
+
+    // Called as the page closes. The server ignores any change it already has.
+    sendAllNow() {
+        this.pending.forEach(change => this.request('wallet/changes', change));
+    }
+
+    async register(details) {
+        return this.startSession('register', details);
+    }
+
+    async login(details) {
+        return this.startSession('login', details);
+    }
+
+    async startSession(path, details) {
+        const res = await this.request(path, details);
+        if (res.ok) this.currentUser = res.user;
+        return res;
+    }
+
+    async logout() {
+        await this.flush();
+        const res = await this.request('logout', {});
+        if (res.ok) this.endSession();
+        return res;
+    }
+
+    endSession() {
+        clearTimeout(this.retryTimer);
+        this.pending = [];
+        this.currentUser = null;
+    }
+
+    syncWallet(walletAmount, isWin = false) {
+        if (!this.currentUser) {
             localStorage.setItem(this.GUEST_WALLET_KEY, walletAmount);
+            return;
+        }
+        const amount = walletAmount - this.currentUser.wallet;
+        if (amount === 0) return;
+        this.currentUser.wallet = walletAmount;
+        this.pending.push({ id: this.newId(), playerId: this.currentUser.playerId, amount, win: isWin });
+        this.flush();
+    }
+
+    // crypto.randomUUID only exists on https and localhost, and phones may test over plain http
+    newId() {
+        const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+        return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+    }
+
+    // Sends pending changes one by one, in order
+    flush() {
+        if (!this.flushing) this.flushing = this.sendPending().finally(() => { this.flushing = null; });
+        return this.flushing;
+    }
+
+    async sendPending() {
+        clearTimeout(this.retryTimer);
+        while (this.pending.length > 0) {
+            const res = await this.request('wallet/changes', this.pending[0]);
+            if (res.ok) {
+                this.pending.shift();
+                if (this.pending.length === 0) {
+                    this.currentUser = res.user;
+                    window.appState.loadFromAuth();
+                }
+            } else if (res.status === 0 || res.status >= 500) {
+                this.retryTimer = setTimeout(() => this.flush(), 3000);
+                return;
+            } else if (res.status === 401 || res.status === 409) {
+                this.endSession();
+                window.appState.loadFromAuth();
+                window.showToast(res.msg, 'error');
+                return;
+            } else {
+                this.pending.shift(); // refused for good: show the server's balance again
+                const me = await this.request('me');
+                if (me.ok && this.pending.length === 0) {
+                    this.currentUser = me.user;
+                    window.appState.loadFromAuth();
+                }
+            }
         }
     }
 
@@ -185,7 +147,19 @@ function switchAuthTab(tab) {
     }
 }
 
-function handleRegisterSubmit(e) {
+// Blocks a second press while the server answers
+async function withBusyForm(form, task) {
+    const btn = form.querySelector('[type="submit"]');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+        return await task();
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function handleRegisterSubmit(e) {
     e.preventDefault();
     switchView('dashboard'); // settle any open bet on the current wallet first
     const username = document.getElementById('reg-username').value;
@@ -193,7 +167,8 @@ function handleRegisterSubmit(e) {
     const password = document.getElementById('reg-password').value;
     const referral = document.getElementById('reg-referral').value;
 
-    const res = window.authSystem.register({ username, mobile, password, referral });
+    const res = await withBusyForm(e.target, () => window.authSystem.register({ username, mobile, password, referral }));
+    if (!res) return;
     if (!res.ok) {
         if (window.soundSystem) window.soundSystem.lose();
         window.showToast(res.msg, 'error');
@@ -209,13 +184,14 @@ function handleRegisterSubmit(e) {
     document.getElementById('form-register').reset();
 }
 
-function handleLoginSubmit(e) {
+async function handleLoginSubmit(e) {
     e.preventDefault();
     switchView('dashboard'); // settle any open bet on the current wallet first
     const identifier = document.getElementById('login-identifier').value;
     const password = document.getElementById('login-password').value;
 
-    const res = window.authSystem.login({ identifier, password });
+    const res = await withBusyForm(e.target, () => window.authSystem.login({ identifier, password }));
+    if (!res) return;
     if (!res.ok) {
         if (window.soundSystem) window.soundSystem.lose();
         window.showToast(res.msg, 'error');
@@ -273,9 +249,13 @@ function copyPlayerId() {
     }
 }
 
-function handleLogout() {
+async function handleLogout() {
     switchView('dashboard'); // settle any open bet on this account first
-    window.authSystem.logout();
+    const res = await window.authSystem.logout();
+    if (!res.ok) {
+        window.showToast(res.msg, 'error');
+        return;
+    }
     window.appState.loadFromAuth();
     window.fairnessEngine.renderLiveFeed();
     closeModal('modal-profile');

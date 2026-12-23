@@ -1,6 +1,5 @@
 # Node dependencies
 node_modules/
-package-lock.json
 
 # Environment variables
 .env
@@ -25,3 +24,6 @@ Desktop.ini
 *.sublime-workspace
 
 push_to_github.bat
+
+# Local database
+.data/

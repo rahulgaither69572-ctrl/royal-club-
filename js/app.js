@@ -218,7 +218,10 @@ function switchView(viewName, fromHistory = false) {
 
 window.addEventListener('popstate', e => switchView(e.state?.view || 'dashboard', true));
 // Closing or reloading the tab settles open bets the same way as going back to the lobby
-window.addEventListener('pagehide', leaveActiveGame);
+window.addEventListener('pagehide', () => {
+    leaveActiveGame();
+    window.authSystem.sendAllNow();
+});
 window.addEventListener('pageshow', e => { if (e.persisted) switchView('dashboard', true); });
 
 // Chip bar: the highlighted chip always matches what the game will actually bet
@@ -417,6 +420,7 @@ function rotateFairSeed() {
 // Initialization on DOM Ready
 document.addEventListener('DOMContentLoaded', () => {
     window.appState.loadFromAuth(true);
+    const restored = window.authSystem.restore();
     initLobby();
     window.fairnessEngine.renderLiveFeed();
     setInterval(() => {
@@ -428,14 +432,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (invite) document.getElementById('reg-referral').value = invite.slice(0, 20);
 
     // Prompt Register/Login once per session if user is not logged in
-    if (!window.authSystem.currentUser && !sessionStorage.getItem('gp_auth_prompted')) {
+    restored.then(() => {
+        if (window.authSystem.currentUser || sessionStorage.getItem('gp_auth_prompted')) return;
         sessionStorage.setItem('gp_auth_prompted', '1');
         setTimeout(() => {
             if (window.appState.currentView !== 'dashboard') return;
             switchAuthTab('register');
             openModal('modal-auth');
         }, 400);
-    }
+    });
 
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape') document.querySelectorAll('.app-modal-overlay.active').forEach(m => m.classList.remove('active'));
