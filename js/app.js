@@ -423,9 +423,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const restored = window.authSystem.restore();
     initLobby();
     window.fairnessEngine.renderLiveFeed();
-    setInterval(() => {
-        if (window.appState.currentView === 'dashboard') window.fairnessEngine.simulateBotBet();
-    }, 4200);
 
     // An invite link fills in the referral code on the register form
     const invite = new URLSearchParams(location.search).get('invite');

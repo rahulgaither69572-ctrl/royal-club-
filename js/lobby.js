@@ -14,7 +14,7 @@ const LOBBY_GAMES = [
         art: '<circle cx="46" cy="55" r="24" fill="#3f9d70"/><circle cx="114" cy="55" r="24" fill="#c5524f"/><circle cx="80" cy="55" r="30" fill="#8662ad"/><circle cx="80" cy="55" r="17" fill="#f6f1e6"/><text x="80" y="63" text-anchor="middle" font-size="23" font-weight="800" fill="#3a3f63">7</text>'
     },
     {
-        view: 'game-teen-patti', title: '3 Patti', tag: '3 players', cats: 'card', words: 'teen patti cards', color: '#6b4423',
+        view: 'game-teen-patti', title: '3 Patti', tag: '2-5 real players', cats: 'card', words: 'teen patti cards', color: '#6b4423',
         art: '<g stroke="#d9d2c2"><g transform="rotate(-16 80 120)"><rect x="59" y="24" width="42" height="60" rx="5" fill="#fbf8f0"/><text x="66" y="42" font-size="15" font-weight="800" fill="#1c1f22" stroke="none">A</text></g><rect x="59" y="22" width="42" height="60" rx="5" fill="#fbf8f0"/><g transform="rotate(16 80 120)"><rect x="59" y="24" width="42" height="60" rx="5" fill="#fbf8f0"/><path d="M80 66c-14-10-13-22-6-22 4 0 6 4 6 6 0-2 2-6 6-6 7 0 8 12-6 22Z" fill="#c5423f" stroke="none"/><text x="66" y="41" font-size="15" font-weight="800" fill="#c5423f" stroke="none">A</text></g></g>'
     },
     {

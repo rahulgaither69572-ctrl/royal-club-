@@ -77,6 +77,17 @@ class AuthSystem {
         this.flush();
     }
 
+    // Balance sent by a game that runs on the server
+    setServerBalance(balance) {
+        // With changes still on their way, the answer to the last one brings the right balance
+        if (!this.currentUser || this.pending.length > 0) return;
+        const change = balance - this.currentUser.wallet;
+        if (change === 0) return;
+        this.currentUser.wallet = balance;
+        window.appState.loadFromAuth();
+        window.appState.animateBalanceChange(`${change > 0 ? '+' : '−'}₹${Math.abs(change).toLocaleString()}`, change > 0 ? 'positive' : 'negative');
+    }
+
     // crypto.randomUUID only exists on https and localhost, and phones may test over plain http
     newId() {
         const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');

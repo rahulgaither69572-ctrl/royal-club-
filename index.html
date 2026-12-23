@@ -118,7 +118,6 @@
                         <h2>Results</h2>
                         <div class="feed-tabs">
                             <button class="feed-tab active" data-tab="mine" onclick="window.fairnessEngine.setFeedTab('mine')">My bets</button>
-                            <button class="feed-tab" data-tab="demo" onclick="window.fairnessEngine.setFeedTab('demo')">Simulated players</button>
                         </div>
                     </div>
                     <div class="lfp-table-wrap">
@@ -358,42 +357,34 @@
                     <div class="tp-pot-label" id="tp-pot-limit"></div>
                 </div>
 
-                <!-- Opponents Row -->
-                <div class="tp-opponents-row">
-                    <div class="tp-seat">
-                        <div class="tp-player-tag">Rohan (Bot)</div>
-                        <span id="tp-bot1-status" class="player-tag">BLIND</span>
-                        <div class="tp-cards-row" id="tp-bot1-cards"></div>
-                    </div>
+                <!-- Other players, filled in by games/teenPatti.js -->
+                <div class="tp-opponents-row" id="tp-opponents"></div>
 
-                    <div class="tp-seat">
-                        <div class="tp-player-tag">Vikram (Bot)</div>
-                        <span id="tp-bot2-status" class="player-tag">BLIND</span>
-                        <div class="tp-cards-row" id="tp-bot2-cards"></div>
-                    </div>
+                <div class="tp-seat" id="tp-my-seat" style="display: none;">
+                    <div class="tp-player-tag" style="color: var(--accent);"></div>
+                    <span class="player-tag"></span>
+                    <div class="tp-cards-row"></div>
                 </div>
+                <div id="tp-hand-hint" class="tp-hint"></div>
 
-                <!-- Player Seat -->
-                <div class="tp-seat" style="margin-top: 20px;">
-                    <div class="tp-player-tag" style="color: var(--accent);">YOU (Player)</div>
-                    <span id="tp-player-status" class="player-tag">BLIND</span>
-                    <div class="tp-cards-row" id="tp-player-cards"></div>
-                    <div id="tp-hand-hint" style="font-size: 12px; color: var(--win); font-weight: 700; margin-top: 4px;">Playing BLIND</div>
-                </div>
-
-                <!-- 3 Patti Action Buttons -->
                 <div class="tp-controls-bar">
                     <button class="btn-tp-action btn-tp-see" id="tp-see-btn" onclick="window.teenPattiGame.seeCards()">See Cards</button>
-                    <button class="btn-tp-action btn-tp-chaal" id="tp-chaal-btn" onclick="window.teenPattiGame.chaal(false)">Blind (₹50)</button>
-                    <button class="btn-tp-action btn-tp-show" id="tp-raise-btn" onclick="window.teenPattiGame.chaal(true)">2x Raise (₹100)</button>
-                    <button class="btn-tp-action btn-tp-pack" id="tp-pack-btn" onclick="window.teenPattiGame.pack()">Pack</button>
-                    <button class="btn-tp-action btn-tp-show" id="tp-show-btn" onclick="window.teenPattiGame.showdown()">Show</button>
-                    <button class="btn-tp-action btn-tp-chaal" id="tp-restart-btn" style="display:none;" onclick="window.teenPattiGame.startNewTable()">Next Hand</button>
+                    <button class="btn-tp-action btn-tp-chaal" id="tp-chaal-btn" onclick="window.teenPattiGame.act('chaal')">Blind</button>
+                    <button class="btn-tp-action btn-tp-show" id="tp-raise-btn" onclick="window.teenPattiGame.act('raise')">2x Raise</button>
+                    <button class="btn-tp-action btn-tp-show" id="tp-show-btn" onclick="window.teenPattiGame.act('show')">Show</button>
+                    <button class="btn-tp-action btn-tp-show" id="tp-side-btn" onclick="window.teenPattiGame.act('side')">Side show</button>
+                    <button class="btn-tp-action btn-tp-chaal" id="tp-accept-btn" onclick="window.teenPattiGame.answerSide(true)">Accept side show</button>
+                    <button class="btn-tp-action btn-tp-pack" id="tp-decline-btn" onclick="window.teenPattiGame.answerSide(false)">Decline</button>
+                    <button class="btn-tp-action btn-tp-pack" id="tp-pack-btn" onclick="window.teenPattiGame.act('pack')">Pack</button>
+                    <button class="btn-tp-action btn-tp-chaal" id="tp-join-btn" onclick="window.teenPattiGame.join()">Join table</button>
+                    <button class="btn-tp-action btn-tp-pack" id="tp-leave-btn" onclick="window.teenPattiGame.leave()">Leave table</button>
                 </div>
 
                 <!-- Boot Chip Selector -->
-                <div style="text-align: center; margin-top: 14px; font-size: 12px; color: var(--muted); font-weight: 600;">Boot Chip Amount:</div>
-                <div class="chip-selector-bar" id="tp-chips" style="margin-top: 8px;"></div>
+                <div id="tp-boot-picker">
+                    <div style="text-align: center; margin-top: 14px; font-size: 12px; color: var(--muted); font-weight: 600;">Boot Chip Amount:</div>
+                    <div class="chip-selector-bar" id="tp-chips" style="margin-top: 8px;"></div>
+                </div>
             </div>
         </div>
 
@@ -1095,7 +1086,7 @@
         <div class="modal-card wide" role="dialog" aria-modal="true" aria-label="Provably fair">
             <button class="modal-close-btn" aria-label="Close" onclick="closeModal('modal-fair')"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
             <h2 class="modal-title">Provably fair</h2>
-            <p class="modal-text">Each result comes from SHA-256 of the server seed, client seed, round number and game. You see the server seed's hash before you play and the seed itself after you rotate, so finished rounds can be checked. The games still run in this browser, so both seeds are kept here too.</p>
+            <p class="modal-text">Each result comes from SHA-256 of the server seed, client seed, round number and game. You see the server seed's hash before you play and the seed itself after you rotate, so finished rounds can be checked. These games still run in this browser, so both seeds are kept here too. 3 Patti is different: the server shuffles and deals it.</p>
             <dl class="fair-list">
                 <div><dt>Server seed hash (active)</dt><dd class="mono" id="fair-server-hash"></dd></div>
                 <div><dt>Client seed</dt><dd class="mono" id="fair-client-seed"></dd></div>

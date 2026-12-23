@@ -3,15 +3,13 @@ const crypto = require('crypto');
 const path = require('path');
 const express = require('express');
 const { hashPassword, verifyPassword } = require('./passwords');
+const { COOKIE, hashToken, readToken, findUser } = require('./sessions');
 
 const ROOT = path.join(__dirname, '..');
-const COOKIE = 'rc_session';
 const SESSION_DAYS = 30;
 const START_CHIPS = 10000;
 const REFERRAL_CHIPS = 2000;
 const MAX_CHANGE = 1e9;
-
-const sha256 = text => crypto.createHash('sha256').update(text).digest('hex');
 
 class ApiError extends Error {
     constructor(status, message) {
@@ -82,26 +80,17 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
     const registerByIp = createLimiter(20, 60 * 60000);
     const cookieOptions = { httpOnly: true, sameSite: 'lax', secure: secureCookies, path: '/' };
 
-    const readToken = req => {
-        const match = /(?:^|;\s*)rc_session=([\w-]+)/.exec(req.headers.cookie || '');
-        return match ? match[1] : null;
-    };
-
     async function startSession(res, userId) {
         const token = crypto.randomBytes(32).toString('base64url');
         const expires = new Date(Date.now() + SESSION_DAYS * 86400000);
         await db.query('DELETE FROM sessions WHERE expires_at < now()');
-        await db.query('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)', [sha256(token), userId, expires.toISOString()]);
+        await db.query('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)', [hashToken(token), userId, expires.toISOString()]);
         res.cookie(COOKIE, token, { ...cookieOptions, expires });
     }
 
     async function requireUser(req, res, next) {
-        const token = readToken(req);
-        const { rows } = token ? await db.query(
-            `SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
-             WHERE s.token_hash = $1 AND s.expires_at > now() AND u.status = 'active'`, [sha256(token)]) : { rows: [] };
-        if (!rows[0]) throw new ApiError(401, 'Pehle login karein.');
-        req.user = rows[0];
+        req.user = await findUser(db, req.headers.cookie);
+        if (!req.user) throw new ApiError(401, 'Pehle login karein.');
         next();
     }
 
@@ -188,15 +177,15 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
     });
 
     api.post('/logout', async (req, res) => {
-        const token = readToken(req);
-        if (token) await db.query('DELETE FROM sessions WHERE token_hash = $1', [sha256(token)]);
+        const token = readToken(req.headers.cookie);
+        if (token) await db.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
         res.clearCookie(COOKIE, cookieOptions);
         res.json({ ok: true });
     });
 
     api.get('/me', requireUser, (req, res) => res.json({ user: publicUser(req.user) }));
 
-    // TEST CHIPS ONLY. The games still run in the browser, so the server has to believe the
+    // TEST CHIPS ONLY. All games except 3 Patti still run in the browser, so the server has to believe the
     // amounts it is sent. Remove this route when the games run on the server.
     api.post('/wallet/changes', requireUser, async (req, res) => {
         const { id, playerId, amount, win } = req.body || {};

@@ -2,13 +2,11 @@
 //
 // Every round uses SHA-256(serverSeed:clientSeed:nonce:game:index). The hash of the server
 // seed is shown while it is in use; the seed itself is revealed once the player rotates it,
-// so past rounds can be recomputed. There is no backend, so both seeds live in this browser.
+// so past rounds can be recomputed. These games run in the browser, so both seeds live here. 3 Patti is dealt by the server.
 class FairnessEngine {
     constructor() {
         this.STATE_KEY = 'gp_fair_state';
         this.lastRoundHash = '';
-        this.demoBets = [];
-        this.feedTab = 'mine';
 
         let saved = null;
         try { saved = JSON.parse(localStorage.getItem(this.STATE_KEY)); } catch (e) { /* corrupt state: start fresh */ }
@@ -18,7 +16,6 @@ class FairnessEngine {
             this.state = { serverSeed: this.randomHex(32), clientSeed: this.randomHex(8), nonce: 1, previous: null, rounds: [] };
             this.saveState();
         }
-        for (let i = 0; i < 8; i++) this.demoBets.push(this.makeDemoBet());
     }
 
     saveState() {
@@ -127,34 +124,10 @@ class FairnessEngine {
         this.renderLiveFeed();
     }
 
-    makeDemoBet() {
-        const pick = list => list[Math.floor(Math.random() * list.length)];
-        const bet = pick([50, 100, 200, 500, 1000, 2000]);
-        const mult = Math.random() > 0.5 ? +(1.2 + Math.random() * 5).toFixed(2) : 0;
-        return {
-            game: pick(['Aviator', 'Mines', 'Dragon vs Tiger', 'Fortune Gems', 'Limbo', '3 Patti', 'Chicken Road', 'Wheel Out']),
-            player: `Bot ${Math.floor(10 + Math.random() * 89)}`,
-            bet, mult, payout: Math.floor(bet * mult)
-        };
-    }
-
-    simulateBotBet() {
-        this.demoBets.unshift(this.makeDemoBet());
-        this.demoBets.length = 8;
-        if (this.feedTab === 'demo') this.renderLiveFeed();
-    }
-
-    setFeedTab(tab) {
-        this.feedTab = tab;
-        document.querySelectorAll('.feed-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-        this.renderLiveFeed();
-    }
-
     renderLiveFeed() {
         const tbody = document.getElementById('live-bets-tbody');
         if (!tbody) return;
-        const mine = this.feedTab === 'mine';
-        const rows = mine ? this.getMyBets().slice(0, 8) : this.demoBets;
+        const rows = this.getMyBets().slice(0, 8);
         if (rows.length === 0) {
             tbody.innerHTML = '<tr><td colspan="5" class="feed-empty">No bets yet. Play any game and your results will appear here.</td></tr>';
             return;
@@ -164,7 +137,7 @@ class FairnessEngine {
             return `
                 <tr>
                     <td><strong>${row.game}</strong></td>
-                    <td class="feed-player">${mine ? 'You' : row.player}</td>
+                    <td class="feed-player">You</td>
                     <td>₹${row.bet.toLocaleString()}</td>
                     <td>${row.bet > 0 ? `${row.mult.toFixed(2)}x` : '–'}</td>
                     <td class="${net > 0 ? 'payout-win' : 'payout-loss'}">${net >= 0 ? '+' : '−'}₹${Math.abs(net).toLocaleString()}</td>

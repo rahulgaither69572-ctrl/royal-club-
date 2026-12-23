@@ -1,504 +1,273 @@
-// 3 Patti (Teen Patti) Game Logic & Authentic Hand Evaluator
-const TP_POT_LIMIT = 60; // in boots
-
+// 3 Patti screen. The server deals, keeps the turns and moves the chips (server/teenPatti.js);
+// this file only shows the table and sends the player's choices.
 class TeenPattiGame {
     constructor() {
-        this.pot = 0;
         this.boot = 50;
-        this.currentBet = 50;
-        this.players = [];
-        this.roundCount = 0;
-        this.roundState = 'IDLE'; // 'BETTING', 'SHOW'
-        this.isProcessingTurn = false;
-        this.botTimeouts = [];
+        this.minBoots = 80;
+        this.socket = null;
+        this.table = null;      // last state from the server, null while not seated
+        this.connected = false;
+        this.waiting = false;   // a choice was sent and the server has not answered yet
+        this.closed = false;
+        this.recordedHand = null;
+        this.deadline = 0;
+        this.retryDelay = 1000;
+        this.clock = setInterval(() => this.renderClock(), 250);
     }
 
     setBoot(val) {
-        if (this.roundState === 'BETTING') {
-            window.showToast("New Boot ₹" + val + " will apply on next hand!", "info");
+        if (this.table) {
+            window.showToast('Boot badalne ke liye pehle table chhodein.', 'info');
+            return;
         }
         this.boot = val;
-        if (this.roundState !== 'BETTING') this.updateButtons();
-    }
-
-    clearBotTimeouts() {
-        this.botTimeouts.forEach(t => clearTimeout(t));
-        this.botTimeouts = [];
-    }
-
-    createDeck() {
-        const suits = ['♠', '♥', '♣', '♦'];
-        const values = [
-            { name: '2', rank: 2 }, { name: '3', rank: 3 }, { name: '4', rank: 4 },
-            { name: '5', rank: 5 }, { name: '6', rank: 6 }, { name: '7', rank: 7 },
-            { name: '8', rank: 8 }, { name: '9', rank: 9 }, { name: '10', rank: 10 },
-            { name: 'J', rank: 11 }, { name: 'Q', rank: 12 }, { name: 'K', rank: 13 },
-            { name: 'A', rank: 14 }
-        ];
-        let deck = [];
-        suits.forEach(s => values.forEach(v => deck.push({ suit: s, val: v })));
-        return window.fairnessEngine.shuffle(deck, 'teen-patti');
-    }
-
-    evaluateHand(cards) {
-        let c = [...cards].sort((a, b) => a.val.rank - b.val.rank);
-        const r1 = c[0].val.rank, r2 = c[1].val.rank, r3 = c[2].val.rank;
-        const s1 = c[0].suit, s2 = c[1].suit, s3 = c[2].suit;
-
-        const isFlush = (s1 === s2 && s2 === s3);
-        const isTrio = (r1 === r2 && r2 === r3);
-        
-        let isSeq = false;
-        let seqRank = r3;
-        if (r1 + 1 === r2 && r2 + 1 === r3) {
-            isSeq = true;
-            seqRank = r3;
-        }
-        // A-2-3 is 2nd highest sequence in Indian Teen Patti (just below A-K-Q)
-        if (r1 === 2 && r2 === 3 && r3 === 14) {
-            isSeq = true;
-            seqRank = 13.5;
-        }
-
-        const isPureSeq = isSeq && isFlush;
-        const isPair = (r1 === r2 || r2 === r3 || r1 === r3);
-
-        if (isTrio) return { type: 'Trail (Trio)', score: 6000000 + r3 * 1000 };
-        if (isPureSeq) return { type: 'Pure Sequence', score: 5000000 + seqRank * 1000 };
-        if (isSeq) return { type: 'Sequence', score: 4000000 + seqRank * 1000 };
-        if (isFlush) return { type: 'Color (Flush)', score: 3000000 + r3 * 1000 + r2 * 50 + r1 };
-        if (isPair) {
-            let pairRank = (r1 === r2) ? r1 : ((r2 === r3) ? r2 : r1);
-            let kicker = (r1 === r2) ? r3 : ((r2 === r3) ? r1 : r2);
-            return { type: 'Pair', score: 2000000 + pairRank * 1000 + kicker };
-        }
-        return { type: 'High Card', score: 1000000 + r3 * 1000 + r2 * 50 + r1 };
+        this.render();
     }
 
     init() {
-        // The boot is only taken once the player asks for a hand
-        const backs = this.renderCardHTML(null, false).repeat(3);
-        ['tp-bot1', 'tp-bot2', 'tp-player'].forEach(seat => {
-            const cards = document.getElementById(`${seat}-cards`);
-            const status = document.getElementById(`${seat}-status`);
-            if (cards) {
-                cards.innerHTML = backs;
-                cards.classList.remove('folded');
-            }
-            if (status) {
-                status.textContent = 'WAITING';
-                status.className = 'player-tag';
-            }
-        });
-        const potEl = document.getElementById('tp-pot-amount');
-        if (potEl) potEl.textContent = '₹0';
-        const hintEl = document.getElementById('tp-hand-hint');
-        if (hintEl) hintEl.textContent = 'Choose a boot amount, then deal.';
-        this.updateButtons();
+        this.render();
+        if (window.authSystem.currentUser) this.connect();
     }
 
-    startNewTable() {
-        this.clearBotTimeouts();
-        if (window.appState.wallet < this.boot) {
-            window.showToast("Insufficient Balance for Boot! Recharge chips.", "error");
-            this.roundState = 'IDLE';
-            this.updateButtons();
+    // ---------- Connection ----------
+    connect() {
+        const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+        this.socket = socket;
+        socket.onmessage = e => {
+            this.connected = true;
+            this.retryDelay = 1000;
+            this.receive(JSON.parse(e.data));
+        };
+        socket.onclose = e => {
+            this.connected = false;
+            this.waiting = false;
+            if (this.closed) return;
+            if (e.code === 4001) {
+                this.table = null;
+                this.render('3 Patti doosri window mein khul gaya hai. Yahan khelne ke liye page refresh karein.');
+                return;
+            }
+            this.render('Server se connection toot gaya. Dobara jod rahe hain...');
+            this.retry = setTimeout(() => this.connect(), this.retryDelay);
+            this.retryDelay = Math.min(this.retryDelay * 2, 10000);
+        };
+    }
+
+    send(message) {
+        if (!this.connected || this.waiting) return;
+        this.waiting = true;
+        this.socket.send(JSON.stringify(message));
+        this.renderButtons();
+    }
+
+    receive(message) {
+        if (this.closed) return;
+        this.waiting = false;
+        if (message.type === 'error') {
+            window.showToast(message.message, 'error');
+            this.renderButtons();
+        } else if (message.type === 'state') {
+            this.showState(message);
+        } else {
+            // 'left': the seat was given up. 'ready': connected, and no seat is held
+            const wasSeated = !!this.table;
+            if (message.minBoots) this.minBoots = message.minBoots;
+            this.recordHand(true);
+            this.table = null;
+            if (message.balance !== undefined) window.authSystem.setServerBalance(message.balance);
+            if (message.message) window.showToast(message.message, 'warning');
+            this.render(message.type === 'ready' && wasSeated ? 'Connection tootne ki wajah se seat chali gayi.' : '');
+        }
+    }
+
+    showState(state) {
+        const before = this.table;
+        const me = state.players.find(p => p.you);
+        this.table = state;
+        this.deadline = Date.now() + state.msLeft;
+        window.authSystem.setServerBalance(state.balance);
+
+        const newHand = state.handId && (!before || before.handId !== state.handId);
+        if (newHand) window.soundSystem.cardFlip();
+        else if (before && state.pot > before.pot) window.soundSystem.chip();
+        if (state.phase === 'show' && before && before.phase === 'betting' && me.inHand && !me.packed) {
+            window.soundSystem[me.won > 0 ? 'win' : 'lose']();
+            if (me.won > 0) window.showToast(`Aapne ₹${me.won.toLocaleString()} jeete!`, 'success');
+        }
+        this.recordHand();
+        this.render();
+    }
+
+    // Adds the hand to "My bets" once its result is known. leaving: the hand counts as folded
+    recordHand(leaving = false) {
+        const t = this.table;
+        const me = t && t.players.find(p => p.you);
+        if (!me || !me.inHand || this.recordedHand === t.handId) return;
+        if (!leaving && !me.packed && t.phase !== 'show') return;
+        this.recordedHand = t.handId;
+        window.fairnessEngine.recordBet('3 Patti', me.staked, me.won / me.staked, me.won);
+    }
+
+    // ---------- Choices ----------
+    async join() {
+        if (!window.authSystem.currentUser) {
+            switchAuthTab('login');
+            openModal('modal-auth');
             return;
         }
+        await window.authSystem.flush(); // results of other games first, so the server knows the balance
+        this.send({ type: 'join', boot: this.boot });
+    }
 
-        const deck = this.createDeck();
-        this.pot = this.boot * 3;
-        window.appState.deductWallet(this.boot);
-
-        this.players = [
-            { id: 0, name: 'You', isBot: false, cards: [deck.pop(), deck.pop(), deck.pop()], seen: false, packed: false, staked: this.boot, raises: 0, action: '' },
-            { id: 1, name: 'Rohan', isBot: true, cards: [deck.pop(), deck.pop(), deck.pop()], seen: false, packed: false, staked: this.boot, raises: 0, action: '' },
-            { id: 2, name: 'Vikram', isBot: true, cards: [deck.pop(), deck.pop(), deck.pop()], seen: false, packed: false, staked: this.boot, raises: 0, action: '' }
-        ];
-
-        this.currentBet = this.boot;
-        this.roundCount = 1;
-        this.roundState = 'BETTING';
-        this.isProcessingTurn = false;
-
-        const hintEl = document.getElementById('tp-hand-hint');
-        if (hintEl) hintEl.textContent = 'Playing BLIND (Click "See Cards" anytime)';
-
-        window.soundSystem.cardFlip();
-        this.renderTable();
-        this.updateButtons();
+    leave() {
+        this.send({ type: 'leave' });
     }
 
     seeCards() {
-        const player = this.players[0];
-        if (!player || player.seen || this.roundState !== 'BETTING') return;
-        player.seen = true;
-        window.soundSystem.cardFlip();
-        this.renderTable();
-        this.updateButtons();
-        const hand = this.evaluateHand(player.cards);
-        const hintEl = document.getElementById('tp-hand-hint');
-        if (hintEl) hintEl.textContent = `Your Hand: ${hand.type}`;
-        window.showToast(`Your hand: ${hand.type}`, 'info');
+        this.send({ type: 'action', action: 'see' });
     }
 
-    getCost(player, bet = this.currentBet) {
-        return player.seen ? bet * 2 : bet;
+    act(action) {
+        const options = this.table && this.table.options;
+        if (options) this.send({ type: 'action', action, turn: options.turn, cost: options[action] });
     }
 
-    getRaise() {
-        return Math.min(this.boot * 16, this.currentBet * 2);
+    answerSide(accept) {
+        const side = this.table && this.table.side;
+        if (side && side.forYou) this.send({ type: 'action', action: accept ? 'accept' : 'decline', turn: side.turn });
     }
 
-    // Moves money from a player into the pot
-    putIn(player, amount) {
-        if (!player.isBot) window.appState.deductWallet(amount);
-        player.staked += amount;
-        this.pot += amount;
-    }
-
-    isPotFull() {
-        return this.pot >= this.boot * TP_POT_LIMIT;
-    }
-
-    chaal(isRaise = false) {
-        if (this.isProcessingTurn || this.roundState !== 'BETTING') return;
-        const player = this.players[0];
-        if (!player || player.packed) return;
-
-        const newBet = isRaise ? this.getRaise() : this.currentBet;
-        const cost = this.getCost(player, newBet);
-        if (window.appState.wallet < cost) {
-            if (isRaise) {
-                window.showToast("Insufficient Balance to raise!", "error");
-                return;
-            }
-            // All in: put in what is left and settle the hand now
-            this.putIn(player, window.appState.wallet);
-            window.soundSystem.chip();
-            this.settleShow(null, 'All in. ', true);
-            return;
-        }
-        if (isRaise && newBet > this.currentBet) player.raises++;
-        this.currentBet = newBet;
-        this.isProcessingTurn = true;
-        this.putIn(player, cost);
-        window.soundSystem.chip();
-
-        this.renderTable();
-        if (this.isPotFull()) {
-            this.settleShow(null, 'Pot limit reached. ');
-            return;
-        }
-        this.updateButtons();
-        this.nextTurn();
-    }
-
-    pack() {
-        if (this.isProcessingTurn || this.roundState !== 'BETTING') return;
-        const player = this.players[0];
-        if (!player || player.packed) return;
-
-        player.packed = true;
-        this.recordHand(0);
-        window.soundSystem.lose();
-        window.showToast("You packed (folded)!", "warning");
-        this.renderTable();
-        
-        if (!this.checkOnlyOneLeft()) {
-            this.isProcessingTurn = true;
-            this.nextTurn();
-        }
-    }
-
-    showdown() {
-        if (this.isProcessingTurn || this.roundState !== 'BETTING') return;
-        const player = this.players[0];
-        if (this.players.filter(p => !p.packed).length !== 2) {
-            window.showToast("Show is only allowed when 2 players remain!", "warning");
-            return;
-        }
-        const cost = this.getCost(player);
-        if (window.appState.wallet < cost) {
-            window.showToast("Insufficient Balance for Show!", "error");
-            return;
-        }
-        this.putIn(player, cost);
-        this.settleShow(0);
-    }
-
-    // Opens the cards of everyone still in. On equal hands the player who asked for the show loses;
-    // when nobody asked (pot limit, all in) the pot is split.
-    settleShow(askedBy, reason = '', allIn = false) {
-        this.roundState = 'SHOW';
-        this.isProcessingTurn = false;
-        const active = this.players.filter(p => !p.packed);
-        active.forEach(p => {
-            p.seen = true;
-            p.handResult = this.evaluateHand(p.cards);
-        });
-        const best = Math.max(...active.map(p => p.handResult.score));
-        let winners = active.filter(p => p.handResult.score === best);
-        if (winners.length > 1 && askedBy !== null) winners = winners.filter(p => p.id !== askedBy);
-
-        const me = this.players[0];
-        const won = winners.includes(me);
-        // An all in for less than the full bet can only win twice the player's own stake from each opponent
-        const pot = allIn ? this.players.reduce((s, p) => s + Math.min(p.staked, me.staked * 2), 0) : this.pot;
-        const payout = won ? Math.floor(pot / winners.length) : 0;
-        window.soundSystem.cardFlip();
-        this.renderTable();
-
-        const names = winners.map(p => p.name).join(' and ');
-        const type = winners[0].handResult.type;
-        if (!me.packed) {
-            this.recordHand(payout);
-            if (won) window.appState.addWallet(payout);
-            window.soundSystem[won ? 'win' : 'lose']();
-        }
-        const text = won && winners.length === 1 ? `You won ₹${payout.toLocaleString()} (${type})`
-            : won ? `Equal hands. Your share is ₹${payout.toLocaleString()} (${type})`
-            : `${names} won the pot (${type})`;
-        this.setHint(reason + text);
-        window.showToast(text, won ? 'success' : 'info');
-        this.updateButtons();
-    }
-
-    setHint(text) {
-        const el = document.getElementById('tp-hand-hint');
-        if (el) el.textContent = text;
-    }
-
-    checkOnlyOneLeft() {
-        const active = this.players.filter(p => !p.packed);
-        if (active.length === 1) {
-            const winner = active[0];
-            const hintEl = document.getElementById('tp-hand-hint');
-            if (winner.id === 0) {
-                this.recordHand(this.pot);
-                window.appState.addWallet(this.pot);
-                window.soundSystem.win();
-                if (hintEl) hintEl.textContent = `Opponents Packed! Won ₹${this.pot.toLocaleString()}`;
-                window.showToast(`🎉 All opponents packed! You won ₹${this.pot.toLocaleString()}!`, 'success');
-            } else {
-                window.soundSystem.lose();
-                if (hintEl) hintEl.textContent = `${winner.name} Won the Pot`;
-                window.showToast(`${winner.name} won as everyone else packed.`, 'info');
-            }
-            this.roundState = 'SHOW';
-            this.isProcessingTurn = false;
-            this.updateButtons();
-            return true;
-        }
-        return false;
-    }
-
-    nextTurn() {
-        if (this.checkOnlyOneLeft()) return;
-
-        // Player has packed: the bots settle the hand between them
-        if (this.players[0].packed) {
-            this.botTimeouts.push(setTimeout(() => {
-                if (this.roundState === 'BETTING') this.settleShow(null);
-            }, 900));
-            return;
-        }
-
-        const play = (botIndex) => {
-            this.botTimeouts.push(setTimeout(() => {
-                if (this.roundState !== 'BETTING') return;
-                this.botTurn(botIndex);
-                if (this.roundState !== 'BETTING' || this.checkOnlyOneLeft()) return;
-                if (this.isPotFull()) {
-                    this.settleShow(null, 'Pot limit reached. ');
-                    return;
-                }
-                if (botIndex === 1 && !this.players[2].packed) {
-                    play(2);
-                    return;
-                }
-                this.roundCount++;
-                this.isProcessingTurn = false;
-                this.updateButtons();
-            }, 800));
-        };
-        play(this.players[1].packed ? 2 : 1);
-    }
-
-    recordHand(payout) {
-        const staked = this.players[0].staked;
-        window.fairnessEngine.recordBet('3 Patti', staked, payout / staked, payout);
-    }
-
-
-    // Share of all possible hands that this hand beats, from 0 to 1
-    getStrength(cards) {
-        if (!TeenPattiGame.allScores) {
-            const deck = [];
-            ['♠', '♥', '♣', '♦'].forEach(suit => {
-                for (let rank = 2; rank <= 14; rank++) deck.push({ suit, val: { rank } });
-            });
-            const scores = [];
-            for (let a = 0; a < 52; a++) for (let b = a + 1; b < 52; b++) for (let c = b + 1; c < 52; c++) {
-                scores.push(this.evaluateHand([deck[a], deck[b], deck[c]]).score);
-            }
-            TeenPattiGame.allScores = Float64Array.from(scores).sort();
-        }
-        const all = TeenPattiGame.allScores;
-        const score = this.evaluateHand(cards).score;
-        let lo = 0;
-        let hi = all.length;
-        while (lo < hi) {
-            const mid = (lo + hi) >> 1;
-            if (all[mid] < score) lo = mid + 1;
-            else hi = mid;
-        }
-        return lo / all.length;
-    }
-
-    // Bots only use their own cards and what everyone can see: who has seen their cards and who raised
-    getWinChance(bot) {
-        const strength = bot.seen ? this.getStrength(bot.cards) : 0.5;
-        return this.players.filter(p => p !== bot && !p.packed).reduce((chance, p) => {
-            // Someone who looked and stayed in, or raised, probably holds better cards
-            const floor = p.seen ? Math.min(0.75, 0.3 + p.raises * 0.15) : 0;
-            return chance * Math.max(0, (strength - floor) / (1 - floor));
-        }, 1);
-    }
-
-    botTurn(botIndex) {
-        const bot = this.players[botIndex];
-        if (!bot || bot.packed) return;
-        if (!bot.seen && (this.roundCount >= 4 || Math.random() < 0.35)) bot.seen = true;
-
-        const cost = this.getCost(bot);
-        const chance = this.getWinChance(bot);
-        const headsUp = this.players.filter(p => !p.packed).length === 2;
-        const canRaise = this.getRaise() > this.currentBet;
-        const worthIt = chance * (this.pot + cost) >= cost;
-
-        if (bot.seen && !worthIt && Math.random() > 0.06) {
-            bot.packed = true;
-            bot.action = '';
-        } else if (canRaise && Math.random() < (bot.seen ? (chance > 0.6 ? 0.6 : 0.04) : 0.1)) {
-            this.currentBet = this.getRaise();
-            bot.raises++;
-            const amount = this.getCost(bot);
-            this.putIn(bot, amount);
-            bot.action = `Raised ₹${amount.toLocaleString()}`;
-            window.soundSystem.chip();
-        } else if (headsUp && bot.seen && (chance < 0.7 || this.roundCount >= 6)) {
-            this.putIn(bot, cost);
-            bot.action = `Asked for show ₹${cost.toLocaleString()}`;
-            window.soundSystem.chip();
-            this.settleShow(bot.id, `${bot.name} asked for a show. `);
-            return;
-        } else {
-            this.putIn(bot, cost);
-            bot.action = `${bot.seen ? 'Chaal' : 'Blind'} ₹${cost.toLocaleString()}`;
-            window.soundSystem.chip();
-        }
-        this.renderTable();
-    }
-
-    renderCardHTML(card, isRevealed, flip = false) {
-        if (!isRevealed) {
-            return `<div class="tp-card-view card-back"><div class="card-pattern">♠</div></div>`;
-        }
+    // ---------- Screen ----------
+    cardHTML(card, flip) {
+        if (!card) return '<div class="tp-card-view card-back"><div class="card-pattern">♠</div></div>';
         const isRed = card.suit === '♥' || card.suit === '♦';
+        const corner = `<span>${card.name}</span><span>${card.suit}</span>`;
         return `
             <div class="tp-card-view card-front ${isRed ? 'card-red' : 'card-black'} ${flip ? 'card-flipped' : ''}">
-                <div class="card-corner top-left"><span>${card.val.name}</span><span>${card.suit}</span></div>
+                <div class="card-corner top-left">${corner}</div>
                 <div class="card-center">${card.suit}</div>
-                <div class="card-corner bottom-right"><span>${card.val.name}</span><span>${card.suit}</span></div>
+                <div class="card-corner bottom-right">${corner}</div>
             </div>
         `;
     }
 
-    renderTable() {
-        const potEl = document.getElementById('tp-pot-amount');
-        if (potEl) potEl.textContent = '₹' + this.pot.toLocaleString();
-        this.updatePotLimit();
+    seatStatus(p) {
+        if (!p.inHand) return this.table.phase === 'starting' || this.table.phase === 'waiting' ? 'READY' : 'NEXT HAND';
+        if (p.won > 0) return `WON ₹${p.won.toLocaleString()}`;
+        if (p.packed) return (p.action || 'Packed').toUpperCase();
+        return `${p.seen ? 'SEEN' : 'BLIND'}${p.action ? ` · ${p.action}` : ''}`;
+    }
 
-        [1, 2].forEach(idx => {
-            const bot = this.players[idx];
-            const cardsEl = document.getElementById(`tp-bot${idx}-cards`);
-            const statusEl = document.getElementById(`tp-bot${idx}-status`);
-            if (cardsEl && bot) {
-                const revealed = this.roundState === 'SHOW';
-                cardsEl.innerHTML = bot.cards.map(c => this.renderCardHTML(c, revealed, !bot.shown)).join('');
-                cardsEl.classList.toggle('folded', bot.packed);
-                bot.shown = revealed;
+    fillSeat(seatEl, p) {
+        const find = cls => seatEl.querySelector(cls);
+        find('.tp-player-tag').textContent = `${p.you ? 'You' : p.name}${p.offline ? ' (offline)' : ''}`;
+        const status = find('.player-tag');
+        status.textContent = this.seatStatus(p);
+        status.classList.toggle('packed', !!p.packed);
+        const cards = find('.tp-cards-row');
+        const key = p.inHand ? `${this.table.handId}:${p.cards ? 'open' : 'closed'}` : '';
+        if (cards.dataset.key !== key) { // redraw only on a change, so the flip plays once
+            cards.dataset.key = key;
+            cards.innerHTML = p.inHand ? (p.cards || [null, null, null]).map(c => this.cardHTML(c, true)).join('') : '';
+        }
+        cards.classList.toggle('folded', !!p.packed);
+        seatEl.classList.toggle('tp-turn', !!p.turn);
+    }
+
+    render(notice = '') {
+        const t = this.table;
+        const me = t && t.players.find(p => p.you);
+        document.getElementById('tp-pot-amount').textContent = '₹' + (t ? t.pot : 0).toLocaleString();
+        document.getElementById('tp-pot-limit').textContent = `Show at ₹${(t ? t.potLimit : this.boot * 60).toLocaleString()}`;
+
+        // Other players, starting from the seat after yours
+        const row = document.getElementById('tp-opponents');
+        const others = t ? t.players.filter(p => !p.you).sort((a, b) => (a.seat - me.seat + 5) % 5 - (b.seat - me.seat + 5) % 5) : [];
+        const existing = new Map([...row.children].map(el => [el.dataset.key, el]));
+        const seats = others.map(p => {
+            const key = `${p.seat}:${p.name}`;
+            let el = existing.get(key);
+            if (!el) {
+                el = document.createElement('div');
+                el.className = 'tp-seat';
+                el.dataset.key = key;
+                el.innerHTML = '<div class="tp-player-tag"></div><span class="player-tag"></span><div class="tp-cards-row"></div>';
             }
-            if (statusEl && bot) {
-                statusEl.textContent = bot.packed ? 'PACKED' : (bot.action || (bot.seen ? 'SEEN' : 'BLIND'));
-                statusEl.className = bot.packed ? 'player-tag packed' : 'player-tag';
-            }
+            this.fillSeat(el, p);
+            return el;
         });
+        row.replaceChildren(...seats);
 
-        const p = this.players[0];
-        const pCards = document.getElementById('tp-player-cards');
-        const pStatus = document.getElementById('tp-player-status');
-        if (pCards && p) {
-            pCards.innerHTML = p.cards.map(c => this.renderCardHTML(c, p.seen, !p.shown)).join('');
-            pCards.classList.toggle('folded', p.packed);
-            p.shown = p.seen;
-        }
-        if (pStatus && p) {
-            pStatus.textContent = p.packed ? 'PACKED' : (p.seen ? 'SEEN' : 'BLIND');
-            pStatus.className = p.packed ? 'player-tag packed' : 'player-tag';
-        }
+        const mySeat = document.getElementById('tp-my-seat');
+        mySeat.style.display = me ? '' : 'none';
+        if (me) this.fillSeat(mySeat, me);
+
+        this.notice = notice;
+        this.renderClock();
+        this.renderButtons();
     }
 
-    updatePotLimit() {
-        const el = document.getElementById('tp-pot-limit');
-        if (el) el.textContent = `Show at ₹${(this.boot * TP_POT_LIMIT).toLocaleString()}`;
+    // The line under the cards, including the countdown
+    renderClock() {
+        const el = document.getElementById('tp-hand-hint');
+        if (!el || this.closed) return;
+        const t = this.table;
+        const secs = Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000));
+        let text;
+        if (this.notice) text = this.notice;
+        else if (!window.authSystem.currentUser) text = 'Real players ke saath khelne ke liye login karein.';
+        else if (!t) text = `Boot chunein aur table join karein. Kam se kam ₹${(this.boot * this.minBoots).toLocaleString()} chips chahiye. Join karne par har hand ka boot apne aap katega.`;
+        else if (t.phase === 'waiting') text = 'Doosre player ka intezaar hai...';
+        else if (t.phase === 'starting') text = `Hand ${secs}s mein shuru hoga.`;
+        else if (t.phase === 'show') text = `${t.message} Agla hand ${secs}s mein.`;
+        else {
+            const me = t.players.find(p => p.you);
+            const current = t.players.find(p => p.turn);
+            text = t.side ? `${t.side.from} ne ${t.side.forYou ? 'aap' : t.side.to} se side show maanga: ${secs}s` : t.options ? `Aapki baari: ${secs}s` : current ? `${current.name} ki baari: ${secs}s` : '';
+            if (me.handType) text += ` · Aapka hand: ${me.handType}`;
+            if (!me.inHand) text += ' · Aap agle hand se khelenge.';
+        }
+        if (el.textContent !== text) el.textContent = text;
     }
 
-    updateButtons() {
-        const seeBtn = document.getElementById('tp-see-btn');
-        const chaalBtn = document.getElementById('tp-chaal-btn');
-        const raiseBtn = document.getElementById('tp-raise-btn');
-        const packBtn = document.getElementById('tp-pack-btn');
-        const showBtn = document.getElementById('tp-show-btn');
-        const restartBtn = document.getElementById('tp-restart-btn');
-        const show = (btn, visible) => { if (btn) btn.style.display = visible ? 'inline-block' : 'none'; };
-
-        if (this.roundState !== 'BETTING') {
-            [seeBtn, chaalBtn, raiseBtn, packBtn, showBtn].forEach(b => show(b, false));
-            show(restartBtn, true);
-            if (restartBtn) restartBtn.textContent = `${this.players.length ? 'Next Hand' : 'Deal Hand'} (₹${this.boot})`;
-            this.updatePotLimit();
-            return;
-        }
-        show(restartBtn, false);
-
-        const p = this.players[0];
-        const playing = !p.packed;
-        const cost = this.getCost(p);
-        const raiseCost = this.getCost(p, this.getRaise());
-        const wallet = window.appState.wallet;
-        [chaalBtn, raiseBtn, packBtn, showBtn].forEach(b => { if (b) b.disabled = this.isProcessingTurn; });
-
-        show(seeBtn, playing && !p.seen);
-        show(chaalBtn, playing);
-        if (chaalBtn) chaalBtn.textContent = wallet < cost ? `All In (₹${wallet.toLocaleString()})` : `${p.seen ? 'Chaal' : 'Blind'} (₹${cost.toLocaleString()})`;
-        show(raiseBtn, playing && this.currentBet < this.boot * 16 && wallet >= raiseCost);
-        if (raiseBtn) raiseBtn.textContent = `2x Raise (₹${raiseCost.toLocaleString()})`;
-        show(packBtn, playing);
-        show(showBtn, playing && this.players.filter(pl => !pl.packed).length === 2 && wallet >= cost);
-        if (showBtn) showBtn.textContent = `Show (₹${cost.toLocaleString()})`;
+    renderButtons() {
+        const t = this.table;
+        const options = t && t.options;
+        const me = t && t.players.find(p => p.you);
+        const loggedIn = !!window.authSystem.currentUser;
+        const set = (id, visible, text) => {
+            const btn = document.getElementById(id);
+            btn.style.display = visible ? 'inline-block' : 'none';
+            btn.disabled = this.waiting || (loggedIn && !this.connected);
+            if (text) btn.textContent = text;
+        };
+        const amount = value => `₹${(value || 0).toLocaleString()}`;
+        set('tp-see-btn', t && t.canSee);
+        set('tp-chaal-btn', options, options && `${me.seen ? 'Chaal' : 'Blind'} (${amount(options.chaal)})`);
+        set('tp-raise-btn', options && options.raise, options && `2x Raise (${amount(options.raise)})`);
+        set('tp-show-btn', options && options.show, options && `Show (${amount(options.show)})`);
+        set('tp-side-btn', options && options.side, options && `Side show (${amount(options.side)})`);
+        const asked = t && t.side && t.side.forYou;
+        set('tp-accept-btn', asked);
+        set('tp-decline-btn', asked);
+        set('tp-pack-btn', options);
+        set('tp-join-btn', !t, loggedIn ? `Join table (₹${this.boot.toLocaleString()} boot)` : 'Log in to play');
+        set('tp-leave-btn', t);
+        document.getElementById('tp-boot-picker').style.display = t ? 'none' : '';
     }
 
     destroy() {
-        this.clearBotTimeouts();
-        this.isProcessingTurn = false;
-        const player = this.players[0];
-        if (this.roundState === 'BETTING' && player && !player.packed) {
-            this.recordHand(0);
-            window.showToast('You left the table, so your hand was folded.', 'info');
+        this.closed = true;
+        clearInterval(this.clock);
+        clearTimeout(this.retry);
+        const me = this.table && this.table.players.find(p => p.you);
+        if (me && me.inHand && !me.packed && this.table.phase === 'betting') {
+            window.showToast('Aapne table chhod diya, isliye hand pack ho gaya.', 'info');
         }
-        this.roundState = 'IDLE';
+        this.recordHand(true);
+        if (!this.socket) return;
+        if (this.table && this.socket.readyState === WebSocket.OPEN) this.socket.send('{"type":"leave"}');
+        this.socket.close();
     }
 }
 

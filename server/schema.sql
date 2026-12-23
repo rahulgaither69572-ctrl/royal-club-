@@ -35,3 +35,17 @@ CREATE TABLE IF NOT EXISTS ledger (
     UNIQUE (user_id, request_id)
 );
 CREATE INDEX IF NOT EXISTS ledger_user_idx ON ledger (user_id, id);
+
+-- One row per multiplayer hand. A hand still 'open' when the server starts was cut off, and is refunded.
+CREATE TABLE IF NOT EXISTS hands (
+    id         UUID PRIMARY KEY,
+    game       TEXT NOT NULL,
+    boot       BIGINT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done', 'refunded')),
+    detail     JSONB,                         -- cards and moves, written only after the hand ends
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ended_at   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS hands_open_idx ON hands (id) WHERE status = 'open';
+ALTER TABLE ledger ADD COLUMN IF NOT EXISTS hand_id UUID REFERENCES hands (id);
+CREATE INDEX IF NOT EXISTS ledger_hand_idx ON ledger (hand_id) WHERE hand_id IS NOT NULL;
