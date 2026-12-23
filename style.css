@@ -309,6 +309,8 @@ h1, h2, h3, h4 { line-height: 1.2; font-weight: 700; }
 .tp-cards-row { display: flex; gap: 6px; }
 .tp-controls-bar, .rummy-controls-bar { display: flex; justify-content: center; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
 
+.rummy-controls-bar .btn-tp-show.btn-ready { background: var(--win); color: #06281a; }
+.rummy-card-wrapper.finish-card .rummy-card { outline: 3px solid var(--win); }
 .tp-cards-row.folded { opacity: 0.4; }
 
 /* Rummy */

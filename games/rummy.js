@@ -92,6 +92,9 @@ class RummyGame {
         this.isProcessingTurn = false;
         this.botTimeout = null;
         this.groups = {};
+        this.turnsPlayed = 0;
+        this.openPick = null; // card taken from the open pile this turn
+        this.confirming = null; // 'declare' or 'drop' after the first press
     }
 
     createDeck() {
@@ -109,10 +112,12 @@ class RummyGame {
     }
 
     init() {
-        this.startNewGame();
+        this.renderTable();
+        this.setStatus(`Points are worth ₹${this.pointValue} each. The most you can lose in a hand is ₹${80 * this.pointValue}.`);
     }
 
     startNewGame() {
+        if (this.state === 'PLAYING') return; // a running hand ends with a declare or a drop
         if (this.botTimeout) clearTimeout(this.botTimeout);
         const maxLoss = 80 * this.pointValue;
         if (window.appState.wallet < maxLoss) {
@@ -138,6 +143,9 @@ class RummyGame {
         this.isProcessingTurn = false;
         this.state = 'PLAYING';
 
+        this.turnsPlayed = 0;
+        this.openPick = null;
+        this.confirming = null;
         this.renderTable();
         this.setStatus('Your turn: pick a card from the open or closed deck.');
         window.soundSystem.cardFlip();
@@ -184,6 +192,22 @@ class RummyGame {
         return { hasPureSeq: false, hasTwoSeqs: false, points: Math.min(80, total), isValid: false, melds: [] };
     }
 
+    // With 14 cards in hand: the discard that leaves the best 13
+    findBestFinish() {
+        // Selecting a card redraws the table, so keep the answer until the hand changes
+        const key = this.playerCards.map(c => c.id).join();
+        if (this.finishKey === key) return this.finish;
+        this.finishKey = key;
+
+        let best = null;
+        this.playerCards.forEach((card, idx) => {
+            if (card === this.openPick) return;
+            const info = this.analyzeHand(this.playerCards.filter((_, i) => i !== idx));
+            if (!best || info.points < best.info.points || (info.isValid && !best.info.isValid)) best = { idx, card, info };
+        });
+        return best;
+    }
+
     refillClosedDeck() {
         if (this.deck.length > 0) return true;
         if (this.discardPile.length <= 1) return false;
@@ -195,7 +219,7 @@ class RummyGame {
 
     canPick() {
         if (this.state !== 'PLAYING') {
-            window.showToast('This hand is over. Press New Game.', 'info');
+            window.showToast('Press New Game to deal a hand.', 'info');
             return false;
         }
         if (this.isProcessingTurn) return false;
@@ -209,15 +233,20 @@ class RummyGame {
     takeCard(card) {
         this.playerCards.push(card);
         this.hasPicked = true;
+        this.finishKey = null;
+        this.confirming = null;
         window.soundSystem.cardFlip();
         this.renderTable();
-        this.setStatus('Select one card, then discard it or declare.');
+        this.setStatus(this.finish && this.finish.info.isValid
+            ? `Your hand is complete. Press Declare to finish with ${this.finish.card.val.name}${this.finish.card.suit}.`
+            : 'Select one card to discard.');
     }
 
     pickFromClosed() {
         if (!this.canPick()) return;
         if (!this.refillClosedDeck()) {
             window.showToast('No cards left. Starting a fresh hand.', 'info');
+            this.state = 'IDLE';
             this.startNewGame();
             return;
         }
@@ -226,14 +255,22 @@ class RummyGame {
 
     pickFromOpen() {
         if (!this.canPick() || this.discardPile.length === 0) return;
-        this.takeCard(this.discardPile.pop());
+        this.openPick = this.discardPile.pop();
+        this.takeCard(this.openPick);
     }
 
     selectCard(idx) {
         if (this.state !== 'PLAYING') return;
         this.selectedCardIndex = (this.selectedCardIndex === idx) ? null : idx;
+        this.confirming = null;
         window.soundSystem.click();
         this.renderTable();
+    }
+
+    isOpenPickSelected() {
+        if (!this.openPick || this.playerCards[this.selectedCardIndex] !== this.openPick) return false;
+        window.showToast('You just took this card from the open pile. Discard a different one.', 'warning');
+        return true;
     }
 
     discardCard() {
@@ -246,10 +283,14 @@ class RummyGame {
             window.showToast('Select a card from your hand to discard.', 'warning');
             return;
         }
+        if (this.isOpenPickSelected()) return;
 
         this.discardPile.push(this.playerCards.splice(this.selectedCardIndex, 1)[0]);
         this.selectedCardIndex = null;
         this.hasPicked = false;
+        this.openPick = null;
+        this.confirming = null;
+        this.turnsPlayed++;
         this.isProcessingTurn = true;
         window.soundSystem.cardFlip();
 
@@ -259,10 +300,10 @@ class RummyGame {
     }
 
     // Best 13 cards the bot can keep out of 14
-    botBestDiscard(cards) {
+    botBestDiscard(cards, blocked = null) {
         let best = null;
         cards.forEach((card, idx) => {
-            if (this.isWildJoker(card)) return;
+            if (this.isWildJoker(card) || card === blocked) return;
             const rest = cards.filter((_, i) => i !== idx);
             const { cost } = solveRummyHand(rest, c => this.isWildJoker(c), (pure, seq) => (pure ? 0 : 25) + (seq >= 2 ? 0 : 15));
             // On equal deadwood, keep cards that have a neighbour to build on
@@ -277,7 +318,7 @@ class RummyGame {
         if (this.state !== 'PLAYING') return;
         const open = this.discardPile[this.discardPile.length - 1];
         const current = solveRummyHand(this.botCards, c => this.isWildJoker(c), (pure, seq) => (pure ? 0 : 25) + (seq >= 2 ? 0 : 15)).cost;
-        const withOpen = this.botBestDiscard([...this.botCards, open]);
+        const withOpen = this.botBestDiscard([...this.botCards, open], open);
         const tookOpen = this.isWildJoker(open) || (withOpen && withOpen.cost < current - 5);
 
         if (tookOpen) {
@@ -286,7 +327,7 @@ class RummyGame {
             this.botCards.push(this.deck.pop());
         }
 
-        const pick = this.botBestDiscard(this.botCards);
+        const pick = this.botBestDiscard(this.botCards, tookOpen ? open : null);
         const discarded = this.botCards.splice(pick ? pick.idx : 0, 1)[0];
         this.discardPile.push(discarded);
         window.soundSystem.cardFlip();
@@ -312,23 +353,80 @@ class RummyGame {
         window.showToast(`Arjun declared. You lost ₹${loss}.`, 'error');
     }
 
+    // 20 points before the first pick, 40 after it
+    getDropCost() {
+        return (this.turnsPlayed === 0 && !this.hasPicked ? 20 : 40) * this.pointValue;
+    }
+
+    settleDrop() {
+        const cost = this.getDropCost();
+        this.state = 'FINISHED';
+        this.confirming = null;
+        window.appState.deductWallet(cost);
+        window.fairnessEngine.recordBet('Rummy', cost, 0, 0);
+        return cost;
+    }
+
+    dropHand() {
+        if (this.state !== 'PLAYING' || this.isProcessingTurn) return;
+        if (this.confirming !== 'drop') {
+            this.confirming = 'drop';
+            this.renderTable();
+            this.setStatus(`Dropping this hand costs ₹${this.getDropCost()}. Press again to confirm.`);
+            return;
+        }
+        const cost = this.settleDrop();
+        window.soundSystem.lose();
+        this.renderTable();
+        this.setStatus(`You dropped the hand and lost ₹${cost}.`);
+    }
+
+    updateControls() {
+        const playing = this.state === 'PLAYING';
+        const set = (id, visible, text) => {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            btn.style.display = visible ? '' : 'none';
+            btn.disabled = this.isProcessingTurn;
+            if (text) btn.textContent = text;
+        };
+        set('rummy-discard-btn', playing);
+        set('rummy-declare-btn', playing, this.confirming === 'declare' ? `Declare anyway (₹${80 * this.pointValue})` : 'Declare');
+        set('rummy-drop-btn', playing, this.confirming === 'drop' ? `Confirm drop (₹${this.getDropCost()})` : `Drop (₹${this.getDropCost()})`);
+        set('rummy-new-btn', !playing);
+        const declareBtn = document.getElementById('rummy-declare-btn');
+        if (declareBtn) declareBtn.classList.toggle('btn-ready', !!(playing && this.finish && this.finish.info.isValid));
+    }
+
     declareShow() {
         if (this.state !== 'PLAYING' || this.isProcessingTurn) return;
         if (!this.hasPicked) {
             window.showToast('Pick a card first, then select one to finish with.', 'warning');
             return;
         }
+        if (this.selectedCardIndex === null && this.finish && this.finish.info.isValid) this.selectedCardIndex = this.finish.idx;
         if (this.selectedCardIndex === null) {
             window.showToast('Select the card you want to discard before declaring.', 'warning');
             return;
         }
+        if (this.isOpenPickSelected()) return;
+
+        const maxLoss = 80 * this.pointValue;
+        const remaining = this.playerCards.filter((_, i) => i !== this.selectedCardIndex);
+        if (!this.analyzeHand(remaining).isValid && this.confirming !== 'declare') {
+            this.confirming = 'declare';
+            this.renderTable();
+            this.setStatus(`This hand is not complete. Declaring now costs ₹${maxLoss}. Press again only if you are sure.`);
+            return;
+        }
+        this.confirming = null;
 
         this.discardPile.push(this.playerCards.splice(this.selectedCardIndex, 1)[0]);
         this.selectedCardIndex = null;
         this.hasPicked = false;
+        this.openPick = null;
         this.state = 'FINISHED';
 
-        const maxLoss = 80 * this.pointValue;
         if (this.analyzeHand(this.playerCards).isValid) {
             const points = this.analyzeHand(this.botCards).points;
             const winAmount = points * this.pointValue;
@@ -374,6 +472,8 @@ class RummyGame {
     }
 
     renderTable() {
+        this.finish = this.state === 'PLAYING' && this.hasPicked ? this.findBestFinish() : null;
+        this.updateControls();
         this.renderMiniCard('rummy-joker-card', this.jokerCard);
         this.renderMiniCard('rummy-open-top', this.discardPile[this.discardPile.length - 1]);
 
@@ -382,14 +482,14 @@ class RummyGame {
 
         const meldsEl = document.getElementById('rummy-melds-info');
         if (meldsEl) {
-            const info = this.analyzeHand(this.playerCards);
+            const info = this.finish ? this.finish.info : this.analyzeHand(this.playerCards);
             const flag = (ok, label) => `<span class="meld-flag ${ok ? 'ok' : ''}">${label}</span>`;
-            meldsEl.innerHTML = `${flag(info.hasPureSeq, 'Pure sequence')}${flag(info.hasTwoSeqs, 'Second sequence')}<span>Points left: <strong>${info.points}</strong></span>`;
+            meldsEl.innerHTML = this.playerCards.length === 0 ? '' : `${flag(info.hasPureSeq, 'Pure sequence')}${flag(info.hasTwoSeqs, 'Second sequence')}${info.isValid ? '<span class="meld-flag ok">Ready to declare</span>' : `<span>Points left: <strong>${info.points}</strong></span>`}`;
         }
 
         const botEl = document.getElementById('rummy-bot-hand');
         if (botEl) {
-            const finished = this.state === 'FINISHED';
+            const finished = this.state === 'FINISHED' && this.botCards.length > 0;
             botEl.hidden = !finished;
             if (finished) {
                 const melds = this.analyzeHand(this.botCards).melds.map(m => m.indexes.map(i => this.botCards[i]));
@@ -406,7 +506,7 @@ class RummyGame {
                 const prev = this.playerCards[idx - 1];
                 const gap = prev && this.groups[prev.id] !== this.groups[card.id];
                 return `
-                    <div class="rummy-card-wrapper ${gap ? 'group-start' : ''}" onclick="window.rummyGame.selectCard(${idx})">
+                    <div class="rummy-card-wrapper ${gap ? 'group-start' : ''} ${this.finish && this.finish.info.isValid && this.finish.idx === idx ? 'finish-card' : ''}" onclick="window.rummyGame.selectCard(${idx})">
                         ${this.renderCardHTML(card, this.selectedCardIndex === idx)}
                     </div>
                 `;
@@ -416,6 +516,10 @@ class RummyGame {
 
     destroy() {
         if (this.botTimeout) clearTimeout(this.botTimeout);
+        if (this.state === 'PLAYING') {
+            const cost = this.settleDrop();
+            window.showToast(`You left the table, so the hand was dropped (₹${cost}).`, 'info');
+        }
         this.state = 'FINISHED';
     }
 }

@@ -166,7 +166,7 @@ class FairnessEngine {
                     <td><strong>${row.game}</strong></td>
                     <td class="feed-player">${mine ? 'You' : row.player}</td>
                     <td>₹${row.bet.toLocaleString()}</td>
-                    <td>${row.mult.toFixed(2)}x</td>
+                    <td>${row.bet > 0 ? `${row.mult.toFixed(2)}x` : '–'}</td>
                     <td class="${net > 0 ? 'payout-win' : 'payout-loss'}">${net >= 0 ? '+' : '−'}₹${Math.abs(net).toLocaleString()}</td>
                 </tr>
             `;

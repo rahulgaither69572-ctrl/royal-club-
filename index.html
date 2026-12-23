@@ -354,7 +354,8 @@
                 <!-- Pot in Center -->
                 <div class="tp-pot-display">
                     <div class="tp-pot-label">TOTAL POT</div>
-                    <div class="tp-pot-value" id="tp-pot-amount">₹150</div>
+                    <div class="tp-pot-value" id="tp-pot-amount">₹0</div>
+                    <div class="tp-pot-label" id="tp-pot-limit"></div>
                 </div>
 
                 <!-- Opponents Row -->
@@ -442,9 +443,10 @@
 
                 <!-- Rummy Controls -->
                 <div class="rummy-controls-bar">
-                    <button class="btn-tp-action btn-tp-pack" onclick="window.rummyGame.discardCard()">Discard Selected Card</button>
-                    <button class="btn-tp-action btn-tp-show" onclick="window.rummyGame.declareShow()">Declare / Show</button>
-                    <button class="btn-tp-action btn-tp-chaal" onclick="window.rummyGame.startNewGame()">New Game</button>
+                    <button class="btn-tp-action btn-tp-show" id="rummy-discard-btn" onclick="window.rummyGame.discardCard()">Discard</button>
+                    <button class="btn-tp-action btn-tp-show" id="rummy-declare-btn" onclick="window.rummyGame.declareShow()">Declare</button>
+                    <button class="btn-tp-action btn-tp-pack" id="rummy-drop-btn" onclick="window.rummyGame.dropHand()">Drop</button>
+                    <button class="btn-tp-action btn-tp-chaal" id="rummy-new-btn" onclick="window.rummyGame.startNewGame()">New Game</button>
                 </div>
             </div>
         </div>
