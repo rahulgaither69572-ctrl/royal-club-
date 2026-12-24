@@ -163,6 +163,8 @@ const GAME_VIEWS = {
     'game-balloon': { cls: 'BalloonManiaGame', ref: 'balloonManiaGame', chips: 'bm', bet: 100 },
     'game-chicken-road': { cls: 'ChickenRoadGame', ref: 'chickenRoadGame', chips: 'chicken', bet: 100, sync: g => readInput('chicken-diff-select', v => g.setDifficulty(v)) },
     'game-fortune-gems': { cls: 'FortuneGemsGame', ref: 'fortuneGemsGame', chips: 'fg', bet: 50 },
+    'game-gem-temple': { cls: 'GemTempleGame', ref: 'gemTempleGame', chips: 'gt', chipValues: [10, 50, 100, 500, 1000, 5000], bet: 100 },
+    'game-sky-builder': { cls: 'SkyBuilderGame', ref: 'skyBuilderGame', sync: g => g.setAmount(document.getElementById('sb-amount').value) },
     'game-tower-rush': { cls: 'TowerRushGame', ref: 'towerRushGame', chips: 'tower', bet: 100, sync: g => readInput('tower-diff-select', v => g.setDifficulty(v)) },
     'game-crash': { cls: 'CrashGame', ref: 'crashGame' },
     'game-limbo': { cls: 'LimboGame', ref: 'limboGame', chips: 'limbo', bet: 100, sync: g => { readInput('limbo-target-input', v => g.setTarget(v)); g.showTarget(); } },

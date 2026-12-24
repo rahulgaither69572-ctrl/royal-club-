@@ -98,55 +98,13 @@ class LimboGame {
     }
 
     // ---------- Provably fair ----------
-    async openFair() {
-        if (!window.authSystem.currentUser) {
-            switchAuthTab('login');
-            openModal('modal-auth');
-            return;
-        }
-        await this.loadFair(() => window.authSystem.request('fair'));
-    }
-
-    async rotateSeeds() {
-        const clientSeed = document.getElementById('lf-new-client').value.trim();
-        const btn = document.getElementById('lf-rotate-btn');
-        btn.disabled = true;
-        await this.loadFair(() => window.authSystem.request('fair/rotate', { clientSeed }));
-        btn.disabled = false;
-    }
-
-    async loadFair(request) {
-        const fair = await request();
-        if (!fair.ok) {
-            window.showToast(fair.msg, 'error');
-            return;
-        }
-        const set = (id, text) => { document.getElementById(id).textContent = text; };
-        set('lf-hash', fair.serverHash);
-        set('lf-client', fair.clientSeed);
-        set('lf-played', fair.played);
-        set('lf-next', fair.nextServerHash);
-        document.getElementById('lf-new-client').value = window.fairnessEngine.randomHex(8);
-
-        const old = fair.previous;
-        document.getElementById('lf-previous').hidden = !old;
-        if (old) {
-            set('lf-old-seed', old.serverSeed);
-            set('lf-old-hash', old.serverHash);
-            set('lf-old-client', old.clientSeed);
-            document.getElementById('lf-rounds').innerHTML = old.rounds.length === 0
-                ? '<tr><td colspan="4">In seeds se koi round nahi khela gaya.</td></tr>'
-                : old.rounds.map(r => `<tr><td>${r.nonce}</td><td>${(r.target / 100).toFixed(2)}x</td><td>${(r.result / 100).toFixed(2)}x</td><td>${this.verify(old, r)
-                    ? '<span class="payout-win">Sahi</span>' : '<span class="payout-loss">Galat</span>'}</td></tr>`).join('');
-        }
-        openModal('modal-limbo-fair');
-    }
-
-    // Recomputes one round in this browser, without trusting the server's numbers
-    verify(seeds, round) {
-        const sha256 = text => window.fairnessEngine.sha256(text);
-        return sha256(seeds.serverSeed) === seeds.serverHash
-            && LIMBO.resultFromHash(sha256(LIMBO.roundText(seeds.serverSeed, seeds.clientSeed, round.nonce))) === round.result;
+    openFair() {
+        const x = value => `${(value / 100).toFixed(2)}x`;
+        window.seedPanel.open({
+            game: 'limbo', title: 'Limbo', columns: ['Target', 'Result'],
+            cells: r => [x(r.target), x(r.result)],
+            verify: (seeds, r, sha256) => LIMBO.resultFromHash(sha256(LIMBO.roundText(seeds.serverSeed, seeds.clientSeed, r.nonce))) === r.result
+        });
     }
 
     destroy() {

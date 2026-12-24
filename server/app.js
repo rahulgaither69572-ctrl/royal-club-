@@ -7,6 +7,11 @@ const { createBank } = require('./bank');
 const coinFlip = require('./coinFlip');
 const fairness = require('./fairness');
 const { LIMBO } = require('../games/limboRules');
+const { GEM_TEMPLE } = require('../games/gemTempleRules');
+const { SKY_BUILDER } = require('../games/skyBuilderRules');
+const { createSkyBuilder } = require('./skyBuilder');
+const { createAdmin } = require('./admin');
+const { ApiError, createLimiter, text, isUuid } = require('./http');
 const { COOKIE, hashToken, readToken, findUser } = require('./sessions');
 
 const ROOT = path.join(__dirname, '..');
@@ -14,34 +19,6 @@ const SESSION_DAYS = 30;
 const START_CHIPS = 10000;
 const REFERRAL_CHIPS = 2000;
 const MAX_CHANGE = 1e9;
-
-class ApiError extends Error {
-    constructor(status, message) {
-        super(message);
-        this.status = status;
-    }
-}
-
-// Counts attempts per key in memory. Use a shared store if you ever run more than one server.
-function createLimiter(max, windowMs) {
-    const hits = new Map();
-    setInterval(() => {
-        const now = Date.now();
-        for (const [key, h] of hits) if (h.until <= now) hits.delete(key);
-    }, windowMs).unref();
-    return {
-        hit(key) {
-            const now = Date.now();
-            let h = hits.get(key);
-            if (!h || h.until <= now) hits.set(key, h = { count: 0, until: now + windowMs });
-            if (++h.count > max) throw new ApiError(429, 'Bahut zyada koshish ho gayi. Thodi der baad try karein.');
-        },
-        clear: key => hits.delete(key)
-    };
-}
-
-const isUuid = value => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(text(value));
-const text = value => (typeof value === 'string' ? value : '');
 
 // Email in lower case, or mobile as +<digits>. Returns null when it is neither.
 function parseContact(value) {
@@ -208,7 +185,7 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
         // Payouts are whole chips, so a tiny bet on a tiny target could win nothing at all
         if (LIMBO.payout(amount, target) <= amount) throw new ApiError(400, 'Is target par jeet 1 chip se kam hai. Target ya bet badhayein.');
         const played = await bank.playInstant(id, 'limbo', req.user.id, amount, async tx => {
-            const round = await fairness.limboRound(tx, req.user.id);
+            const round = await fairness.playRound(tx, req.user.id, (...seeds) => ({ result: LIMBO.resultFromHash(fairness.sha256(LIMBO.roundText(...seeds))) }));
             return { ...round, target, amount, payout: round.result >= target ? LIMBO.payout(amount, target) : 0 };
         });
         if (!played) throw new ApiError(400, 'Itne chips nahi hain.');
@@ -216,23 +193,60 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
         res.json({ target: detail.target, amount: detail.amount, result: detail.result, payout: detail.payout, nonce: detail.nonce, balance });
     });
 
+    api.post('/games/gem-temple', requireUser, async (req, res) => {
+        const { id, amount, extra } = req.body || {};
+        if (!isUuid(id) || typeof extra !== 'boolean' || !Number.isInteger(amount) || amount % GEM_TEMPLE.MIN_BET !== 0
+            || amount < GEM_TEMPLE.MIN_BET || amount > GEM_TEMPLE.MAX_BET) throw new ApiError(400, 'Galat bet.');
+        const cost = GEM_TEMPLE.cost(amount, extra);
+        const played = await bank.playInstant(id, 'gem_temple', req.user.id, cost, tx => fairness.playRound(tx, req.user.id,
+            (...seeds) => ({ amount, extra, cost, ...GEM_TEMPLE.play(...seeds, amount, extra, fairness.sha256) })));
+        if (!played) throw new ApiError(400, 'Itne chips nahi hain.');
+        const { seed, player, ...spin } = played.detail;
+        res.json({ ...spin, balance: played.balance });
+    });
+
+    const sky = createSkyBuilder(db, bank);
+    api.get('/games/sky-builder', requireUser, async (req, res) => res.json(await sky.overview(req.user.id)));
+    api.post('/games/sky-builder/start', requireUser, async (req, res) => {
+        const { id, amount, boost, bonus } = req.body || {};
+        if (!isUuid(id) || typeof boost !== 'boolean' || typeof bonus !== 'boolean' || !Number.isInteger(amount)
+            || amount < SKY_BUILDER.MIN_BET || amount > SKY_BUILDER.MAX_BET) throw new ApiError(400, 'Galat bet.');
+        const played = await sky.start(req.user.id, { id, amount, boost, bonus });
+        if (!played) throw new ApiError(400, 'Itne chips nahi hain.');
+        res.json(played);
+    });
+    api.post('/games/sky-builder/build', requireUser, async (req, res) => {
+        const { id, floors } = req.body || {};
+        const played = isUuid(id) && Number.isInteger(floors) && await sky.build(req.user.id, id, floors);
+        if (!played) throw new ApiError(404, 'Yeh round nahi mila.');
+        res.json(played);
+    });
+    api.post('/games/sky-builder/cash-out', requireUser, async (req, res) => {
+        const { id } = req.body || {};
+        const played = isUuid(id) && await sky.cashOut(req.user.id, id);
+        if (!played) throw new ApiError(404, 'Yeh round nahi mila.');
+        res.json(played);
+    });
+
+    // Games that use the player's seeds. A pair of seeds is shared by all of them
+    const seedGame = value => (['gem_temple', 'sky_builder'].includes(value) ? value : 'limbo');
     const withPlayerLock = (userId, fn) => db.tx(async tx => {
         await tx.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
         return fn(tx);
     });
     api.get('/fair', requireUser, async (req, res) => {
-        res.json(await withPlayerLock(req.user.id, tx => fairness.describe(tx, req.user.id)));
+        res.json(await withPlayerLock(req.user.id, tx => fairness.describe(tx, req.user.id, seedGame(req.query.game))));
     });
     api.post('/fair/rotate', requireUser, async (req, res) => {
         const { clientSeed } = req.body || {};
         if (!fairness.isValidClientSeed(clientSeed)) throw new ApiError(400, 'Client seed 1-64 letters, numbers, _ ya - ka ho.');
         res.json(await withPlayerLock(req.user.id, async tx => {
-            await fairness.rotate(tx, req.user.id, clientSeed);
-            return fairness.describe(tx, req.user.id);
+            if (!await fairness.rotate(tx, req.user.id, clientSeed)) throw new ApiError(409, 'Pehle apna chalu round poora karein, phir seeds badlein.');
+            return fairness.describe(tx, req.user.id, seedGame(req.body.game));
         }));
     });
 
-    // TEST CHIPS ONLY. All games except 3 Patti, Rummy, Coin Flip, Limbo and Crash still run in the browser, so the server has to believe the
+    // TEST CHIPS ONLY. All games except 3 Patti, Rummy, Coin Flip, Limbo, Gem Temple, Sky Builder and Crash still run in the browser, so the server has to believe the
     // amounts it is sent. Remove this route when the games run on the server.
     api.post('/wallet/changes', requireUser, async (req, res) => {
         const { id, playerId, amount, win } = req.body || {};
@@ -260,6 +274,10 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
         res.json({ user: publicUser(user) });
     });
 
+    const admin = createAdmin(db, { secureCookies });
+    app.locals.openAdminSetup = admin.openSetup;
+    api.use('/admin', admin.router);
+
     api.use((req, res) => res.status(404).json({ error: 'Not found' }));
     api.use((err, req, res, next) => {
         if (res.headersSent) return next(err);
@@ -273,6 +291,13 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
     // Only these files are public. Never serve the whole folder: it holds server code and data.
     app.use('/js', express.static(path.join(ROOT, 'js')));
     app.use('/games', express.static(path.join(ROOT, 'games')));
+    app.use('/admin', (req, res, next) => {
+        res.set({
+            'Content-Security-Policy': "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-ancestors 'none'; form-action 'self'",
+            'X-Robots-Tag': 'noindex'
+        });
+        next();
+    }, express.static(path.join(ROOT, 'admin')));
     app.get('/style.css', (req, res) => res.sendFile('style.css', { root: ROOT }));
     app.get(['/', '/index.html'], (req, res) => res.sendFile('index.html', { root: ROOT }));
     return app;

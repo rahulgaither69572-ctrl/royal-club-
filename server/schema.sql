@@ -36,13 +36,13 @@ CREATE TABLE IF NOT EXISTS ledger (
 );
 CREATE INDEX IF NOT EXISTS ledger_user_idx ON ledger (user_id, id);
 
--- One row per game the server ran: a multiplayer hand, a coin flip, a Limbo round or a Crash round. A hand still 'open' when the server starts was cut off, and is refunded.
+-- One row per game the server ran: a multiplayer hand, a coin flip, a slot spin, a Limbo round or a Crash round. A hand still 'open' when the server starts was cut off, and is refunded.
 CREATE TABLE IF NOT EXISTS hands (
     id         UUID PRIMARY KEY,
     game       TEXT NOT NULL,
     boot       BIGINT NOT NULL,
     status     TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done', 'refunded')),
-    detail     JSONB,                         -- cards and moves, written only after the hand ends
+    detail     JSONB,                         -- cards and moves, written only after the hand ends (Sky Builder: after every floor)
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     ended_at   TIMESTAMPTZ
 );
@@ -63,7 +63,10 @@ CREATE TABLE IF NOT EXISTS fair_seeds (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS fair_seeds_current_idx ON fair_seeds (user_id, status) WHERE status <> 'revealed';
 CREATE INDEX IF NOT EXISTS fair_seeds_user_idx ON fair_seeds (user_id, id);
-CREATE INDEX IF NOT EXISTS hands_seed_idx ON hands ((detail->>'seed')) WHERE game = 'limbo';
+DROP INDEX IF EXISTS hands_seed_idx; -- replaced by the next one
+CREATE INDEX IF NOT EXISTS hands_game_idx ON hands (game, ended_at);
+CREATE INDEX IF NOT EXISTS hands_player_idx ON hands ((detail->>'player'), ended_at) WHERE game = 'sky_builder';
+CREATE INDEX IF NOT EXISTS hands_fair_idx ON hands ((detail->>'seed'), game);
 
 -- Crash seeds. A chain is made backwards: the seed of each round is the SHA-256 of the seed of the round after it.
 -- So every finished round already fixes all later ones. terminal_seed is secret; `used` rounds have been started.
@@ -74,3 +77,27 @@ CREATE TABLE IF NOT EXISTS crash_chains (
     used          INTEGER NOT NULL DEFAULT 0,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Admin panel. Admins are not players: they have their own accounts, sessions and cookie.
+CREATE TABLE IF NOT EXISTS admins (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    username      TEXT NOT NULL UNIQUE,       -- lower case
+    password_hash TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS admin_sessions (
+    token_hash TEXT PRIMARY KEY,
+    admin_id   BIGINT NOT NULL REFERENCES admins (id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL
+);
+-- What admins did. Rows are only ever added, in the same transaction as the action itself.
+CREATE TABLE IF NOT EXISTS admin_log (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    admin_id   BIGINT NOT NULL REFERENCES admins (id),
+    action     TEXT NOT NULL,
+    user_id    BIGINT REFERENCES users (id),
+    detail     JSONB NOT NULL DEFAULT '{}',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS admin_log_user_idx ON admin_log (user_id, id);
+CREATE INDEX IF NOT EXISTS hands_created_idx ON hands (created_at);

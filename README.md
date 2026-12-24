@@ -1,6 +1,6 @@
 # Royal Club
 
-A browser-based gaming lobby with 22 card, crash, lottery and arcade games. Everything runs on free test chips: there are no payments and no withdrawals.
+A browser-based gaming lobby with 24 card, crash, lottery and arcade games. Everything runs on free test chips: there are no payments and no withdrawals.
 
 The pages are plain HTML, CSS and JavaScript with no build step. The server is Node.js (Express) with PostgreSQL.
 
@@ -10,8 +10,8 @@ The pages are plain HTML, CSS and JavaScript with no build step. The server is N
 |---|---|
 | Card tables | 3 Patti, Indian Rummy, Dragon vs Tiger, Andar Bahar |
 | Crash and dice | Aviator, Crash, Limbo, Dice, Coin Flip, Balloon Mania |
-| Mines and tower | Mines, Chicken Road, Tower Rush |
-| Slots and wheels | Fortune Gems, Wheel Out, Scratch & Win |
+| Mines and tower | Mines, Sky Builder, Chicken Road, Tower Rush |
+| Slots and wheels | Gem Temple, Fortune Gems, Wheel Out, Scratch & Win |
 | Lotteries | Win Go, K3 Lotre, 5D Lotre, TRX Win Go (simulated blocks) |
 | Arcade | Tappy Bird, Aim & Win |
 
@@ -48,24 +48,31 @@ server/rummy.js          Rummy rules, cards and turns
 server/crash.js          Crash rounds, bets and seeds
 games/crashRules.js      Crash curve and odds; used by the server and the browser
 server/coinFlip.js       Coin Flip bets and results
-server/fairness.js       Provably fair seeds and Limbo rounds
+server/fairness.js       Provably fair seeds of Limbo, Gem Temple and Sky Builder
 games/limboRules.js      Limbo odds; used by the server and the browser
+games/gemTempleRules.js  Gem Temple symbols, odds and prizes; used by the server and the browser
+js/seedPanel.js          Provably fair dialog of Limbo, Gem Temple and Sky Builder
+server/skyBuilder.js     Sky Builder rounds and player lists
+games/skyBuilderRules.js Sky Builder floors, chances and prizes; used by the server and the browser
 games/rummyHand.js       Judges Rummy hands; used by the server and the browser
 js/tableClient.js        Shared by the table screens: connection, joining, countdown
+server/admin.js          Admin API: players, chips, history, log
+admin/                   Admin panel page, served at /admin/
+server/http.js           Errors and rate limits shared by both APIs
 server/bank.js           Moves chips between players and hands
 server/sessions.js       Finds the player behind a session cookie
 server/db.js             PostgreSQL or PGlite connection
-server/schema.sql        Tables: users, sessions, ledger, hands
+server/schema.sql        Tables: users, sessions, ledger, hands, seeds, admins
 server/passwords.js      Argon2id password hashing
-test/                    API, table, Coin Flip, Limbo and Crash tests
+test/                    API, admin, table, Coin Flip, Limbo, Gem Temple, Sky Builder and Crash tests
 ```
 
 To add a game: add its screen to `index.html`, its class to `games/`, an entry in `GAME_VIEWS` (`js/app.js`) and one in `LOBBY_GAMES` (`js/lobby.js`).
 
 ## Rules worth knowing
 
-- **Results** come from SHA-256 of a server seed, client seed, round number and game name. This covers every game except 3 Patti, Rummy, Coin Flip, Limbo and Crash. The "Provably fair" dialog reveals the old seed on rotation and checks recent rounds. With no server, both seeds are in the browser.
-- **Return to player** is about 97% for Aviator, Balloon Mania, Chicken Road, Tower Rush, Fortune Gems, Wheel Out, Scratch & Win and Aim & Win (on hits); 98% for Mines and Coin Flip, 98.5% for Dice, 99% for Limbo and Crash.
+- **Results** come from SHA-256 of a server seed, client seed, round number and game name. This covers every game except 3 Patti, Rummy, Coin Flip, Limbo, Gem Temple, Sky Builder and Crash. The "Provably fair" dialog reveals the old seed on rotation and checks recent rounds. With no server, both seeds are in the browser.
+- **Return to player** is about 97% for Aviator, Balloon Mania, Chicken Road, Tower Rush, Sky Builder, Gem Temple, Fortune Gems, Wheel Out, Scratch & Win and Aim & Win (on hits); 98% for Mines and Coin Flip, 98.5% for Dice, 99% for Limbo and Crash.
 - **Leaving a game** returns bets on rounds that have not started, and settles rounds in progress. Leaving 3 Patti folds the hand, and leaving Rummy drops it.
 - **Rummy** needs all 13 cards in sequences or sets, with one pure and one more sequence. Dropping costs 20 points before your first pick and 40 after it; a wrong declare costs 80. See below for the multiplayer rules.
 - **3 Patti** opens all cards when the pot reaches 60 boots. On equal hands, whoever asked for the show loses. See below for the multiplayer rules.
@@ -96,6 +103,21 @@ Seats, reconnects, refunds and the one-server limit work as in 3 Patti. The diff
 - A round is `SHA-256(serverSeed:clientSeed:round:limbo:0)`: the first 13 hex digits divided by 2^52 give n, and the multiplier is 0.99 / (1 - n), rounded down to hundredths, from 1.00 to 1000.00.
 - The hashes of the current and the next server seed are always visible on the game page. Changing seeds reveals the old one, and the browser then recomputes the last 20 rounds.
 
+## Gem Temple
+
+- A 3x3 slot with 5 lines, a special reel that multiplies line wins by 1x to 15x, and a wheel that pays 3x to 1000x the bet. The largest win is 15,000x.
+- Extra bet costs 50% more per spin, removes 1x from the special reel and brings the wheel more often. The return is 97% with and without it.
+- A spin uses `SHA-256(serverSeed:clientSeed:round:gem-temple:i)` for i = 0, 1, 2: four numbers from each hash, first the nine cells, then the special reel, then the wheel. It shares seeds and round numbers with Limbo.
+- The name and artwork are our own; keep other studios' names and logos out unless the client has a licence for them.
+
+## Sky Builder
+
+- Every floor either stands and raises the multiplier, or ends the round. The chance to stand is 1 / (average factor of that floor), so the return is 97% whenever the player stops. The page shows the chance of the next floor.
+- Golden and triple floors are rare; every 8th floor is a gift floor. "2X Chance" doubles the share of special floors and lowers the chance to stand to match. A bought bonus costs 10 bets and starts at 3x to 70x.
+- A round is stored after every floor. It survives a lost connection, leaving the page and a server restart, and a player has one at a time.
+- Floor i uses `SHA-256(serverSeed:clientSeed:round:sky-builder:i)`. Seeds cannot be changed during a round, because the revealed seed would show the next floors.
+- The player lists show real rounds with shortened names.
+
 ## Crash
 
 - One live round for everyone: 7 seconds to bet, then the multiplier rises until it crashes. A player can place two bets per round, each with its own automatic cash out.
@@ -111,10 +133,19 @@ Seats, reconnects, refunds and the one-server limit work as in 3 Patti. The diff
 - Every balance change is a row in `ledger`, and the rows of a player add up to their balance.
 - Guests play without an account. Their chips stay in the browser.
 
+## Admin panel
+
+- Open `/admin/`. On the first start the terminal prints a one-time code for creating the first admin. For another admin or a forgotten password, start once with `ADMIN_SETUP=1`; a new code is printed, and an existing username gets the new password.
+- Admins have their own accounts, separate from players. A session lasts 8 hours. There is no second login factor yet, so on a live server also limit `/admin/` and `/api/admin/` to known addresses in the proxy.
+- It shows the live tables, players, their balance changes and finished games. Admins can block a player and add or remove chips, always with a reason. Chips cannot be removed during a hand.
+- Every login and change is a row in `admin_log`, written together with the change.
+- "Shak" lists pairs with 5 or more shared table hands in 30 days. It is a hint, not proof: with few players online the same people meet often.
+- Admins cannot see cards or seeds of a running game, and cannot change results.
+
 ## Limits
 
-All games except 3 Patti, Rummy, Coin Flip, Limbo and Crash still run in the browser, and the server accepts the win and loss amounts the browser sends (`POST /api/wallet/changes`). A player can therefore fake a balance. This is for test chips only and must not be used with real money until the games run on the server.
+All games except 3 Patti, Rummy, Coin Flip, Limbo, Gem Temple, Sky Builder and Crash still run in the browser, and the server accepts the win and loss amounts the browser sends (`POST /api/wallet/changes`). A player can therefore fake a balance. This is for test chips only and must not be used with real money until the games run on the server.
 
 ## Deploy
 
-Run it on a host that keeps a Node.js process running, behind HTTPS, with `NODE_ENV=production`, `DATABASE_URL` and `TRUST_PROXY` set (see `.env.example`). A static host such as the current Vercel setup (`vercel.json`) shows the lobby and guest play, but login, 3 Patti, Rummy, Coin Flip, Limbo and Crash do not work there. A proxy such as nginx must pass on WebSocket upgrades for `/ws/` and the original `Host` header.
+Run it on a host that keeps a Node.js process running, behind HTTPS, with `NODE_ENV=production`, `DATABASE_URL` and `TRUST_PROXY` set (see `.env.example`). A static host such as the current Vercel setup (`vercel.json`) shows the lobby and guest play, but login, 3 Patti, Rummy, Coin Flip, Limbo, Gem Temple, Sky Builder and Crash do not work there. A proxy such as nginx must pass on WebSocket upgrades for `/ws/` and the original `Host` header.

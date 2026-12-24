@@ -146,6 +146,20 @@ function createRealtime(server, db, { timing, decks = {} } = {}) {
 
     return {
         tableCount: () => tables.size,
+        // For the admin panel. No cards: an admin must not know more about a running hand than the players
+        overview: () => ({
+            online: clients.size,
+            tables: [...tables].filter(t => t.players.length > 0).map(t => ({ game: t.game, stake: t.stake, phase: t.phase, players: t.players.map(p => p.name) }))
+        }),
+        // Disconnects a blocked player. Their hand is folded, and running Crash bets are cashed out
+        async kick(userId) {
+            const ws = clients.get(userId);
+            clients.delete(userId);
+            if (ws) ws.close(4003, 'blocked');
+            const table = seatedAt.get(userId);
+            if (table) await table.leave(userId).catch(err => console.error('Could not remove a blocked player:', err));
+            if (ws && ws.game === 'crash') await crash.leave({ id: userId }).catch(err => console.error('Could not remove a blocked player:', err));
+        },
         // Call once before players connect
         recover: () => bank.refundOpenHands(),
         // Stops all tables and gives back the bets of unfinished hands

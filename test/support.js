@@ -11,13 +11,14 @@ const NAMES = { A: 14, K: 13, Q: 12, J: 11 };
 const cards = text => text.split(' ').map(c => ({ suit: c.slice(-1), name: c.slice(0, -1), rank: NAMES[c.slice(0, -1)] || Number(c.slice(0, -1)) }));
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-let db, server, realtime, base;
+let db, app, server, realtime, base;
 const table = { nextDeck: null, crash: null }; // hands in dealing order, or null for a random shuffle
 
 async function start(timing) {
     db = await openDb({ memory: true });
-    server = http.createServer(createApp(db, { secureCookies: false }));
-    realtime = createRealtime(server, db, { timing, decks: { teen_patti: nextDeckOrShuffle, rummy: rummyDeck, crash: () => table.crash } });
+    app = createApp(db, { secureCookies: false });
+    server = http.createServer(app);
+    realtime = app.locals.realtime = createRealtime(server, db, { timing, decks: { teen_patti: nextDeckOrShuffle, rummy: rummyDeck, crash: () => table.crash } });
     await new Promise(resolve => server.listen(0, resolve));
     base = `localhost:${server.address().port}`;
 }
@@ -141,5 +142,5 @@ async function stop() {
 
 module.exports = {
     start, stop, tablesEmpty, player, seat, quit, checkBooks, checkLedger, cards, wait, table,
-    get db() { return db; }, get base() { return base; }, get realtime() { return realtime; }
+    get db() { return db; }, get app() { return app; }, get base() { return base; }, get realtime() { return realtime; }
 };

@@ -7,16 +7,22 @@ const PORT = process.env.PORT || 3000;
 
 async function main() {
     const db = await openDb();
-    const server = http.createServer(createApp(db));
-    const realtime = createRealtime(server, db);
+    const app = createApp(db);
+    const server = http.createServer(app);
+    const realtime = app.locals.realtime = createRealtime(server, db); // the admin panel uses it
     const refunded = await realtime.recover();
     if (refunded) console.log(`Refunded ${refunded} unfinished hand(s) from the last run.`);
+
+    const setupCode = await app.locals.openAdminSetup(process.env.ADMIN_SETUP === '1');
 
     server.on('error', err => {
         console.error(err.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Set another PORT in .env.` : err.message);
         db.close().finally(() => process.exit(1));
     });
-    server.listen(PORT, () => console.log(`Royal Club is running at http://localhost:${PORT} (${db.kind})`));
+    server.listen(PORT, () => {
+        console.log(`Royal Club is running at http://localhost:${PORT} (${db.kind})`);
+        if (setupCode) console.log(`Create an admin at http://localhost:${PORT}/admin/ with this one-time code: ${setupCode}`);
+    });
 
     let stopping = false;
     const stop = async () => {

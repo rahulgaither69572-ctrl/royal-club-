@@ -1,5 +1,8 @@
 // Moves chips between players and hands. Every move is one transaction and one ledger row.
 
+// Rounds of these games are kept in the database, not in memory, so a restart does not end them
+const RESUMABLE = ['sky_builder'];
+
 function createBank(db) {
     // Adds (or takes, when negative) chips. Returns the new balance, or null if the player cannot pay.
     async function move(tx, userId, amount, reason, handId, minBalance = 0, requestId = null) {
@@ -15,6 +18,14 @@ function createBank(db) {
 
     const stakes = async (tx, handId) => (await tx.query(
         'SELECT user_id, -sum(amount) AS staked FROM ledger WHERE hand_id = $1 GROUP BY user_id ORDER BY user_id', [handId])).rows;
+
+    // Stores the state of a round, and pays when it is over
+    async function saveRound(tx, id, game, userId, balance, { over, ...detail }) {
+        await tx.query("UPDATE hands SET detail = $2, status = $3, ended_at = CASE WHEN $3 = 'done' THEN now() END WHERE id = $1",
+            [id, JSON.stringify(detail), over ? 'done' : 'open']);
+        if (over && detail.payout > 0) balance = await move(tx, userId, detail.payout, `${game}_win`, id);
+        return { id, detail, status: over ? 'done' : 'open', balance };
+    }
 
     return {
         async getBalance(userId) {
@@ -110,9 +121,33 @@ function createBank(db) {
             return { detail: stored, balance };
         }),
 
+        // A game of several steps, one round per player at a time. play(tx) and step(tx, detail) return the new detail,
+        // with over: true and a payout when the round has ended. Both return { id, detail, status, balance }.
+        // startRound returns the open round if there is one, and null if the player cannot pay.
+        startRound: (id, game, userId, cost, play) => db.tx(async tx => {
+            const user = (await tx.query("SELECT balance FROM users WHERE id = $1 AND status = 'active' FOR UPDATE", [userId])).rows[0];
+            if (!user) return null;
+            const earlier = (await tx.query(
+                "SELECT * FROM hands WHERE (id = $1 OR status = 'open') AND game = $2 AND detail->>'player' = $3 ORDER BY status = 'open' DESC LIMIT 1", [id, game, String(userId)])).rows[0];
+            if (earlier) return { ...earlier, balance: Number(user.balance) };
+            if (Number(user.balance) < cost) return null;
+            const detail = { ...await play(tx), player: String(userId) };
+            await tx.query('INSERT INTO hands (id, game, boot) VALUES ($1, $2, $3)', [id, game, cost]);
+            return saveRound(tx, id, game, userId, await move(tx, userId, -cost, `${game}_bet`, id), detail);
+        }),
+
+        // Returns null if the player has no such round. A finished round is returned as it is.
+        continueRound: (id, game, userId, step) => db.tx(async tx => {
+            const user = (await tx.query("SELECT balance FROM users WHERE id = $1 AND status = 'active' FOR UPDATE", [userId])).rows[0];
+            const hand = user && (await tx.query("SELECT * FROM hands WHERE id = $1 AND game = $2 AND detail->>'player' = $3", [id, game, String(userId)])).rows[0];
+            if (!hand) return null;
+            const balance = Number(user.balance);
+            return hand.status === 'open' ? saveRound(tx, id, game, userId, balance, await step(tx, hand.detail)) : { ...hand, balance };
+        }),
+
         // Gives back the bets of hands that never finished
         async refundOpenHands() {
-            const { rows } = await db.query("SELECT id, game FROM hands WHERE status = 'open'");
+            const { rows } = await db.query("SELECT id, game FROM hands WHERE status = 'open' AND NOT (game = ANY($1))", [RESUMABLE]);
             for (const hand of rows) {
                 await db.tx(async tx => {
                     const closed = await tx.query(

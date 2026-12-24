@@ -34,6 +34,14 @@ const LOBBY_GAMES = [
         art: '<rect x="61" y="14" width="38" height="52" rx="5" fill="#dcb15c"/><text x="80" y="48" text-anchor="middle" font-size="24" font-weight="800" fill="#4e370d">J</text><g fill="#fbf8f0" stroke="#bfcfd2"><rect x="14" y="52" width="32" height="44" rx="4"/><rect x="26" y="52" width="32" height="44" rx="4"/><rect x="102" y="52" width="32" height="44" rx="4"/><rect x="114" y="52" width="32" height="44" rx="4"/></g><circle cx="42" cy="74" r="6" fill="#c5423f"/><circle cx="130" cy="74" r="6" fill="#1c1f22"/>'
     },
     {
+        view: 'game-sky-builder', title: 'Sky Builder', tag: '97% RTP', cats: 'mines', words: 'tower rush floors crane build cash out', color: '#2f8fae',
+        art: '<path d="M0 78H160V110H0Z" fill="#c9a26a"/><path d="M0 60Q30 38 56 62T112 64T160 56V80H0Z" fill="#5f8f6a"/><path d="M80 0V12" stroke="#4a3520" stroke-width="2"/><path d="M80 12L64 22H96Z" fill="none" stroke="#4a3520" stroke-width="2"/><use href="#sb-art-floor0" x="61" y="20" width="38" height="32"/><use href="#sb-art-gold" x="61" y="56" width="38" height="32"/>'
+    },
+    {
+        view: 'game-gem-temple', title: 'Gem Temple', tag: '97% RTP', cats: 'slot', words: 'slot gems jewel reels multiplier lucky wheel', color: '#6a3b22',
+        art: '<rect x="18" y="16" width="124" height="80" rx="8" fill="#a9683f"/><rect x="25" y="24" width="80" height="64" fill="#e9d3a4"/><rect x="111" y="24" width="24" height="64" fill="#7d2028"/><use href="#gt-ruby" x="27" y="43" width="25" height="25"/><use href="#gt-wild" x="52" y="42" width="27" height="27"/><use href="#gt-ruby" x="79" y="43" width="25" height="25"/><text x="123" y="62" text-anchor="middle" font-size="15" font-weight="800" fill="#ffd566">10x</text><path d="M25 56H105" stroke="#dcb15c" stroke-width="2" opacity=".6"/>'
+    },
+    {
         view: 'game-fortune-gems', title: 'Fortune Gems', tag: '97% RTP', cats: 'slot', words: 'slot jewel reels', color: '#7a4a1d',
         art: '<rect x="22" y="22" width="116" height="66" rx="8" fill="#4f2e10"/><g fill="#f5ead4"><rect x="28" y="28" width="32" height="54" rx="4"/><rect x="64" y="28" width="32" height="54" rx="4"/><rect x="100" y="28" width="32" height="54" rx="4"/></g><g fill="#b5403d"><path d="M36 48h16l5 7-13 14-13-14Z"/><path d="M72 48h16l5 7-13 14-13-14Z"/><path d="M108 48h16l5 7-13 14-13-14Z"/></g>'
     },

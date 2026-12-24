@@ -80,7 +80,7 @@ class AuthSystem {
     // Places a bet in a game the server plays in one step. Returns the answer, or null if the account changed meanwhile.
     async placeBet(path, bet) {
         const { playerId } = this.currentUser;
-        const request = { ...bet, id: this.newId() };
+        const request = { id: this.newId(), ...bet }; // steps of a round bring the id of the round
         await this.flush(); // results of other games first, so the server knows the balance
         let res;
         // The same id is sent again after a lost connection, so one press can never bet twice

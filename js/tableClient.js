@@ -56,6 +56,11 @@ class TableClient {
                 this.render('Game doosri window mein khul gaya hai. Yahan khelne ke liye page refresh karein.');
                 return;
             }
+            if (e.code === 4003) {
+                this.table = null;
+                this.render('Yeh account block hai. Support se baat karein.');
+                return;
+            }
             this.render('Server se connection toot gaya. Dobara jod rahe hain...');
             this.retry = setTimeout(() => this.connect(), this.retryDelay);
             this.retryDelay = Math.min(this.retryDelay * 2, 10000);
