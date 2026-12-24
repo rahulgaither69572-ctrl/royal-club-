@@ -73,6 +73,7 @@ games/rummyHand.js       Judges Rummy hands; used by the server and the browser
 js/tableClient.js        Shared by the table screens: connection, joining, countdown
 server/admin.js          Admin API: players, chips, history, games, log
 admin/                   Admin panel page, served at /admin/
+server/reports.js        Reports and CSV files for admins
 server/totp.js           Codes of authenticator apps
 server/qr.js             Draws the QR code for connecting one
 server/http.js           Errors and rate limits shared by both APIs
@@ -186,6 +187,7 @@ Seats, reconnects, refunds and the one-server limit work as in 3 Patti. The diff
 - **Password reset:** an admin creates a one-time code for a player, valid for 30 minutes, and sends it over the player's registered contact. The player chooses the new password under "Password bhool gaye?", so no admin knows it, and all other sessions end. The server sends no emails itself.
 - It shows the live tables, players, their balance changes and finished games. Admins can block a player and add or remove chips, always with a reason. Chips cannot be removed during a hand.
 - "Games" closes a game or lowers its largest bet. New bets stop at once, also at running tables; open rounds can be finished. Free games are only closed in the lobby.
+- "Reports" shows bets, winnings and the house's profit per game and per day (UTC), the players who won and lost most, and chips given outside games, for up to 366 days. Each can be downloaded as CSV; downloads are logged. Chips that were only held and given back, as in Rummy, do not count as bets.
 - Every login and change is a row in `admin_log`, written together with the change.
 - "Shak" lists pairs with 5 or more shared table hands in 30 days. It is a hint, not proof: with few players online the same people meet often.
 - Admins cannot see cards or seeds of a running game, and cannot change results.

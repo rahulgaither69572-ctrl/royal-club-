@@ -40,6 +40,10 @@
 .a-dialog h2 { font-size: 19px; margin-bottom: 14px; }
 .a-dialog form { display: grid; gap: 14px; }
 .a-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; padding: 12px; background: var(--bg); border-radius: var(--radius-sm); }
+.a-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px; margin: 28px 0 8px; }
+.a-heading h2 { margin: 0; }
+.a-main a.btn-secondary { display: inline-grid; place-items: center; color: var(--text); font-size: 14px; text-decoration: none; }
+.a-row input[type=date] { flex: 0 1 180px; min-width: 140px; color-scheme: dark; }
 .a-form { display: grid; gap: 14px; }
 .a-qr { display: block; width: 220px; max-width: 100%; margin: 0 auto; background: #fff; border-radius: var(--radius-sm); fill: #000; }
 .a-key { padding: 10px 12px; background: var(--bg); border-radius: var(--radius-sm); font-family: monospace; font-size: 15px; overflow-wrap: anywhere; user-select: all; }

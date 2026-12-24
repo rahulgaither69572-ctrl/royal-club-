@@ -141,3 +141,7 @@ CREATE TABLE IF NOT EXISTS password_resets (
     admin_id   BIGINT NOT NULL REFERENCES admins (id),
     expires_at TIMESTAMPTZ NOT NULL
 );
+
+-- For reports
+CREATE INDEX IF NOT EXISTS hands_ended_idx ON hands (ended_at);
+CREATE INDEX IF NOT EXISTS ledger_other_idx ON ledger (created_at) WHERE hand_id IS NULL;

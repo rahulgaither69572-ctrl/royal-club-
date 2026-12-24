@@ -7,6 +7,7 @@ const { hashToken } = require('./sessions');
 const { GAMES } = require('./settings');
 const totp = require('./totp');
 const { qrCode } = require('./qr');
+const { createReports, readRange } = require('./reports');
 const { ApiError, createLimiter, text, isUuid } = require('./http');
 
 const COOKIE = 'rc_admin';
@@ -285,6 +286,16 @@ function createAdmin(db, { secureCookies, settings }) {
                 together: Number(r.together), share: Math.floor(Number(r.share)), referred: r.referred
             }))
         });
+    });
+
+    const reports = createReports(db);
+    router.get('/reports', async (req, res) => res.json(await reports.summary(readRange(req.query))));
+    router.get('/reports/:name.csv', async (req, res) => {
+        const range = readRange(req.query);
+        const { name } = req.params;
+        const file = await reports.csv(name, range);
+        await log(db, req.admin.id, 'export', null, { file: name, from: range.from, to: range.to }); // it holds player data
+        res.attachment(`royal-club-${name}-${range.from}-${range.to}.csv`).type('text/csv').send(file);
     });
 
     router.get('/log', async (req, res) => {

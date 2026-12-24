@@ -6,7 +6,7 @@ const dialog = $('dialog');
 const GAMES = { teen_patti: '3 Patti', rummy: 'Rummy', coin_flip: 'Coin Flip', limbo: 'Limbo', gem_temple: 'Gem Temple', sky_builder: 'Sky Builder', dice: 'Dice', mines: 'Mines', chicken_road: 'Chicken Road', tower_rush: 'Tower Rush', balloon: 'Balloon Mania', dragon_tiger: 'Dragon vs Tiger', andar_bahar: 'Andar Bahar', aviator: 'Aviator', fortune_gems: 'Fortune Gems', wheelout: 'Wheel Out', scratch: 'Scratch & Win', color: 'Win Go', k3: 'K3 Lotre', '5d': '5D Lotre', trx: 'TRX Win Go', crash: 'Crash' };
 const REASONS = { signup: 'Signup bonus', browser_game: 'Browser game (purana)', daily_spin: 'Daily spin', free_chips: 'Free chips', admin: 'Admin ne badla' };
 const STEPS = { boot: 'boot', bet: 'bet', win: 'jeet', return: 'wapas', refund: 'refund' };
-const ACTIONS = { setup: 'Admin banaya / password badla', login: 'Login', login_failed: 'Galat password', code_failed: 'Galat 2FA code', backup_code: 'Backup code se login / badlav', '2fa': 'Authenticator app joda', reset_code: 'Password reset code banaya', reset_used: 'Player ne reset code se password badla', block: 'Block', unblock: 'Unblock', chips: 'Chips badle', game: 'Game setting' };
+const ACTIONS = { setup: 'Admin banaya / password badla', login: 'Login', login_failed: 'Galat password', code_failed: 'Galat 2FA code', backup_code: 'Backup code se login / badlav', '2fa': 'Authenticator app joda', export: 'Report download', reset_code: 'Password reset code banaya', reset_used: 'Player ne reset code se password badla', block: 'Block', unblock: 'Unblock', chips: 'Chips badle', game: 'Game setting' };
 const PHASES = { waiting: 'Intezaar', starting: 'Shuru ho raha hai', betting: 'Khel rahe hain', playing: 'Khel rahe hain', show: 'Hand khatam' };
 const HAND_STATUS = { open: 'Chal raha hai', done: 'Poora', refunded: 'Refund hua' };
 
@@ -172,9 +172,48 @@ const PAGES = {
         ];
     },
 
+    async reports() {
+        const date = daysAgo => new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10); // UTC, as on the server
+        const input = (label, value) => el('input', { class: 'field-input', type: 'date', 'aria-label': label, value, max: date(0), required: true });
+        const [from, to] = [input('Kab se', date(6)), input('Kab tak', date(0))];
+        const results = el('div');
+        let latest = 0;
+        const load = async () => {
+            const turn = ++latest;
+            const range = `from=${from.value}&to=${to.value}`;
+            const r = await api(`reports?${range}`);
+            if (turn !== latest) return; // another range was chosen meanwhile
+            const heading = (text, file) => el('div', { class: 'a-heading' }, el('h2', {}, text),
+                file ? el('a', { class: 'btn-secondary', href: `/api/admin/reports/${file}.csv?${range}`, download: '' }, 'CSV download') : null);
+            const money = [['Lagaya', x => chips(x.bet), 'num'], ['Jeeta', x => chips(x.won), 'num']];
+            const house = ['House ka fayda', x => signed(x.house), 'num'];
+            const people = list => table([['Player', p => playerLink(p.playerId, p.username)], ['Rounds', p => String(p.rounds), 'num'], ...money, ['Jeet / haar', p => signed(p.net), 'num']], list, 'Koi nahi.');
+            results.replaceChildren(
+                stats([['House ka fayda', signed(r.total.house)], ['Lagaya', chips(r.total.bet)], ['Jeeta', chips(r.total.won)], ['Rounds', String(r.total.rounds)], ['Khelne wale players', String(r.total.players)],
+                    ['Games ke bahar diye chips', chips(r.given.reduce((sum, g) => sum + g.chips, 0))]]),
+                heading('Har game', 'games'),
+                table([['Game', g => gameName(g.game)], ['Rounds', g => String(g.rounds), 'num'], ['Players', g => String(g.players), 'num'], ...money, house], r.games, 'In dino mein koi game nahi hua.'),
+                heading('Har din', 'days'),
+                table([['Din', d => d.day], ['Naye players', d => String(d.joined), 'num'], ['Rounds', d => String(d.rounds), 'num'], ['Players', d => String(d.players), 'num'], ...money, house], [...r.days].reverse()),
+                heading('Sabse zyada jeetne wale', 'players'), people(r.winners),
+                heading('Sabse zyada haarne wale'), people(r.losers),
+                heading('Games ke bahar chips'),
+                table([['Wajah', g => reasonName(g.reason)], ['Kitni baar', g => String(g.times), 'num'], ['Chips', g => signed(g.chips), 'num']], r.given));
+        };
+        const submit = e => { if (e) e.preventDefault(); load().catch(alertBox); };
+        const quick = (label, days) => el('button', { type: 'button', class: 'btn-secondary', onclick: () => { from.value = date(days - 1); to.value = date(0); submit(); } }, label);
+        await load();
+        return [
+            el('h1', {}, 'Reports'),
+            el('form', { class: 'a-row', onsubmit: submit }, from, to, el('button', { class: 'btn-promo-action' }, 'Dikhayein'), quick('Aaj', 1), quick('7 din', 7), quick('30 din', 30)),
+            el('p', { class: 'a-note' }, 'Din UTC ke hisaab se hain. Round us din gina jaata hai jab khatam hua. 3 Patti aur Rummy mein players aapas mein khelte hain, isliye wahan house ka fayda ₹0 hota hai.'),
+            results
+        ];
+    },
+
     async log() {
         const first = await api('log');
-        const detail = g => (g.action === 'game' ? `${g.detail.game} ${g.detail.open ? 'chalu' : 'band'}, sabse badi bet ${chips(g.detail.maxBet)}: ${g.detail.reason}` : [g.detail.amount ? `${g.detail.amount > 0 ? '+' : '−'}${chips(Math.abs(g.detail.amount))}` : '', g.detail.reason].filter(Boolean).join(': '));
+        const detail = g => (g.action === 'export' ? `${g.detail.file}: ${g.detail.from} se ${g.detail.to}` : g.action === 'game' ? `${g.detail.game} ${g.detail.open ? 'chalu' : 'band'}, sabse badi bet ${chips(g.detail.maxBet)}: ${g.detail.reason}` : [g.detail.amount ? `${g.detail.amount > 0 ? '+' : '−'}${chips(Math.abs(g.detail.amount))}` : '', g.detail.reason].filter(Boolean).join(': '));
         return [
             el('h1', {}, 'Admin log'),
             pagedTable([['Samay', g => time(g.at)], ['Admin', g => g.admin], ['Kaam', g => ACTIONS[g.action] || g.action],

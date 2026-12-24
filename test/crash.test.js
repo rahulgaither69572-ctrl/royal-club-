@@ -5,7 +5,7 @@ const { CrashGame, buildChain, sha256 } = require('../server/crash');
 const t = require('./support');
 const { quit, wait, table } = t;
 
-test.before(() => t.start({ crash: { bet: 400, end: 150, spread: 20 } }));
+test.before(() => t.start({ crash: { bet: 800, end: 150, spread: 20 } }));
 test.afterEach(() => t.tablesEmpty()); // the next test must not join a round of this one
 test.after(() => t.stop());
 
