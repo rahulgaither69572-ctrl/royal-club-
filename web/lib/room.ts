@@ -99,9 +99,9 @@ export class Room<S extends RoomState> {
         }
         const before = this.view.table;
         if (message.type === 'state') {
-            this.showBalance(message.balance);
             this.set({ table: message, connected: true, waiting: false, notice: '', deadline: Date.now() + message.msLeft });
-            this.events.state(before, message);
+            this.events.state(before, message); // first, because a screen may hold back the prize in the balance
+            this.showBalance(message.balance);
             return;
         }
         if (message.type === 'left' && !this.seats) return;

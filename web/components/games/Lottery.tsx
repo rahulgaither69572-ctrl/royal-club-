@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { LOTTERIES } from '@games/lotteryRules.js';
-import type { LotteryRules } from '@games/lotteryRules.js';
 import { rupees } from '@/lib/api';
 import { play, saveBet } from '@/lib/browser';
 import { useClub } from '@/lib/club';
@@ -13,7 +12,7 @@ import { useRoom, useSeconds } from '@/lib/useRoom';
 import { Dialog } from '../Dialog';
 import { Chips, useChip } from './GamePage';
 
-interface Round<R> { round: number; seed: string; result: R }
+export interface Round<R> { round: number; seed: string; result: R }
 interface Mine { stakes: Record<string, number>; amount: number; payout: number }
 interface State<R> extends RoomState { round: number; commit: string; history: Round<R>[]; historyBase: string; result: R | null; players: number; mine: Mine | null }
 
@@ -35,13 +34,14 @@ interface Parts<R> {
 }
 
 // The seed must hash to the seed of the round before, and give the result that was shown
-const isFair = (rules: LotteryRules, r: Round<unknown>, seedBefore: string) =>
+interface FairRules { resultFromSeed(seed: string, sha256: (text: string) => string): unknown }
+const isFair = (rules: FairRules, r: Round<unknown>, seedBefore: string) =>
     sha256(r.seed) === seedBefore && JSON.stringify(rules.resultFromSeed(r.seed, sha256)) === JSON.stringify(r.result);
 
-function FairRounds<R>({ look, rules, table: t, onClose }: { look: Look<R>; rules: LotteryRules; table: State<R>; onClose(): void }) {
+export function FairRounds<R>({ title, text, rules, table: t, onClose }: { title: string; text(result: R): string; rules: FairRules; table: Pick<State<R>, 'commit' | 'history' | 'historyBase'>; onClose(): void }) {
     return (
         <Dialog label="Provably fair" className="wide" onClose={onClose}>
-            <h2 className="modal-title">{look.title}: provably fair</h2>
+            <h2 className="modal-title">{title}: provably fair</h2>
             <p className="modal-text">Saare rounds ke seeds ek chain mein pehle se bane hain: har round ke seed ka SHA-256 pichhle round ka seed hota hai. Isliye koi bhi round shuru hone se pehle hi tay hota hai aur bets dekhkar badla nahi ja sakta. Aapka browser neeche ke rounds khud ginta hai.</p>
             <dl className="fair-list"><div><dt>Is round ke seed ka hash</dt><dd className="mono">{t.commit}</dd></div></dl>
             <table className="record-table">
@@ -49,7 +49,7 @@ function FairRounds<R>({ look, rules, table: t, onClose }: { look: Look<R>; rule
                 <tbody>
                     {t.history.length === 0 && <tr><td colSpan={4}>Abhi koi round poora nahi hua.</td></tr>}
                     {t.history.map((r, i) => (
-                        <tr key={r.round}><td>{r.round}</td><td>{look.text(r.result)}</td><td className="mono">{r.seed}</td>
+                        <tr key={r.round}><td>{r.round}</td><td>{text(r.result)}</td><td className="mono">{r.seed}</td>
                             <td>{isFair(rules, r, t.history[i + 1]?.seed ?? t.historyBase) ? <span className="payout-win">Sahi</span> : <span className="payout-loss">Galat</span>}</td></tr>
                     ))}
                 </tbody>
@@ -133,7 +133,7 @@ export function Lottery<R>({ room: name, chip: chipName, look, tabs, under, chil
                 </table>
                 <button className="btn-guest-link limbo-fair-link" onClick={() => (t ? setShowFair(true) : toast('Pehle login karke round se judein.'))}>Provably fair: rounds jaanchein</button>
             </div>
-            {showFair && t && <FairRounds look={look} rules={LOTTERIES.rooms[name]} table={t} onClose={() => setShowFair(false)} />}
+            {showFair && t && <FairRounds title={look.title} text={look.text} rules={LOTTERIES.rooms[name]} table={t} onClose={() => setShowFair(false)} />}
             {window && <div className="app-modal-overlay active" onClick={() => setWindow(null)}><div className="modal-card center" role="status">{window}</div></div>}
         </>
     );

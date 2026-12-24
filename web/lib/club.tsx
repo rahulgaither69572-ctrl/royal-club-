@@ -22,6 +22,7 @@ interface Club {
     signIn(user: User): void;
     logout(): Promise<Answer<object>>;
     setWallet(playerId: string, wallet: number): void;
+    addWallet(playerId: string, amount: number): void; // shows a prize that was held back until its animation ended
     isClosed(id: string): boolean;
     canEnter(id: string): boolean;
     dialog: DialogName | null;
@@ -94,6 +95,8 @@ export function ClubProvider({ inGame, children }: { inGame: boolean; children: 
 
     const setWallet = useCallback((playerId: string, wallet: number) => setUser(u => (u && u.playerId === playerId ? { ...u, wallet } : u)), []);
 
+    const addWallet = useCallback((playerId: string, amount: number) => setUser(u => (u && u.playerId === playerId ? { ...u, wallet: u.wallet + amount } : u)), []);
+
     const club = useMemo<Club>(() => {
         const state = (id: string) => states[id.replaceAll('-', '_')];
         const finish = () => { // done with the dialog a game asked for
@@ -101,7 +104,7 @@ export function ClubProvider({ inGame, children }: { inGame: boolean; children: 
             if (next) location.href = `/play/${next}`;
         };
         return {
-            inGame, setWallet, user, ready, dialog, prefill, category, query, toasts, toast,
+            inGame, setWallet, addWallet, user, ready, dialog, prefill, category, query, toasts, toast,
             signIn(player) {
                 setUser(player);
                 finish();
@@ -139,7 +142,7 @@ export function ClubProvider({ inGame, children }: { inGame: boolean; children: 
                 if (text.trim()) pickCategory('all');
             }
         };
-    }, [inGame, setWallet, user, ready, states, dialog, next, prefill, category, query, toasts, toast]);
+    }, [inGame, setWallet, addWallet, user, ready, states, dialog, next, prefill, category, query, toasts, toast]);
 
     return <Context value={club}>{children}</Context>;
 }

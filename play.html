@@ -87,132 +87,6 @@
         </aside>
 
         <main class="main-content">
-        <!-- ================= VIEW 2: DRAGON VS TIGER ================= -->
-        <div id="view-game-dragon-tiger" class="view-screen">
-            <div class="game-view-header">
-                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
-                <div class="game-view-title">Dragon vs Tiger </div>
-                <div class="game-round-timer" id="dt-timer">12s</div>
-            </div>
-
-            <div class="dt-table-container">
-                <div class="dt-versus-display">
-                    <div class="dt-fighter-side">
-                        <span class="dt-fighter-title title-dragon">DRAGON</span>
-                        <div id="dt-card-dragon" class="game-card-view card-back">
-                            <div class="card-pattern">🐉</div>
-                        </div>
-                    </div>
-
-                    <div class="dt-vs-icon">VS</div>
-
-                    <div class="dt-fighter-side">
-                        <span class="dt-fighter-title title-tiger">TIGER</span>
-                        <div id="dt-card-tiger" class="game-card-view card-back">
-                            <div class="card-pattern">🐅</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Bet Areas -->
-                <div class="dt-bet-areas-grid">
-                    <div id="dt-area-dragon" class="dt-bet-box dt-bet-dragon" onclick="window.dragonTigerGame.placeBet('dragon')">
-                        <div class="bet-label" style="color: var(--dragon);">DRAGON</div>
-                        <div class="bet-odds">1 : 1 (2x)</div>
-                        <div class="bet-amounts-info">
-                            <div id="dt-totalbet-dragon">Total: ₹0</div>
-                            <div id="dt-mybet-dragon" class="my-bet-amt">My: ₹0</div>
-                        </div>
-                    </div>
-
-                    <div id="dt-area-tie" class="dt-bet-box dt-bet-tie" onclick="window.dragonTigerGame.placeBet('tie')">
-                        <div class="bet-label" style="color: var(--win);">TIE</div>
-                        <div class="bet-odds">1 : 8 (9x)</div>
-                        <div class="bet-amounts-info">
-                            <div id="dt-totalbet-tie">Total: ₹0</div>
-                            <div id="dt-mybet-tie" class="my-bet-amt">My: ₹0</div>
-                        </div>
-                    </div>
-
-                    <div id="dt-area-tiger" class="dt-bet-box dt-bet-tiger" onclick="window.dragonTigerGame.placeBet('tiger')">
-                        <div class="bet-label" style="color: var(--tiger);">TIGER</div>
-                        <div class="bet-odds">1 : 1 (2x)</div>
-                        <div class="bet-amounts-info">
-                            <div id="dt-totalbet-tiger">Total: ₹0</div>
-                            <div id="dt-mybet-tiger" class="my-bet-amt">My: ₹0</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Chip Selector -->
-                <div class="chip-selector-bar" id="dt-chips"></div>
-                <div class="dt-clear"><button class="btn-secondary" id="dt-clear-btn" onclick="window.dragonTigerGame.clearBets()">Bets hatayein</button></div>
-
-                <!-- History Road -->
-                <div class="history-bar">
-                    <span class="history-label">Road:</span>
-                    <div class="history-badges-wrap" id="dt-history"></div>
-                </div>
-                <button class="btn-guest-link limbo-fair-link" onclick="window.dragonTigerGame.openFair()">Provably fair: rounds jaanchein</button>
-            </div>
-        </div>
-
-        <!-- ================= VIEW 4: ANDAR BAHAR ================= -->
-        <div id="view-game-andar-bahar" class="view-screen">
-            <div class="game-view-header">
-                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
-                <div class="game-view-title">Andar Bahar</div>
-                <div class="header-spacer"></div>
-            </div>
-
-            <div class="ab-table-container">
-                <!-- Center Opening Joker Card -->
-                <div class="ab-joker-section">
-                    <div class="ab-joker-title">Opening Joker Card</div>
-                    <div id="ab-joker-card" class="game-card-view card-front"></div>
-                </div>
-
-                <!-- Andar & Bahar Piles -->
-                <div class="ab-piles-grid">
-                    <div class="ab-side-card">
-                        <div class="ab-side-header">
-                            <span class="ab-side-title ab-title-andar" id="ab-title-andar">ANDAR</span>
-                            <span id="ab-mybet-andar" style="color: var(--win); font-weight: bold;">₹0</span>
-                        </div>
-                        <div class="ab-cards-pile" id="ab-andar-cards"></div>
-                    </div>
-
-                    <div class="ab-side-card">
-                        <div class="ab-side-header">
-                            <span class="ab-side-title ab-title-bahar" id="ab-title-bahar">BAHAR</span>
-                            <span id="ab-mybet-bahar" style="color: var(--win); font-weight: bold;">₹0</span>
-                        </div>
-                        <div class="ab-cards-pile" id="ab-bahar-cards"></div>
-                    </div>
-                </div>
-
-                <div class="ab-status-banner" id="ab-status-text">Place your bets on ANDAR or BAHAR!</div>
-
-                <!-- Controls & Bet placement -->
-                <div class="ab-controls">
-                    <button class="btn-ab-bet btn-ab-andar" onclick="window.andarBaharGame.placeBet('andar')">Bet ANDAR</button>
-                    <button class="btn-ab-deal" id="ab-deal-btn" onclick="window.andarBaharGame.deal()">Deal Cards</button>
-                    <button class="btn-secondary" onclick="window.andarBaharGame.clearBets()">Clear Bets</button>
-                    <button class="btn-ab-bet btn-ab-bahar" onclick="window.andarBaharGame.placeBet('bahar')">Bet BAHAR</button>
-                </div>
-
-                <!-- Chip Selector -->
-                <div class="chip-selector-bar" id="ab-chips"></div>
-
-                <!-- History -->
-                <div class="history-bar">
-                    <span class="history-label">Trend:</span>
-                    <div class="history-badges-wrap" id="ab-history"></div>
-                </div>
-                <button class="btn-guest-link limbo-fair-link" onclick="window.andarBaharGame.openFair()">Provably fair: rounds jaanchein</button>
-            </div>
-        </div>
-
         <!-- ================= VIEW 7: AVIATOR CRASH ================= -->
         <div id="view-game-aviator" class="view-screen">
             <div class="game-view-header">
@@ -264,41 +138,6 @@
             </div>
         </div>
 
-        <!-- ================= VIEW 8: MINES 5x5 ================= -->
-        <div id="view-game-mines" class="view-screen">
-            <div class="game-view-header">
-                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
-                <div class="game-view-title">Mines</div>
-                <div style="font-size:14px; color:var(--accent); font-weight:800;" id="mines-current-mult">1.00x</div>
-            </div>
-
-            <div class="mines-board-container">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; font-size:13px; color:var(--muted);">
-                    <span>Mines: 
-                        <select id="mines-count-select" onchange="window.minesGame.setMineCount(this.value)" class="field-input">
-                            <option value="1">1 Mine</option>
-                            <option value="3" selected>3 Mines</option>
-                            <option value="5">5 Mines</option>
-                            <option value="10">10 Mines</option>
-                            <option value="24">24 Mines (Hardcore)</option>
-                        </select>
-                    </span>
-                    <span>Next: <strong id="mines-next-mult" style="color:var(--accent);">1.12x</strong></span>
-                    <span>Profit: <strong id="mines-current-profit" style="color:var(--win);">₹0</strong></span>
-                </div>
-
-                <div class="mines-grid-5x5" id="mines-grid-board"></div>
-
-                <div style="display:flex; justify-content:center; gap:12px; margin-top:16px; flex-wrap:wrap;">
-                    <button class="btn-promo-action" id="mines-start-btn" onclick="window.minesGame.start()">START GAME (₹100)</button>
-                    <button class="btn-secondary" id="mines-random-btn" style="display:none;" onclick="window.minesGame.pickRandomTile()">Random Tile</button>
-                    <button class="btn-cashout-glow" id="mines-cashout-btn" style="display:none;" onclick="window.minesGame.cashOut()">CASH OUT</button>
-                </div>
-                <div class="chip-selector-bar" id="mines-chips"></div>
-                <button class="btn-guest-link limbo-fair-link" onclick="window.minesGame.openFair()">Provably fair: rounds jaanchein</button>
-            </div>
-        </div>
-
         <!-- ================= VIEW 9: BALLOON MANIA ================= -->
         <div id="view-game-balloon" class="view-screen">
             <div class="game-view-header">
@@ -327,39 +166,6 @@
 
                 <div class="chip-selector-bar" id="bm-chips"></div>
                 <button class="btn-guest-link limbo-fair-link" onclick="window.balloonManiaGame.openFair()">Provably fair: rounds jaanchein</button>
-            </div>
-        </div>
-
-        <!-- ================= VIEW 10: CHICKEN ROAD & RUN ================= -->
-        <div id="view-game-chicken-road" class="view-screen">
-            <div class="game-view-header">
-                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
-                <div class="game-view-title">Chicken Road</div>
-                <div style="color:var(--accent); font-weight:800;" id="chicken-current-mult">1.00x</div>
-            </div>
-
-            <div class="mines-board-container">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:13px; color:var(--muted);">
-                    <span>Difficulty:
-                        <select id="chicken-diff-select" onchange="window.chickenRoadGame.setDifficulty(this.value)" class="field-input">
-                            <option value="easy">Easy (Max 6.5x)</option>
-                            <option value="medium" selected>Medium (Max 22x)</option>
-                            <option value="hard">Hard (Max 100x)</option>
-                        </select>
-                    </span>
-                    <span>8 Lanes</span>
-                </div>
-
-                <div id="chicken-road-lanes" class="road-lanes-container"></div>
-
-                <div style="display:flex; justify-content:center; gap:14px; margin-top:16px; flex-wrap:wrap;">
-                    <button class="btn-promo-action" id="chicken-start-btn" onclick="window.chickenRoadGame.start()">START RUN (₹100)</button>
-                    <button class="btn-tp-action btn-tp-see" id="chicken-hop-btn" style="display:none;" onclick="window.chickenRoadGame.step()">HOP LANE ➔</button>
-                    <button class="btn-cashout-glow" id="chicken-cashout-btn" style="display:none;" onclick="window.chickenRoadGame.cashOut()">CASH OUT</button>
-                </div>
-
-                <div class="chip-selector-bar" id="chicken-chips"></div>
-                <button class="btn-guest-link limbo-fair-link" onclick="window.chickenRoadGame.openFair()">Provably fair: rounds jaanchein</button>
             </div>
         </div>
 
@@ -494,68 +300,6 @@
             </div>
         </div>
 
-        <!-- ================= VIEW 12: TOWER RUSH / TOWER X ================= -->
-        <div id="view-game-tower-rush" class="view-screen">
-            <div class="game-view-header">
-                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
-                <div class="game-view-title">Tower Rush</div>
-                <div style="color:var(--accent); font-weight:800;" id="tower-current-mult">1.00x</div>
-            </div>
-
-            <div class="mines-board-container">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:13px; color:var(--muted);">
-                    <span>Risk:
-                        <select id="tower-diff-select" onchange="window.towerRushGame.setDifficulty(this.value)" class="field-input">
-                            <option value="easy">Easy (4 Doors / 1 Bomb)</option>
-                            <option value="normal" selected>Normal (3 Doors / 1 Bomb)</option>
-                            <option value="hard">Hard (3 Doors / 2 Bombs)</option>
-                        </select>
-                    </span>
-                    <span>8 Floors</span>
-                </div>
-
-                <div class="tower-floors-list" id="tower-floors-list"></div>
-
-                <div style="display:flex; justify-content:center; gap:14px; margin-top:16px;">
-                    <button class="btn-promo-action" id="tower-start-btn" onclick="window.towerRushGame.start()">START CLIMB (₹100)</button>
-                    <button class="btn-cashout-glow" id="tower-cashout-btn" style="display:none;" onclick="window.towerRushGame.cashOut()">CASH OUT</button>
-                </div>
-
-                <div class="chip-selector-bar" id="tower-chips"></div>
-                <button class="btn-guest-link limbo-fair-link" onclick="window.towerRushGame.openFair()">Provably fair: rounds jaanchein</button>
-            </div>
-        </div>
-
-        <!-- ================= VIEW 13: LIMBO ================= -->
-        <div id="view-game-limbo" class="view-screen">
-            <div class="game-view-header">
-                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
-                <div class="game-view-title">Limbo</div>
-                <div>RTP: <strong style="color:var(--accent);">99%</strong></div>
-            </div>
-
-            <div class="mines-board-container">
-                <div id="limbo-history" class="coin-flip-history"></div>
-                <div class="limbo-result-box">
-                    <div class="limbo-result" id="limbo-result-number">1.00x</div>
-                    <div class="limbo-outcome" id="limbo-outcome" role="status"></div>
-                </div>
-
-                <label for="limbo-target-input" class="field-label">Target multiplier (1.01x - 1000x)</label>
-                <input type="number" id="limbo-target-input" class="field-input field-large" inputmode="decimal" step="0.01" min="1.01" max="1000" value="2.00"
-                       oninput="window.limboGame.setTarget(this.value)" onchange="window.limboGame.showTarget()">
-                <div class="limbo-presets" id="limbo-presets"></div>
-                <dl class="limbo-odds">
-                    <div><dt>Win chance</dt><dd id="limbo-win-chance"></dd></div>
-                    <div><dt>Jeetne par milega</dt><dd id="limbo-payout"></dd></div>
-                </dl>
-
-                <button class="btn-promo-action btn-block" id="limbo-roll-btn" onclick="window.limboGame.play()">Bet</button>
-                <div class="chip-selector-bar" id="limbo-chips"></div>
-                <button class="btn-guest-link limbo-fair-link" onclick="window.limboGame.openFair()">Provably fair: rounds jaanchein</button>
-            </div>
-        </div>
-
         <!-- ================= CRASH ================= -->
         <div id="view-game-crash" class="view-screen">
             <div class="game-view-header">
@@ -604,62 +348,6 @@
                     <table class="record-table"><thead><tr><th>Player</th><th>Bet</th><th>Cash out</th><th>Mila</th></tr></thead><tbody id="crash-bets"></tbody></table>
                 </div>
                 <button class="btn-guest-link limbo-fair-link" onclick="window.crashGame.openFair()">Provably fair: rounds jaanchein</button>
-            </div>
-        </div>
-
-        <!-- ================= VIEW 14: DICE GAME ================= -->
-        <div id="view-game-dice" class="view-screen">
-            <div class="game-view-header">
-                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
-                <div class="game-view-title">Dice</div>
-                <div>Payout: <strong id="dice-multiplier" style="color:var(--accent);">1.97x</strong></div>
-            </div>
-
-            <div class="mines-board-container">
-                <div id="dice-history" style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin-bottom:8px;"></div>
-                <div style="text-align:center; margin:16px 0;">
-                    <div class="dice-result" id="dice-result-value">50</div>
-                    <div id="dice-target-label" style="font-size:12px; color:var(--muted); margin-top:4px;">Win on 0 - 49</div>
-                </div>
-
-                <input type="range" id="dice-slider" aria-label="Roll target" min="2" max="98" value="50" class="dice-slider-input" 
-                       oninput="window.diceGame.setSlider(this.value)">
-
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; font-size:14px;">
-                    <button class="btn-secondary" id="dice-mode-btn" onclick="window.diceGame.toggleMode()">Roll &lt; 50</button>
-                    <span>Win Chance: <strong id="dice-win-chance" style="color:var(--win);">50%</strong></span>
-                </div>
-
-                <button class="btn-promo-action" id="dice-roll-btn" style="width:100%; padding:14px; font-size:16px;" onclick="window.diceGame.roll()">ROLL DICE (₹100)</button>
-
-                <div class="chip-selector-bar" id="dice-chips"></div>
-                <button class="btn-guest-link limbo-fair-link" onclick="window.diceGame.openFair()">Provably fair: rounds jaanchein</button>
-            </div>
-        </div>
-
-        <!-- ================= COIN FLIP ================= -->
-        <div id="view-game-coin-flip" class="view-screen">
-            <div class="game-view-header">
-                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
-                <div class="game-view-title">Coin Flip</div>
-                <div>Payout: <strong style="color:var(--accent);">1.96x</strong></div>
-            </div>
-
-            <div class="mines-board-container">
-                <div id="coin-flip-history" class="coin-flip-history"></div>
-                <div class="coin-flip-stage" aria-hidden="true">
-                    <div class="coin-flip-coin" id="coin-flip-coin">
-                        <div class="coin-face">H</div>
-                        <div class="coin-face coin-tails">T</div>
-                    </div>
-                </div>
-                <div id="coin-flip-result" class="coin-flip-result" role="status"></div>
-                <div class="coin-pick-row">
-                    <button class="btn-secondary coin-pick" id="coin-pick-heads" onclick="window.coinFlipGame.choose('heads')">Heads</button>
-                    <button class="btn-secondary coin-pick" id="coin-pick-tails" onclick="window.coinFlipGame.choose('tails')">Tails</button>
-                </div>
-                <button class="btn-promo-action btn-block" id="coin-flip-btn" onclick="window.coinFlipGame.flip()">Flip</button>
-                <div class="chip-selector-bar" id="coin-chips"></div>
             </div>
         </div>
 
@@ -806,28 +494,18 @@
     <script src="/js/stepGame.js"></script>
     <script src="/games/instantRules.js"></script>
     <script src="/js/instantGame.js"></script>
-    <script src="/games/andarBahar.js"></script>
     <script src="/games/fortuneGems.js"></script>
     <script src="/games/scratchAndWheels.js"></script>
     <script src="/js/liveClient.js"></script>
-    <script src="/games/dragonTigerRules.js"></script>
-    <script src="/games/dragonTiger.js"></script>
-    <script src="/games/mines.js"></script>
     <script src="/games/balloonMania.js"></script>
-    <script src="/games/chickenRoad.js"></script>
-    <script src="/games/towerRush.js"></script>
     <script src="/js/seedPanel.js"></script>
     <script src="/games/gemTempleRules.js"></script>
     <script src="/games/gemTemple.js"></script>
     <script src="/games/skyBuilderRules.js"></script>
     <script src="/games/skyBuilder.js"></script>
-    <script src="/games/limboRules.js"></script>
-    <script src="/games/limbo.js"></script>
     <script src="/games/crashRules.js"></script>
     <script src="/games/crash.js"></script>
     <script src="/games/aviator.js"></script>
-    <script src="/games/dice.js"></script>
-    <script src="/games/coinFlip.js"></script>
     <script src="/games/arcadeGames.js"></script>
     <script src="/js/gameStatus.js"></script>
     <script src="/js/app.js"></script>

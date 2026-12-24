@@ -9,7 +9,7 @@ import { GAMES } from '@/lib/games';
 import { NOTICE } from '@/lib/leave';
 import { Icon } from '../Icon';
 
-export function GamePage({ id, children }: { id: string; children: ReactNode }) {
+export function GamePage({ id, side, children }: { id: string; side?: ReactNode; children: ReactNode }) {
     const allowed = useClub().canEnter(id);
     useEffect(() => rememberGame(id), [id]);
     useEffect(() => {
@@ -22,7 +22,7 @@ export function GamePage({ id, children }: { id: string; children: ReactNode }) 
             <div className="game-view-header">
                 <a className="btn-back" href="/"><Icon name="back" />Lobby</a>
                 <h1 className="game-view-title">{GAMES.find(g => g.id === id)!.title}</h1>
-                <div />
+                <div>{side}</div>
             </div>
             {children}
         </div>

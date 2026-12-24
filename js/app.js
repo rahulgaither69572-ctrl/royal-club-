@@ -76,27 +76,15 @@ window.replayAnimation = (el, cls) => {
     el.classList.add(cls);
 };
 
-const readInput = (id, apply) => {
-    const el = document.getElementById(id);
-    if (el) apply(el.value);
-};
 // ref: global used by inline handlers, chips: id prefix of the chip bar,
 // sync: makes a new game match the controls already on screen
 const GAME_VIEWS = {
-    'game-dragon-tiger': { cls: 'DragonTigerGame', ref: 'dragonTigerGame', chips: 'dt', bet: 50 },
-    'game-andar-bahar': { cls: 'AndarBaharGame', ref: 'andarBaharGame', chips: 'ab', bet: 50 },
     'game-aviator': { cls: 'AviatorGame', ref: 'aviatorGame' },
-    'game-mines': { cls: 'MinesGame', ref: 'minesGame', chips: 'mines', bet: 100, sync: g => readInput('mines-count-select', v => g.setMineCount(v)) },
     'game-balloon': { cls: 'BalloonManiaGame', ref: 'balloonManiaGame', chips: 'bm', bet: 100 },
-    'game-chicken-road': { cls: 'ChickenRoadGame', ref: 'chickenRoadGame', chips: 'chicken', bet: 100, sync: g => readInput('chicken-diff-select', v => g.setDifficulty(v)) },
     'game-fortune-gems': { cls: 'FortuneGemsGame', ref: 'fortuneGemsGame', chips: 'fg', bet: 50 },
     'game-gem-temple': { cls: 'GemTempleGame', ref: 'gemTempleGame', chips: 'gt', chipValues: [10, 50, 100, 500, 1000, 5000], bet: 100 },
     'game-sky-builder': { cls: 'SkyBuilderGame', ref: 'skyBuilderGame', sync: g => g.setAmount(document.getElementById('sb-amount').value) },
-    'game-tower-rush': { cls: 'TowerRushGame', ref: 'towerRushGame', chips: 'tower', bet: 100, sync: g => readInput('tower-diff-select', v => g.setDifficulty(v)) },
     'game-crash': { cls: 'CrashGame', ref: 'crashGame' },
-    'game-limbo': { cls: 'LimboGame', ref: 'limboGame', chips: 'limbo', bet: 100, sync: g => { readInput('limbo-target-input', v => g.setTarget(v)); g.showTarget(); } },
-    'game-dice': { cls: 'DiceGame', ref: 'diceGame', chips: 'dice', bet: 100, sync: g => readInput('dice-slider', v => g.setSlider(v)) },
-    'game-coin-flip': { cls: 'CoinFlipGame', ref: 'coinFlipGame', chips: 'coin', chipValues: [50, 100, 500, 1000, 5000], bet: 100 },
     'game-scratch': { cls: 'ScratchGame', ref: 'scratchGame', chips: 'scratch', bet: 100 },
     'game-wheelout': { cls: 'WheelOutGame', ref: 'wheelOutGame', chips: 'wheelout', bet: 100 },
     'game-tappy-bird': { cls: 'TappyBirdGame', ref: 'tappyBirdGame' },

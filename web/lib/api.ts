@@ -3,9 +3,10 @@ export interface User {
 }
 export type Answer<T> = { status: number; msg: string } & ((T & { ok: true }) | ({ ok: false } & Partial<T>));
 
+// keepalive: a bet is still sent when the page closes
 export async function request<T = object>(path: string, body?: object): Promise<Answer<T>> {
     try {
-        const res = await fetch(`/api/${path}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const res = await fetch(`/api/${path}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true });
         const data = await res.json();
         return { ...data, ok: res.ok, status: res.status, msg: data.error || '' };
     } catch {

@@ -280,6 +280,10 @@ a.btn-promo-action, a.btn-secondary { display: inline-flex; align-items: center;
 .dt-vs-icon { color: #a9c2b7; font-weight: 600; }
 .dt-bet-areas-grid { display: grid; grid-template-columns: 2fr 1.2fr 2fr; gap: 10px; }
 .dt-bet-box { position: relative; padding: 18px 8px; text-align: center; background: var(--felt-deep); border: 2px solid transparent; border-radius: var(--radius); cursor: pointer; }
+.dt-bet-box > span, .bet-amounts-info > span { display: block; }
+.dt-bet-dragon .bet-label { color: var(--dragon); }
+.dt-bet-tie .bet-label { color: var(--win); }
+.dt-bet-tiger .bet-label { color: var(--tiger); }
 .dt-bet-box:hover { background: #0d211a; }
 .dt-bet-box.winner-glow { border-color: var(--accent); }
 .bet-label { font-size: 17px; font-weight: 700; }
@@ -498,6 +502,11 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
 .limbo-odds dt { font-size: 13px; color: var(--muted); }
 .limbo-odds dd { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .limbo-fair-link { display: block; margin: 10px auto 0; }
+.gold, .game-mult { color: var(--accent); font-variant-numeric: tabular-nums; }
+.step-info { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-size: 14px; color: var(--muted); }
+.step-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.dice-result-box { margin: 16px 0; text-align: center; }
+.dice-result-box small { color: var(--muted); }
 #lf-new-client { width: 100%; margin-top: 6px; }
 .crash-graph { position: relative; height: 320px; margin: 12px 0 16px; border-radius: var(--radius); background: var(--bg); overflow: hidden; }
 .crash-graph canvas { position: absolute; inset: 0; width: 100%; height: 100%; }

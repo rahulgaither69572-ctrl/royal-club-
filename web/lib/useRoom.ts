@@ -5,7 +5,7 @@ import { beforeLeaving } from './leave';
 import { NOT_CONNECTED, Room } from './room';
 import type { RoomEvents, RoomState, RoomView } from './room';
 
-type Handlers<S> = Pick<RoomEvents<S>, 'state' | 'left' | 'leaving'>;
+type Handlers<S> = Pick<RoomEvents<S>, 'state' | 'left' | 'leaving'> & { heldBack?(): number }; // part of the balance that is not shown yet
 const never = () => () => {};
 const nothing = () => NOT_CONNECTED;
 
@@ -20,7 +20,7 @@ export function useRoom<S extends RoomState>(game: string, seats: boolean, handl
     useEffect(() => {
         if (!playerId) return;
         const next = new Room<S>(game, seats, {
-            balance: balance => setWallet(playerId, balance),
+            balance: balance => setWallet(playerId, balance - (latest.current.heldBack?.() ?? 0)),
             toast,
             state: (before, now) => latest.current.state(before, now),
             left: last => latest.current.left(last),
