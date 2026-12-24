@@ -36,7 +36,7 @@ class FairnessEngine {
         return h.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
     }
 
-    // ---------- Bet history ----------
+    // ---------- Bet history, shown in the lobby (web/lib/bets.ts) ----------
     historyKey() {
         return 'gp_bets_' + (window.appState ? window.appState.playerId : 'GUEST');
     }
@@ -49,29 +49,6 @@ class FairnessEngine {
         const bets = this.getMyBets();
         bets.unshift({ game, bet, mult: payout > 0 ? +mult.toFixed(2) : 0, payout: Math.floor(payout) });
         localStorage.setItem(this.historyKey(), JSON.stringify(bets.slice(0, 30)));
-        this.renderLiveFeed();
-    }
-
-    renderLiveFeed() {
-        const tbody = document.getElementById('live-bets-tbody');
-        if (!tbody) return;
-        const rows = this.getMyBets().slice(0, 8);
-        if (rows.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="feed-empty">No bets yet. Play any game and your results will appear here.</td></tr>';
-            return;
-        }
-        tbody.innerHTML = rows.map(row => {
-            const net = row.payout - row.bet;
-            return `
-                <tr>
-                    <td><strong>${row.game}</strong></td>
-                    <td class="feed-player">You</td>
-                    <td>₹${row.bet.toLocaleString()}</td>
-                    <td>${row.bet > 0 ? `${row.mult.toFixed(2)}x` : '–'}</td>
-                    <td class="${net > 0 ? 'payout-win' : 'payout-loss'}">${net >= 0 ? '+' : '−'}₹${Math.abs(net).toLocaleString()}</td>
-                </tr>
-            `;
-        }).join('');
     }
 }
 

@@ -22,7 +22,8 @@ function createRewards(db, bank) {
     });
 
     return {
-        state: async userId => ({ spun: !!await spinOf(db, userId), chipsLeft: await chipsLeft(db, userId) }),
+        // wheel and choices are what the dialogs show
+        state: async userId => ({ spun: !!await spinOf(db, userId), chipsLeft: await chipsLeft(db, userId), wheel: REWARDS.SPIN, choices: REWARDS.CHIPS }),
 
         spin: (userId, id) => locked(userId, async (tx, balance) => {
             const earlier = await spinOf(tx, userId);

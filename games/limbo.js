@@ -44,8 +44,7 @@ class LimboGame {
         if (this.isPlaying) return;
         const auth = window.authSystem;
         if (!auth.currentUser) {
-            switchAuthTab('login');
-            openModal('modal-auth');
+            window.askLogin();
             return;
         }
         this.showTarget();

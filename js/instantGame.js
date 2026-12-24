@@ -24,8 +24,7 @@ class InstantGame {
 
     checkLogin() {
         if (window.authSystem.currentUser) return true;
-        switchAuthTab('login');
-        openModal('modal-auth');
+        window.askLogin();
         return false;
     }
 

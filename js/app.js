@@ -1,12 +1,10 @@
-// Main Application Controller & State
+// The page around a game screen: header, chip bars, dialogs, opening and leaving the game. The lobby is in web/
 class AppState {
     constructor() {
         this.wallet = 0;
         this.username = 'Guest_Player';
         this.playerId = 'GUEST';
-        this.currentView = 'dashboard';
         this.activeGame = null;
-        this.activeGameType = null;
         this.loadFromAuth(false);
     }
 
@@ -45,21 +43,7 @@ class AppState {
         const avatarEl = document.getElementById('header-avatar');
         if (avatarEl) avatarEl.textContent = this.username ? this.username.charAt(0).toUpperCase() : 'P';
 
-        const authBtn = document.getElementById('btn-header-auth');
-        if (authBtn) {
-            if (window.authSystem && window.authSystem.currentUser) {
-                authBtn.textContent = 'Profile';
-                authBtn.classList.remove('btn-auth-highlight');
-                authBtn.onclick = () => openProfileModal();
-            } else {
-                authBtn.textContent = 'Log in';
-                authBtn.classList.add('btn-auth-highlight');
-                authBtn.onclick = () => {
-                    switchAuthTab('login');
-                    openModal('modal-auth');
-                };
-            }
-        }
+        document.getElementById('btn-header-auth').hidden = this.playerId !== 'GUEST';
     }
 }
 
@@ -67,6 +51,7 @@ window.appState = new AppState();
 
 // Toast notification helper
 window.showToast = function(msg, type = 'info') {
+    if (leaving) sessionStorage.setItem('rc_notice', msg); // the lobby shows it
     const container = document.getElementById('toast-container');
     if (!container) return;
     const toast = document.createElement('div');
@@ -127,8 +112,10 @@ const GAME_VIEWS = {
     'game-5d': { cls: 'FiveDLotreGame', ref: 'fiveDGame', chips: 'fived', bet: 50, sync: g => { activateFirstTab('.fived-pos-tab'); g.setPosition('A', document.querySelector('.fived-pos-tab')); } },
     'game-trx': { cls: 'TrxWinGoGame', ref: 'trxGame', chips: 'trx', bet: 50 }
 };
-const selectedChips = {};
-const gameHistories = {};
+const remember = (key, value) => sessionStorage.setItem(`rc_${key}`, JSON.stringify(value));
+const recall = key => JSON.parse(sessionStorage.getItem(`rc_${key}`));
+const gameName = location.pathname.split('/').filter(Boolean).pop(); // /play/mines
+let leaving = false;
 
 function setGameBet(game, amount) {
     if (game.setBet) game.setBet(amount);
@@ -140,55 +127,63 @@ function setGameBet(game, amount) {
 function leaveActiveGame() {
     const game = window.appState.activeGame;
     window.appState.activeGame = null;
-    if (game && game.destroy) game.destroy();
+    if (!game) return;
+    if (game.history) remember(`history_${gameName}`, game.history);
+    if (game.destroy) game.destroy();
 }
 
-function switchView(viewName, fromHistory = false) {
-    const screen = document.getElementById(`view-${viewName}`);
-    if (!screen) return;
-    if (!window.gameStatus.canEnter(viewName)) {
-        window.showToast('Yeh game abhi band hai.', 'info');
-        return;
-    }
-    window.soundSystem.click();
+// open: a dialog of the lobby. It brings the player back to this game afterwards
+const lobbyLink = open => `/?open=${open}&next=${gameName}`;
+
+// Every way out of the game goes through here. A table answers before its connection may end, because it can give chips back
+async function leavePage(url) {
+    if (leaving) return;
+    leaving = true;
+    const game = window.appState.activeGame;
     leaveActiveGame();
+    for (const end = Date.now() + 3000; game?.socket?.connected && Date.now() < end;) await new Promise(resolve => setTimeout(resolve, 20));
+    location.href = url;
+}
 
-    document.querySelectorAll('.view-screen').forEach(el => el.classList.remove('active-view'));
+function openGame() {
+    const config = GAME_VIEWS[`game-${gameName}`];
+    if (!config) return location.replace('/');
+    if (!window.gameStatus.canEnter(gameName)) {
+        sessionStorage.setItem('rc_notice', 'Yeh game abhi band hai.');
+        return location.replace('/');
+    }
+    const screen = document.getElementById(`view-game-${gameName}`);
     screen.classList.add('active-view');
-    window.appState.currentView = viewName;
-    window.scrollTo(0, 0);
-    if (!fromHistory && (history.state?.view || 'dashboard') !== viewName) {
-        history.pushState({ view: viewName }, '');
-    }
-    document.querySelectorAll('.mbn-item').forEach(b => b.classList.toggle('active', b.dataset.view === viewName));
+    document.title = `${screen.querySelector('.game-view-title').textContent.trim()} | Royal Club`;
+    let recent = [];
+    try { recent = JSON.parse(localStorage.getItem('rc_recent')) || []; } catch (e) { /* start again */ }
+    localStorage.setItem('rc_recent', JSON.stringify([gameName, ...recent.filter(g => g !== gameName)].slice(0, 6)));
 
-    const config = GAME_VIEWS[viewName];
-    if (!config) {
-        window.gameStatus.load();
-        return;
-    }
     const game = new window[config.cls]();
     window[config.ref] = game;
     window.appState.activeGame = game;
-    if (game.history) game.history = gameHistories[viewName] ??= game.history;
-    if (config.chips) setGameBet(game, selectedChips[config.chips] || config.bet);
+    if (game.history) game.history = recall(`history_${gameName}`) || game.history;
+    if (config.chips) {
+        const chip = recall(`chip_${config.chips}`) || config.bet;
+        setGameBet(game, chip);
+        setupChipButtons(config, chip);
+    }
     game.init();
     if (config.sync) config.sync(game);
 }
 
-window.addEventListener('popstate', e => switchView(e.state?.view || 'dashboard', true));
 // Closing or reloading the tab settles open bets the same way as going back to the lobby
 window.addEventListener('pagehide', () => {
     leaveActiveGame();
 });
-window.addEventListener('pageshow', e => { if (e.persisted) switchView('dashboard', true); });
+window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
 // Chip bar: the highlighted chip always matches what the game will actually bet
-function setupChipButtons(config) {
+function setupChipButtons(config, chosen) {
     const container = document.getElementById(`${config.chips}-chips`);
     if (!container) return;
     container.innerHTML = (config.chipValues || [10, 50, 100, 500, 1000, 5000]).map(c => `
-        <button class="chip-btn ${c === config.bet ? 'active' : ''}" data-val="${c}">₹${c.toLocaleString()}</button>
+        <button class="chip-btn ${c === chosen ? 'active' : ''}" data-val="${c}">₹${c.toLocaleString()}</button>
     `).join('');
 
     container.addEventListener('click', e => {
@@ -198,7 +193,7 @@ function setupChipButtons(config) {
         window.soundSystem.chip();
         setGameBet(game, Number(btn.dataset.val));
         const actual = game.betAmount ?? game.ticketPrice ?? game.boot ?? game.selectedChip;
-        selectedChips[config.chips] = actual;
+        remember(`chip_${config.chips}`, actual);
         container.querySelectorAll('.chip-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.val) === actual));
     });
 }
@@ -267,90 +262,38 @@ function closeModal(id) {
     if (modal) modal.classList.remove('active');
 }
 
-// Initialization on DOM Ready
 document.addEventListener('DOMContentLoaded', () => {
-    window.appState.loadFromAuth(true);
-    const restored = window.authSystem.restore();
-    initLobby();
-    window.gameStatus.load();
-    window.fairnessEngine.renderLiveFeed();
+    window.appState.updateHeaderUI();
+    Promise.all([window.authSystem.restore(), window.gameStatus.load()]).then(() => { if (!leaving) openGame(); });
 
-    // An invite link fills in the referral code on the register form
-    const invite = new URLSearchParams(location.search).get('invite');
-    if (invite) document.getElementById('reg-referral').value = invite.slice(0, 20);
-
-    // A reset link from support fills in the form. The code leaves the address bar at once
-    const reset = /^#reset=(RC-\d+)\.([0-9a-f]+)$/i.exec(location.hash);
-    if (reset) {
-        history.replaceState(null, '', location.pathname);
-        document.getElementById('reset-playerid').value = reset[1];
-        document.getElementById('reset-code').value = reset[2];
-        switchAuthTab('reset');
-        openModal('modal-auth');
-    }
-
-    // Prompt Register/Login once per session if user is not logged in
-    restored.then(() => {
-        if (reset || window.authSystem.currentUser || sessionStorage.getItem('gp_auth_prompted')) return;
-        sessionStorage.setItem('gp_auth_prompted', '1');
-        setTimeout(() => {
-            if (window.appState.currentView !== 'dashboard') return;
-            switchAuthTab('register');
-            openModal('modal-auth');
-        }, 400);
+    document.querySelectorAll('[data-open]').forEach(a => { a.href = lobbyLink(a.dataset.open); });
+    document.querySelectorAll('.mbn-item').forEach(a => a.classList.toggle('active', a.pathname === `/play/${gameName}`));
+    document.addEventListener('click', e => {
+        const link = e.target.closest('a[href]');
+        if (!link || e.ctrlKey || e.metaKey || e.shiftKey) return; // a new tab does not leave this one
+        e.preventDefault();
+        window.soundSystem.click();
+        leavePage(link.href);
     });
 
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape') document.querySelectorAll('.app-modal-overlay.active').forEach(m => m.classList.remove('active'));
     });
-
-    // Close modal when clicking outside on dark overlay
     document.querySelectorAll('.app-modal-overlay').forEach(overlay => {
-        overlay.addEventListener('click', (e) => {
-            if (e.target === overlay) {
-                overlay.classList.remove('active');
-            }
-        });
+        overlay.addEventListener('click', e => { if (e.target === overlay) overlay.classList.remove('active'); });
     });
 
     // Resume AudioContext on first user interaction anywhere
-    document.addEventListener('click', () => {
-        if (window.soundSystem) window.soundSystem.init();
-    }, { once: true });
+    document.addEventListener('click', () => window.soundSystem.init(), { once: true });
 
-    // Sound toggle
     const soundBtn = document.getElementById('btn-sound-toggle');
-    if (soundBtn) {
-        soundBtn.addEventListener('click', () => {
-            const isMuted = window.soundSystem.toggleMute();
-            soundBtn.classList.toggle('is-muted', isMuted);
-            soundBtn.setAttribute('aria-pressed', String(isMuted));
-            window.showToast(isMuted ? 'Sound Muted' : 'Sound Enabled', 'info');
-        });
-    }
-
-    window.rewards.drawWheel();
-    Object.values(GAME_VIEWS).filter(c => c.chips).forEach(setupChipButtons);
+    const showSound = () => {
+        soundBtn.classList.toggle('is-muted', window.soundSystem.muted);
+        soundBtn.setAttribute('aria-pressed', String(window.soundSystem.muted));
+    };
+    showSound();
+    soundBtn.addEventListener('click', () => {
+        window.showToast(window.soundSystem.toggleMute() ? 'Sound Muted' : 'Sound Enabled', 'info');
+        showSound();
+    });
 });
-
-// ---------- Invite ----------
-const inviteCode = () => (window.appState.playerId === 'GUEST' ? null : window.appState.playerId);
-
-function openPromoModal() {
-    if (!inviteCode()) {
-        window.showToast('Create a player ID first to get your invite code.', 'info');
-        switchAuthTab('register');
-        openModal('modal-auth');
-        return;
-    }
-    document.getElementById('promo-invite-code').textContent = inviteCode();
-    openModal('modal-promotion');
-}
-
-function copyInviteLink() {
-    const code = inviteCode();
-    const link = `${location.origin}${location.pathname}?invite=${code}`;
-    const fallback = () => window.showToast(`Your invite code: ${code}`, 'info');
-    if (!navigator.clipboard) return fallback();
-    navigator.clipboard.writeText(link).then(() => window.showToast('Invite link copied.', 'success'), fallback);
-}

@@ -16,7 +16,10 @@ test('many random hands: chips are never created or lost, and nobody runs out mi
     const problems = [];
     for (const p of players) {
         p.onMessage = m => {
-            if (m.type === 'error' && !/badal|baari|hand mein nahi|khatam ho gaya|Pehle table join/.test(m.message)) problems.push(m.message);
+            if (m.type === 'state') p.sideOffered = !!m.options?.side;
+            // The player next to them can leave while the request is on its way. The state before the refusal then no longer offers it
+            const late = m.type === 'error' && /side show nahi maang/.test(m.message) && !p.sideOffered;
+            if (m.type === 'error' && !late && !/badal|baari|hand mein nahi|khatam ho gaya|Pehle table join/.test(m.message)) problems.push(m.message);
             if (m.type === 'left' && Math.random() < 0.5) p.send({ type: 'join', boot: 100 });
             if (m.type === 'state' && m.side && m.side.forYou && Math.random() < 0.8) {
                 p.send({ type: 'action', action: Math.random() < 0.7 ? 'accept' : 'decline', turn: m.side.turn });

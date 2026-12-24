@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#101316">
     <meta name="description" content="Royal Club: 24 card, crash, lottery and arcade games played with free demo chips.">
-    <title>Royal Club | Card, crash and lottery games with demo chips</title>
+    <title>Royal Club</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22><rect width=%2224%22 height=%2224%22 rx=%225%22 fill=%22%23171b1f%22/><path d=%22M4.5 8.5l4 3.5L12 6l3.5 6 4-3.5L18 17.5H6Z%22 fill=%22%23dcb15c%22/></svg>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="/style.css">
 </head>
 <body>
     <svg class="sprite" aria-hidden="true">
@@ -49,104 +49,48 @@
     </svg>
 
     <header class="app-header">
-        <button class="brand-wrap" onclick="switchView('dashboard')" aria-label="Royal Club lobby">
+        <a class="brand-wrap" href="/" aria-label="Royal Club lobby">
             <svg class="brand-mark" aria-hidden="true"><use href="#i-crown"/></svg>
             <span class="brand-name">Royal Club</span>
-        </button>
-
-        <label class="header-search-wrap">
-            <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-            <input type="search" id="game-search-input" placeholder="Search games" aria-label="Search games" oninput="searchGames(this.value)">
-        </label>
+        </a>
 
         <div class="header-actions">
             <div class="wallet-badge" id="user-balance-wrap">
                 <span class="wallet-balance" id="user-wallet-balance" title="Demo chips">₹0</span>
-                <button class="btn-add-chips" onclick="rewards.open('modal-deposit')">Add chips</button>
+                <a class="btn-add-chips" data-open="chips">Add chips</a>
             </div>
             <button class="btn-icon" id="btn-sound-toggle" aria-label="Mute sound" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg></button>
-            <button class="user-profile-badge" onclick="openProfileModal()" aria-label="Player profile">
+            <a class="user-profile-badge" data-open="profile" aria-label="Player profile">
                 <span class="user-avatar" id="header-avatar">G</span>
                 <span class="user-info-mini">
                     <span class="username" id="header-username">Guest Player</span>
                     <span class="player-id-tag" id="header-playerid">Guest Mode</span>
                 </span>
-            </button>
-            <button class="btn-auth-header" id="btn-header-auth">Log in</button>
+            </a>
+            <a class="btn-auth-header" id="btn-header-auth" data-open="login">Log in</a>
         </div>
     </header>
 
     <div class="app-shell">
         <aside class="app-sidebar" aria-label="Main navigation">
-            <button class="sidebar-nav-item active" data-cat="all" onclick="filterGames('all')"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg>All games<span class="nav-count" data-count="all"></span></button>
-            <button class="sidebar-nav-item" data-cat="lottery" onclick="filterGames('lottery')"><svg class="icon" aria-hidden="true"><use href="#i-ball"/></svg>Lotteries<span class="nav-count" data-count="lottery"></span></button>
-            <button class="sidebar-nav-item" data-cat="crash" onclick="filterGames('crash')"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg>Crash &amp; dice<span class="nav-count" data-count="crash"></span></button>
-            <button class="sidebar-nav-item" data-cat="mines" onclick="filterGames('mines')"><svg class="icon" aria-hidden="true"><use href="#i-gem"/></svg>Mines &amp; tower<span class="nav-count" data-count="mines"></span></button>
-            <button class="sidebar-nav-item" data-cat="slot" onclick="filterGames('slot')"><svg class="icon" aria-hidden="true"><use href="#i-slot"/></svg>Slots &amp; wheels<span class="nav-count" data-count="slot"></span></button>
-            <button class="sidebar-nav-item" data-cat="card" onclick="filterGames('card')"><svg class="icon" aria-hidden="true"><use href="#i-cards"/></svg>Card tables<span class="nav-count" data-count="card"></span></button>
-            <button class="sidebar-nav-item" data-cat="arcade" onclick="filterGames('arcade')"><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg>Arcade<span class="nav-count" data-count="arcade"></span></button>
+            <a class="sidebar-nav-item" href="/"><svg class="icon" aria-hidden="true"><use href="#i-grid"/></svg>All games</a>
+            <a class="sidebar-nav-item" href="/?cat=lottery"><svg class="icon" aria-hidden="true"><use href="#i-ball"/></svg>Lotteries</a>
+            <a class="sidebar-nav-item" href="/?cat=crash"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg>Crash &amp; dice</a>
+            <a class="sidebar-nav-item" href="/?cat=mines"><svg class="icon" aria-hidden="true"><use href="#i-gem"/></svg>Mines &amp; tower</a>
+            <a class="sidebar-nav-item" href="/?cat=slot"><svg class="icon" aria-hidden="true"><use href="#i-slot"/></svg>Slots &amp; wheels</a>
+            <a class="sidebar-nav-item" href="/?cat=card"><svg class="icon" aria-hidden="true"><use href="#i-cards"/></svg>Card tables</a>
+            <a class="sidebar-nav-item" href="/?cat=arcade"><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg>Arcade</a>
             <div class="sidebar-divider"></div>
-            <button class="sidebar-nav-item" onclick="rewards.open('modal-spin')"><svg class="icon" aria-hidden="true"><use href="#i-wheel"/></svg>Daily spin</button>
-            <button class="sidebar-nav-item" onclick="openPromoModal()"><svg class="icon" aria-hidden="true"><use href="#i-gift"/></svg>Invite a friend</button>
-            <button class="sidebar-nav-item" onclick="openProfileModal()"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>My player ID</button>
-            <button class="sidebar-nav-item" onclick="openModal('modal-fair')"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Provably fair</button>
+            <a class="sidebar-nav-item" data-open="spin"><svg class="icon" aria-hidden="true"><use href="#i-wheel"/></svg>Daily spin</a>
+            <a class="sidebar-nav-item" data-open="profile"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>My player ID</a>
             <p class="sidebar-note">Demo chips only. They have no cash value and cannot be withdrawn.</p>
         </aside>
 
         <main class="main-content">
-            <!-- ================= VIEW 1: LOBBY ================= -->
-            <div id="view-dashboard" class="view-screen active-view">
-                <section class="hero">
-                    <div class="hero-copy">
-                        <h1>Pick a table.<br>The chips are on us.</h1>
-                        <p>Twenty-four card, crash, lottery and arcade games, all played with free demo chips.</p>
-                        <div class="hero-cta-row">
-                            <button class="btn-promo-action" onclick="switchView('game-aviator')">Play Aviator</button>
-                            <button class="btn-secondary" onclick="rewards.open('modal-spin')">Take today's spin</button>
-                        </div>
-                    </div>
-                    <svg class="hero-art" viewBox="0 0 520 260" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-                        <g stroke="#2a4f43" stroke-width="1"><path d="M0 52H520M0 104H520M0 156H520M0 208H520"/></g>
-                        <path d="M0 236C190 232 320 190 420 72V260H0Z" fill="#1e4a3c"/>
-                        <path d="M0 236C190 232 320 190 420 72" fill="none" stroke="#dcb15c" stroke-width="4"/>
-                        <g transform="translate(420 72) rotate(-46) scale(2)"><path d="M-22 0Q0-8 22 0Q0 8-22 0Z" fill="#f6efe0"/><path d="M-4 0L-14-20H-6L8 0L-6 20H-14Z" fill="#dcb15c"/><path d="M-20 0L-26-9H-20L-13 0Z" fill="#dcb15c"/></g>
-                        <g stroke="#cfc8b6"><g transform="rotate(-12 150 150)"><rect x="96" y="66" width="84" height="120" rx="9" fill="#fbf8f0"/><text x="108" y="98" font-size="28" font-weight="800" fill="#1c1f22" stroke="none">K</text><path d="M138 112c18 14 24 22 24 31 0 10-13 14-20 5l4 14h-16l4-14c-7 9-20 5-20-5 0-9 6-17 24-31Z" fill="#1c1f22" stroke="none"/></g><g transform="rotate(8 230 150)"><rect x="182" y="70" width="84" height="120" rx="9" fill="#fbf8f0"/><text x="194" y="102" font-size="28" font-weight="800" fill="#c5423f" stroke="none">A</text><path d="M224 168c-28-20-27-44-13-44 8 0 13 8 13 12 0-4 5-12 13-12 14 0 15 24-13 44Z" fill="#c5423f" stroke="none"/></g></g>
-                    </svg>
-                </section>
-
-                <div class="category-filter" role="group" aria-label="Game categories">
-                    <button class="cat-pill active" data-cat="all" onclick="filterGames('all')">All games</button>
-                    <button class="cat-pill" data-cat="lottery" onclick="filterGames('lottery')">Lotteries</button>
-                    <button class="cat-pill" data-cat="crash" onclick="filterGames('crash')">Crash &amp; dice</button>
-                    <button class="cat-pill" data-cat="mines" onclick="filterGames('mines')">Mines &amp; tower</button>
-                    <button class="cat-pill" data-cat="slot" onclick="filterGames('slot')">Slots &amp; wheels</button>
-                    <button class="cat-pill" data-cat="card" onclick="filterGames('card')">Card tables</button>
-                    <button class="cat-pill" data-cat="arcade" onclick="filterGames('arcade')">Arcade</button>
-                </div>
-
-                <div class="games-grid" id="games-grid"></div>
-                <p class="games-empty" id="games-empty" hidden>No game matches that search. Try "patti", "dice" or "crash".</p>
-
-                <section class="live-feed-panel">
-                    <div class="lfp-header">
-                        <h2>Results</h2>
-                        <div class="feed-tabs">
-                            <button class="feed-tab active" data-tab="mine" onclick="window.fairnessEngine.setFeedTab('mine')">My bets</button>
-                        </div>
-                    </div>
-                    <div class="lfp-table-wrap">
-                        <table class="lfp-table">
-                            <thead><tr><th>Game</th><th>Player</th><th>Bet</th><th>Multiplier</th><th>Net</th></tr></thead>
-                            <tbody id="live-bets-tbody"></tbody>
-                        </table>
-                    </div>
-                </section>
-            </div>
-
         <!-- ================= VIEW 2: DRAGON VS TIGER ================= -->
         <div id="view-game-dragon-tiger" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Dragon vs Tiger </div>
                 <div class="game-round-timer" id="dt-timer">12s</div>
             </div>
@@ -216,7 +160,7 @@
         <!-- ================= VIEW 3: ROYAL WIN GO (COLOR PREDICTION) ================= -->
         <div id="view-game-color" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Win Go</div>
                 <div class="header-spacer"></div>
             </div>
@@ -306,7 +250,7 @@
         <!-- ================= VIEW 4: ANDAR BAHAR ================= -->
         <div id="view-game-andar-bahar" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Andar Bahar</div>
                 <div class="header-spacer"></div>
             </div>
@@ -362,7 +306,7 @@
         <!-- ================= VIEW 5: 3 PATTI ================= -->
         <div id="view-game-teen-patti" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">3 Patti</div>
                 <div class="header-spacer"></div>
             </div>
@@ -409,7 +353,7 @@
         <!-- ================= VIEW 6: RUMMY ================= -->
         <div id="view-game-rummy" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Indian Rummy</div>
                 <div class="header-spacer"></div>
             </div>
@@ -469,7 +413,7 @@
         <!-- ================= VIEW 7: AVIATOR CRASH ================= -->
         <div id="view-game-aviator" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Aviator</div>
                 <div>RTP: <strong style="color:var(--accent);">97%</strong></div>
             </div>
@@ -520,7 +464,7 @@
         <!-- ================= VIEW 8: MINES 5x5 ================= -->
         <div id="view-game-mines" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Mines</div>
                 <div style="font-size:14px; color:var(--accent); font-weight:800;" id="mines-current-mult">1.00x</div>
             </div>
@@ -555,7 +499,7 @@
         <!-- ================= VIEW 9: BALLOON MANIA ================= -->
         <div id="view-game-balloon" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Balloon Mania</div>
                 <div class="header-spacer"></div>
             </div>
@@ -586,7 +530,7 @@
         <!-- ================= VIEW 10: CHICKEN ROAD & RUN ================= -->
         <div id="view-game-chicken-road" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Chicken Road</div>
                 <div style="color:var(--accent); font-weight:800;" id="chicken-current-mult">1.00x</div>
             </div>
@@ -619,7 +563,7 @@
         <!-- ================= VIEW 11: FORTUNE GEMS SLOT ================= -->
         <div id="view-game-fortune-gems" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Fortune Gems</div>
                 <div class="header-spacer"></div>
             </div>
@@ -644,7 +588,7 @@
         <!-- ================= SKY BUILDER ================= -->
         <div id="view-game-sky-builder" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Sky Builder</div>
                 <div>RTP: <strong style="color:var(--accent);">97%</strong></div>
             </div>
@@ -706,7 +650,7 @@
         <!-- ================= GEM TEMPLE ================= -->
         <div id="view-game-gem-temple" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Gem Temple</div>
                 <div>RTP: <strong style="color:var(--accent);">97%</strong></div>
             </div>
@@ -750,7 +694,7 @@
         <!-- ================= VIEW 12: TOWER RUSH / TOWER X ================= -->
         <div id="view-game-tower-rush" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Tower Rush</div>
                 <div style="color:var(--accent); font-weight:800;" id="tower-current-mult">1.00x</div>
             </div>
@@ -782,7 +726,7 @@
         <!-- ================= VIEW 13: LIMBO ================= -->
         <div id="view-game-limbo" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Limbo</div>
                 <div>RTP: <strong style="color:var(--accent);">99%</strong></div>
             </div>
@@ -812,7 +756,7 @@
         <!-- ================= CRASH ================= -->
         <div id="view-game-crash" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Crash</div>
                 <div>RTP: <strong style="color:var(--accent);">99%</strong></div>
             </div>
@@ -863,7 +807,7 @@
         <!-- ================= VIEW 14: DICE GAME ================= -->
         <div id="view-game-dice" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Dice</div>
                 <div>Payout: <strong id="dice-multiplier" style="color:var(--accent);">1.97x</strong></div>
             </div>
@@ -893,7 +837,7 @@
         <!-- ================= COIN FLIP ================= -->
         <div id="view-game-coin-flip" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Coin Flip</div>
                 <div>Payout: <strong style="color:var(--accent);">1.96x</strong></div>
             </div>
@@ -919,7 +863,7 @@
         <!-- ================= VIEW 15: SCRATCH GAME ================= -->
         <div id="view-game-scratch" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Scratch &amp; Win</div>
                 <div class="header-spacer"></div>
             </div>
@@ -941,7 +885,7 @@
         <!-- ================= VIEW 16: WHEEL OUT & BONUS WHEEL ================= -->
         <div id="view-game-wheelout" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Wheel Out</div>
                 <div class="header-spacer"></div>
             </div>
@@ -965,7 +909,7 @@
         <!-- ================= VIEW 17: TAPPY BIRD ================= -->
         <div id="view-game-tappy-bird" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Tappy Bird</div>
                 <div class="arcade-score" id="tappy-score"></div>
             </div>
@@ -984,7 +928,7 @@
         <!-- ================= VIEW 18: AIM AND WIN / FOREST ARROWS ================= -->
         <div id="view-game-aim-and-win" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">Aim &amp; Win</div>
                 <div class="arcade-score" id="aim-score"></div>
             </div>
@@ -1001,7 +945,7 @@
         <!-- ================= VIEW 19: K3 LOTRE (3-DICE LOTTERY) ================= -->
         <div id="view-game-k3" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">K3 Lotre</div>
                 <div class="header-spacer"></div>
             </div>
@@ -1070,7 +1014,7 @@
         <!-- ================= VIEW 20: 5D LOTRE (5-DIGIT LOTTERY) ================= -->
         <div id="view-game-5d" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">5D Lotre</div>
                 <div class="header-spacer"></div>
             </div>
@@ -1143,7 +1087,7 @@
         <!-- ================= VIEW 21: TRX WIN GO ================= -->
         <div id="view-game-trx" class="view-screen">
             <div class="game-view-header">
-                <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
+                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
                 <div class="game-view-title">TRX Win Go</div>
                 <div class="header-spacer"></div>
             </div>
@@ -1201,114 +1145,20 @@
     </div>
 
     <nav class="mobile-bottom-nav" aria-label="Quick navigation">
-        <button class="mbn-item active" data-view="dashboard" onclick="filterGames('all')"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Lobby</button>
-        <button class="mbn-item" data-view="game-aviator" onclick="switchView('game-aviator')"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg>Aviator</button>
-        <button class="mbn-item" data-view="game-teen-patti" onclick="switchView('game-teen-patti')"><svg class="icon" aria-hidden="true"><use href="#i-cards"/></svg>3 Patti</button>
-        <button class="mbn-item" onclick="rewards.open('modal-spin')"><svg class="icon" aria-hidden="true"><use href="#i-wheel"/></svg>Spin</button>
-        <button class="mbn-item" onclick="openProfileModal()"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Profile</button>
+        <a class="mbn-item" href="/"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Lobby</a>
+        <a class="mbn-item" href="/play/aviator"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg>Aviator</a>
+        <a class="mbn-item" href="/play/teen-patti"><svg class="icon" aria-hidden="true"><use href="#i-cards"/></svg>3 Patti</a>
+        <a class="mbn-item" data-open="spin"><svg class="icon" aria-hidden="true"><use href="#i-wheel"/></svg>Spin</a>
+        <a class="mbn-item" data-open="profile"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Profile</a>
     </nav>
 
     <!-- ================= MODALS ================= -->
-    <div class="app-modal-overlay" id="modal-deposit">
-        <div class="modal-card " role="dialog" aria-modal="true" aria-label="Free test chips">
-            <button class="modal-close-btn" aria-label="Close" onclick="closeModal('modal-deposit')"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-            <h2 class="modal-title">Free test chips</h2>
-            <p class="modal-text">Sirf yahan khelne ke liye, koi payment nahi. <span id="free-chips-left"></span></p>
-            <div class="deposit-options-grid" id="free-chips"></div>
-        </div>
-    </div>
-    <div class="app-modal-overlay" id="modal-spin">
-        <div class="modal-card center" role="dialog" aria-modal="true" aria-label="Daily spin">
-            <button class="modal-close-btn" aria-label="Close" onclick="closeModal('modal-spin')"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-            <h2 class="modal-title">Daily spin</h2>
-            <p class="modal-text" id="spin-text"></p>
-            <div class="spin-wheel-container">
-                <div class="wheel-frame">
-                    <div class="wheel-pointer"></div>
-                    <div class="wheel-disc" id="spin-disc"></div>
-                </div>
-                <div id="daily-spin-result" class="spin-result" aria-live="polite"></div>
-                <button class="btn-spin-now" id="daily-spin-btn" onclick="rewards.spin()">Spin karein</button>
-            </div>
-        </div>
-    </div>
-
     <div class="app-modal-overlay" id="color-result-modal">
         <div class="modal-card center" role="dialog" aria-modal="true" aria-label="Round result">
             <h2 class="modal-title">Round result</h2>
             <div class="crm-number" id="crm-number">7</div>
             <div id="crm-colors"></div>
             <div id="crm-payout"></div>
-        </div>
-    </div>
-
-    <div class="app-modal-overlay" id="modal-auth">
-        <div class="modal-card " role="dialog" aria-modal="true" aria-label="Log in or register">
-            <button class="modal-close-btn" aria-label="Close" onclick="handleGuestContinue()"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-            <h2 class="modal-title">Your Royal Club ID</h2>
-            <p class="modal-text">Player ID banayein aur ₹10,000 demo chips se shuru karein. Yeh test chips hain, inki koi cash value nahi hai.</p>
-            <div class="auth-tabs">
-                <button type="button" class="auth-tab-btn active" id="tab-btn-register" onclick="switchAuthTab('register')">Register</button>
-                <button type="button" class="auth-tab-btn" id="tab-btn-login" onclick="switchAuthTab('login')">Log in</button>
-            </div>
-            <form id="form-register" class="auth-form" onsubmit="handleRegisterSubmit(event)">
-                <div class="auth-field"><label for="reg-username">Player name</label><input type="text" id="reg-username" autocomplete="username" placeholder="Rahul_07" required minlength="3" maxlength="20"></div>
-                <div class="auth-field"><label for="reg-mobile">Mobile number ya email</label><input type="text" id="reg-mobile" placeholder="+44 7700 900123 ya email" required></div>
-                <div class="auth-field"><label for="reg-password">Password</label><input type="password" id="reg-password" autocomplete="new-password" placeholder="Kam se kam 8 characters" required minlength="8" maxlength="128"></div>
-                <div class="auth-field"><label for="reg-referral">Referral code (optional, +₹2,000 chips)</label><input type="text" id="reg-referral" placeholder="RC-123456"></div>
-                <button type="submit" class="btn-promo-action auth-submit-btn">Create player ID</button>
-                <button type="button" class="btn-guest-link" onclick="handleGuestContinue()">Continue as guest</button>
-            </form>
-            <form id="form-login" class="auth-form" style="display: none;" onsubmit="handleLoginSubmit(event)">
-                <div class="auth-field"><label for="login-identifier">Player ID, mobile, email ya username</label><input type="text" id="login-identifier" autocomplete="username" placeholder="RC-482910" required></div>
-                <div class="auth-field"><label for="login-password">Password</label><input type="password" id="login-password" autocomplete="current-password" required></div>
-                <button type="submit" class="btn-promo-action auth-submit-btn">Log in</button>
-                <button type="button" class="btn-guest-link" onclick="switchAuthTab('reset')">Password bhool gaye?</button>
-                <button type="button" class="btn-guest-link" onclick="handleGuestContinue()">Continue as guest</button>
-            </form>
-            <form id="form-reset" class="auth-form" style="display: none;" onsubmit="handleResetSubmit(event)">
-                <p class="modal-text">Support se reset code lein, phir yahan naya password banayein. Code 30 minute chalta hai.</p>
-                <div class="auth-field"><label for="reset-playerid">Player ID</label><input type="text" id="reset-playerid" autocomplete="username" placeholder="RC-482910" required></div>
-                <div class="auth-field"><label for="reset-code">Reset code</label><input type="text" id="reset-code" autocomplete="off" spellcheck="false" required></div>
-                <div class="auth-field"><label for="reset-password">Naya password</label><input type="password" id="reset-password" autocomplete="new-password" placeholder="Kam se kam 8 characters" required minlength="8" maxlength="128"></div>
-                <button type="submit" class="btn-promo-action auth-submit-btn">Password badlein</button>
-            </form>
-        </div>
-    </div>
-
-    <div class="app-modal-overlay" id="modal-profile">
-        <div class="modal-card " role="dialog" aria-modal="true" aria-label="Player profile">
-            <button class="modal-close-btn" aria-label="Close" onclick="closeModal('modal-profile')"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-            <div class="profile-hero">
-                <div class="profile-avatar-lg" id="prof-avatar">R</div>
-                <div><h2 id="prof-username" class="modal-title">Player</h2><span class="vip-level-pill" id="prof-vip">VIP 1</span></div>
-            </div>
-            <div class="player-id-box">
-                <div><span class="pstat-label">Player ID</span><strong id="prof-playerid">RC-000000</strong></div>
-                <button class="btn-secondary" onclick="copyPlayerId()">Copy ID</button>
-            </div>
-            <dl class="profile-stats">
-                <div><dt>Contact</dt><dd id="prof-mobile">-</dd></div>
-                <div><dt>Balance</dt><dd id="prof-wallet">₹0</dd></div>
-                <div><dt>Total won</dt><dd id="prof-wins">₹0</dd></div>
-                <div><dt>Member since</dt><dd id="prof-joined">-</dd></div>
-            </dl>
-            <div class="modal-actions">
-                <button class="btn-promo-action" onclick="closeModal('modal-profile'); rewards.open('modal-deposit');">Add chips</button>
-                <button class="btn-secondary" onclick="handleLogout()">Log out</button>
-            </div>
-        </div>
-    </div>
-
-    <div class="app-modal-overlay" id="modal-promotion">
-        <div class="modal-card " role="dialog" aria-modal="true" aria-label="Invite a friend">
-            <button class="modal-close-btn" aria-label="Close" onclick="closeModal('modal-promotion')"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-            <h2 class="modal-title">Invite a friend</h2>
-            <p class="modal-text">Dost is code se register karega to use ₹2,000 extra demo chips milenge.</p>
-            <div class="player-id-box">
-                <div><span class="pstat-label">Your invite code</span><strong id="promo-invite-code">RC-000000</strong></div>
-            </div>
-            <button class="btn-promo-action btn-block" onclick="copyInviteLink()">Copy invite link</button>
         </div>
     </div>
 
@@ -1349,60 +1199,47 @@
         </div>
     </div>
 
-    <div class="app-modal-overlay" id="modal-fair">
-        <div class="modal-card wide" role="dialog" aria-modal="true" aria-label="Provably fair">
-            <button class="modal-close-btn" aria-label="Close" onclick="closeModal('modal-fair')"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-            <h2 class="modal-title">Provably fair</h2>
-            <p class="modal-text">Bet wale games ke result server banata hai. Limbo, Crash, Mines, Win Go jaise games mein aap khud jaanch sakte hain ki result bet ke baad badla nahi gaya: game kholein aur neeche <strong>"Provably fair: rounds jaanchein"</strong> dabayein.</p>
-            <p class="modal-text">Server apne seed ka hash khelne se pehle dikhata hai aur seed baad mein. Aapka browser usse har round dobara ginkar milata hai.</p>
-            <p class="modal-text">3 Patti, Rummy, Coin Flip aur Daily spin mein ye jaanch abhi nahi hai.</p>
-        </div>
-    </div>
-
     <div id="toast-container" aria-live="polite"></div>
 
     <!-- SCRIPTS -->
-    <script src="js/sound.js"></script>
-    <script src="js/fairness.js"></script>
-    <script src="js/auth.js"></script>
-    <script src="games/rewardRules.js"></script>
-    <script src="js/rewards.js"></script>
+    <script src="/js/sound.js"></script>
+    <script src="/js/fairness.js"></script>
+    <script src="/js/auth.js"></script>
     <script src="/socket.io/socket.io.min.js"></script>
-    <script src="js/tableClient.js"></script>
-    <script src="games/stepRules.js"></script>
-    <script src="js/stepGame.js"></script>
-    <script src="games/instantRules.js"></script>
-    <script src="js/instantGame.js"></script>
-    <script src="games/andarBahar.js"></script>
-    <script src="games/fortuneGems.js"></script>
-    <script src="games/scratchAndWheels.js"></script>
-    <script src="js/liveClient.js"></script>
-    <script src="games/dragonTigerRules.js"></script>
-    <script src="games/dragonTiger.js"></script>
-    <script src="games/lotteryRules.js"></script>
-    <script src="games/lotteries.js"></script>
-    <script src="games/teenPatti.js"></script>
-    <script src="games/rummyHand.js"></script>
-    <script src="games/rummy.js"></script>
-    <script src="games/mines.js"></script>
-    <script src="games/balloonMania.js"></script>
-    <script src="games/chickenRoad.js"></script>
-    <script src="games/towerRush.js"></script>
-    <script src="js/seedPanel.js"></script>
-    <script src="games/gemTempleRules.js"></script>
-    <script src="games/gemTemple.js"></script>
-    <script src="games/skyBuilderRules.js"></script>
-    <script src="games/skyBuilder.js"></script>
-    <script src="games/limboRules.js"></script>
-    <script src="games/limbo.js"></script>
-    <script src="games/crashRules.js"></script>
-    <script src="games/crash.js"></script>
-    <script src="games/aviator.js"></script>
-    <script src="games/dice.js"></script>
-    <script src="games/coinFlip.js"></script>
-    <script src="games/arcadeGames.js"></script>
-    <script src="js/lobby.js"></script>
-    <script src="js/gameStatus.js"></script>
-    <script src="js/app.js"></script>
+    <script src="/js/tableClient.js"></script>
+    <script src="/games/stepRules.js"></script>
+    <script src="/js/stepGame.js"></script>
+    <script src="/games/instantRules.js"></script>
+    <script src="/js/instantGame.js"></script>
+    <script src="/games/andarBahar.js"></script>
+    <script src="/games/fortuneGems.js"></script>
+    <script src="/games/scratchAndWheels.js"></script>
+    <script src="/js/liveClient.js"></script>
+    <script src="/games/dragonTigerRules.js"></script>
+    <script src="/games/dragonTiger.js"></script>
+    <script src="/games/lotteryRules.js"></script>
+    <script src="/games/lotteries.js"></script>
+    <script src="/games/teenPatti.js"></script>
+    <script src="/games/rummyHand.js"></script>
+    <script src="/games/rummy.js"></script>
+    <script src="/games/mines.js"></script>
+    <script src="/games/balloonMania.js"></script>
+    <script src="/games/chickenRoad.js"></script>
+    <script src="/games/towerRush.js"></script>
+    <script src="/js/seedPanel.js"></script>
+    <script src="/games/gemTempleRules.js"></script>
+    <script src="/games/gemTemple.js"></script>
+    <script src="/games/skyBuilderRules.js"></script>
+    <script src="/games/skyBuilder.js"></script>
+    <script src="/games/limboRules.js"></script>
+    <script src="/games/limbo.js"></script>
+    <script src="/games/crashRules.js"></script>
+    <script src="/games/crash.js"></script>
+    <script src="/games/aviator.js"></script>
+    <script src="/games/dice.js"></script>
+    <script src="/games/coinFlip.js"></script>
+    <script src="/games/arcadeGames.js"></script>
+    <script src="/js/gameStatus.js"></script>
+    <script src="/js/app.js"></script>
 </body>
 </html>

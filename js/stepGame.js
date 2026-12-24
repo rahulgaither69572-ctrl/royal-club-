@@ -58,8 +58,7 @@ class StepGame {
     start(choice = null) {
         if (this.isPlaying) return;
         if (!window.authSystem.currentUser) {
-            switchAuthTab('login');
-            openModal('modal-auth');
+            window.askLogin();
             return;
         }
         if (this.isBusy) return;

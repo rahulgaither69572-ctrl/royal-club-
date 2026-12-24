@@ -104,8 +104,7 @@ class CrashGame extends LiveClient {
 
     press(slot) {
         if (!this.loggedIn) {
-            switchAuthTab('login');
-            openModal('modal-auth');
+            window.askLogin();
             return;
         }
         const t = this.table;

@@ -2,7 +2,7 @@
 class SoundEffects {
     constructor() {
         this.ctx = null;
-        this.muted = false;
+        this.muted = localStorage.getItem('rc_muted') === '1';
     }
 
     init() {
@@ -17,6 +17,7 @@ class SoundEffects {
 
     toggleMute() {
         this.muted = !this.muted;
+        localStorage.setItem('rc_muted', this.muted ? '1' : '');
         return this.muted;
     }
 

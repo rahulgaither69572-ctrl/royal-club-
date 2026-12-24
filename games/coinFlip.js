@@ -31,8 +31,7 @@ class CoinFlipGame {
         if (this.isFlipping) return;
         const auth = window.authSystem;
         if (!auth.currentUser) {
-            switchAuthTab('login');
-            openModal('modal-auth');
+            window.askLogin();
             return;
         }
         this.isFlipping = true;

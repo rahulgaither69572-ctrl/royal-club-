@@ -45,8 +45,7 @@ class GemTempleGame {
         if (!auth.currentUser) {
             this.autoLeft = 0;
             this.render();
-            switchAuthTab('login');
-            openModal('modal-auth');
+            window.askLogin();
             return;
         }
         this.isSpinning = true;

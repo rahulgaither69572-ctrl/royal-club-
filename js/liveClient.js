@@ -51,8 +51,7 @@ class SideBetClient extends LiveClient {
 
     async placeBet(side) {
         if (!this.loggedIn) {
-            switchAuthTab('login');
-            openModal('modal-auth');
+            window.askLogin();
             return;
         }
         if (!this.table) return;

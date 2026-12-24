@@ -23,9 +23,12 @@ test.before(async () => {
 test.after(() => t.stop());
 
 test('every lobby game can be set, and only by an admin', async () => {
-    const lobby = fs.readFileSync(path.join(__dirname, '../js/lobby.js'), 'utf8');
-    const names = [...lobby.matchAll(/view: '([^']+)'/g)].map(m => m[1].replace('game-', '').replaceAll('-', '_'));
-    assert.deepEqual([...new Set(names)].sort(), Object.keys(GAMES).sort());
+    const lobby = fs.readFileSync(path.join(__dirname, '../web/lib/games.ts'), 'utf8');
+    const [groups, list] = lobby.split('export const GAMES');
+    const names = [...list.matchAll(/ id: '([^']+)'/g)].map(m => m[1].replaceAll('-', '_'));
+    const grouped = [...groups.slice(groups.indexOf('GROUPS')).matchAll(/ids: \[([^\]]+)\]/g)].flatMap(m => m[1].replace(/[' ]/g, '').replaceAll('-', '_').split(','));
+    assert.deepEqual(grouped.sort(), Object.keys(GAMES).sort(), 'every game is in one group of the lobby');
+    assert.deepEqual(names.sort(), Object.keys(GAMES).sort());
 
     const p = await t.player();
     for (const cookie of [null, p.cookie]) {

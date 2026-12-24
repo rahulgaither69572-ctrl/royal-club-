@@ -108,8 +108,7 @@ class TableClient {
     // ---------- Choices ----------
     async join() {
         if (!this.loggedIn) {
-            switchAuthTab('login');
-            openModal('modal-auth');
+            window.askLogin();
             return;
         }
         this.send({ type: 'join', boot: this.boot });

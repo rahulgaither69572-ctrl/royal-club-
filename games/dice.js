@@ -72,8 +72,7 @@ class DiceGame {
         if (this.isRolling) return;
         const auth = window.authSystem;
         if (!auth.currentUser) {
-            switchAuthTab('login');
-            openModal('modal-auth');
+            window.askLogin();
             return;
         }
         this.isRolling = true;

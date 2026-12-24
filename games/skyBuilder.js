@@ -88,8 +88,7 @@ class SkyBuilderGame {
 
     start(bonus) {
         if (!window.authSystem.currentUser) {
-            switchAuthTab('login');
-            openModal('modal-auth');
+            window.askLogin();
             return;
         }
         this.round = null;

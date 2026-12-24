@@ -28,5 +28,11 @@ push_to_github.bat
 # Compiled from api/src
 api/dist/
 
+# Built from web/
+web/.next/
+web/out/
+web/next-env.d.ts
+*.tsbuildinfo
+
 # Local database
 .data/

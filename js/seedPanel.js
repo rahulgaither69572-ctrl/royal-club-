@@ -3,8 +3,7 @@ window.seedPanel = {
     // view: { game, title, columns, cells(round), verify(seeds, round, sha256) }
     async open(view) {
         if (!window.authSystem.currentUser) {
-            switchAuthTab('login');
-            openModal('modal-auth');
+            window.askLogin();
             return;
         }
         this.view = view;

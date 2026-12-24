@@ -24,19 +24,23 @@ npm install
 npm start
 ```
 
-Then open http://localhost:3000. `npm start` first compiles `api/src` to `api/dist`. `npm run dev` restarts the server when its code changes (after a change in `api/src`, run `npm run build`), and `npm test` runs the tests.
+Then open http://localhost:3000. `npm start` first compiles `api/src` to `api/dist` and, when `web/` changed, builds the website to `web/out`. The server sends both, so there is one address and one process. To work on the website with live reload, keep `npm start` running, run `npm run dev -w web` and open http://localhost:3001. `npm run dev` restarts the server when its code changes (after a change in `api/src`, run `npm run build`), and `npm test` runs the tests.
 
 You do not need to install a database on your own computer. Without `DATABASE_URL` the server uses PGlite, a PostgreSQL that runs inside Node, and saves to `.data/pg`. Stop the server and delete that folder to start again with no accounts. To use a PostgreSQL server, copy `.env.example` to `.env` and set `DATABASE_URL`; the tables are created on the first start.
 
 ## Structure
 
 ```
-index.html               Lobby, game screens and dialogs
-style.css                All styles
-js/app.js                Wallet, navigation, chip bars, dialogs
-js/auth.js               Login, register and wallet sync with the server
+web/                     Website in Next.js and React: lobby, login, daily spin, admin panel
+web/app/                 Its two pages, / and /admin/
+web/components/          Parts of the lobby; the admin panel is in admin/
+web/lib/games.ts         Game catalogue and artwork of the lobby
+web/build.mjs            Builds web/out, only when something in web/ changed
+play.html                All game screens, served at /play/<game>. Will move to web/ game by game
+style.css                Styles of the lobby and the game screens
+js/app.js                The page around a game: header, chip bars, opening and leaving
+js/auth.js               The logged-in player and bets of a game screen
 js/fairness.js           Seeded RNG, round verification, bet history
-js/lobby.js              Game catalogue, artwork, filter and search
 js/sound.js              Sound effects (Web Audio)
 games/*.js               One file per game or game family
 api/src/main.ts          Starts the server
@@ -72,13 +76,11 @@ server/stepGames.js      Rounds of Mines, Chicken Road, Tower Rush and Balloon M
 games/stepRules.js       Rules of those four and Dice; used by the server and the browser
 js/stepGame.js           Shared by the screens of those four
 server/rewards.js        Daily spin and free chips
-games/rewardRules.js     Prizes of the daily wheel and the limit of free chips; used by the server and the browser
-js/rewards.js            Daily spin and free chips dialogs
+games/rewardRules.js     Prizes of the daily wheel and the limit of free chips; used by the server
 server/settings.js       Open or closed, and the largest bet, for each game
-js/gameStatus.js         Shows closed games in the lobby
+js/gameStatus.js         Keeps players out of closed games
 games/rummyHand.js       Judges Rummy hands; used by the server and the browser
 js/tableClient.js        Shared by the table screens: connection, joining, countdown
-admin/                   Admin panel page, served at /admin/
 server/reports.js        Reports and CSV files for admins
 server/totp.js           Codes of authenticator apps
 server/qr.js             Draws the QR code for connecting one
@@ -91,7 +93,7 @@ server/passwords.js      Argon2id password hashing
 test/                    API, admin, table, Coin Flip, Limbo, Gem Temple, Sky Builder and Crash tests
 ```
 
-To add a game: add its screen to `index.html`, its class to `games/`, an entry in `GAME_VIEWS` (`js/app.js`) and one in `LOBBY_GAMES` (`js/lobby.js`).
+To add a game: add its screen to `play.html`, its class to `games/`, an entry in `GAME_VIEWS` (`js/app.js`) and one in `GAMES` and `GROUPS` (`web/lib/games.ts`).
 
 ## Rules worth knowing
 
