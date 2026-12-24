@@ -79,12 +79,10 @@ window.replayAnimation = (el, cls) => {
 // ref: global used by inline handlers, chips: id prefix of the chip bar,
 // sync: makes a new game match the controls already on screen
 const GAME_VIEWS = {
-    'game-aviator': { cls: 'AviatorGame', ref: 'aviatorGame' },
     'game-balloon': { cls: 'BalloonManiaGame', ref: 'balloonManiaGame', chips: 'bm', bet: 100 },
     'game-fortune-gems': { cls: 'FortuneGemsGame', ref: 'fortuneGemsGame', chips: 'fg', bet: 50 },
     'game-gem-temple': { cls: 'GemTempleGame', ref: 'gemTempleGame', chips: 'gt', chipValues: [10, 50, 100, 500, 1000, 5000], bet: 100 },
     'game-sky-builder': { cls: 'SkyBuilderGame', ref: 'skyBuilderGame', sync: g => g.setAmount(document.getElementById('sb-amount').value) },
-    'game-crash': { cls: 'CrashGame', ref: 'crashGame' },
     'game-scratch': { cls: 'ScratchGame', ref: 'scratchGame', chips: 'scratch', bet: 100 },
     'game-wheelout': { cls: 'WheelOutGame', ref: 'wheelOutGame', chips: 'wheelout', bet: 100 },
     'game-tappy-bird': { cls: 'TappyBirdGame', ref: 'tappyBirdGame' },
@@ -112,13 +110,11 @@ function leaveActiveGame() {
 // open: a dialog of the lobby. It brings the player back to this game afterwards
 const lobbyLink = open => `/?open=${open}&next=${gameName}`;
 
-// Every way out of the game goes through here. A table answers before its connection may end, because it can give chips back
-async function leavePage(url) {
+// Every way out of the game goes through here
+function leavePage(url) {
     if (leaving) return;
     leaving = true;
-    const game = window.appState.activeGame;
     leaveActiveGame();
-    for (const end = Date.now() + 3000; game?.socket?.connected && Date.now() < end;) await new Promise(resolve => setTimeout(resolve, 20));
     location.href = url;
 }
 

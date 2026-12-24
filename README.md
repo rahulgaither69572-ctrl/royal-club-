@@ -34,12 +34,12 @@ You do not need to install a database on your own computer. Without `DATABASE_UR
 web/                     Website in Next.js and React: lobby, login, daily spin, admin panel
 web/app/                 Its pages: /, /admin/ and the games that are in React, /play/<game>
 web/components/          Parts of the lobby; the admin panel is in admin/
-web/components/games/    The 14 games that are in React
+web/components/games/    The 16 games that are in React; Stage.tsx shows the ones drawn with Phaser
 web/lib/games.ts         Game catalogue and artwork of the lobby
 web/lib/room.ts          Connection of a live game; useRoom.ts gives it to a component
 web/lib/useBets.ts       Bets of games played alone; useStepGame.ts adds rounds of several steps
 web/build.mjs            Builds web/out, only when something in web/ changed
-play.html                The other 10 game screens, served at /play/<game>. They move to web/ game by game
+play.html                The other 8 game screens, served at /play/<game>. They move to web/ game by game
 style.css                Styles of the lobby and the game screens
 js/app.js                The page around a game: header, chip bars, opening and leaving
 js/auth.js               The logged-in player and bets of a game screen
@@ -65,7 +65,6 @@ games/crashRules.js      Curve and odds of both; used by the server and the brow
 server/sideBets.js       Bets on sides: Dragon vs Tiger and the lotteries
 games/lotteryRules.js    Results and prizes of the four lotteries; used by the server and the browser
 games/dragonTigerRules.js  Its cards and prizes; used by the server and the browser
-js/liveClient.js         Shared by the Crash and Aviator screens
 games/instantRules.js    Rules of Andar Bahar, Fortune Gems, Wheel Out and Scratch & Win; used by the server and the browser
 js/instantGame.js        Shared by the screens of the last three
 server/coinFlip.js       Coin Flip bets and results
@@ -83,7 +82,6 @@ games/rewardRules.js     Prizes of the daily wheel and the limit of free chips; 
 server/settings.js       Open or closed, and the largest bet, for each game
 js/gameStatus.js         Keeps players out of closed games
 games/rummyHand.js       Judges Rummy hands; used by the server and the browser
-js/tableClient.js        Connection of the live screens in play.html
 server/reports.js        Reports and CSV files for admins
 server/totp.js           Codes of authenticator apps
 server/qr.js             Draws the QR code for connecting one

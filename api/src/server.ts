@@ -67,6 +67,16 @@ export async function createServer(db: Db, options: ServerOptions) {
         });
         next();
     });
+    // The build made a small copy of every script
+    app.use('/_next/static', (req: Request, res: Response, next: NextFunction) => {
+        if (!/\.(js|css)$/.test(req.path)) return next();
+        res.vary('Accept-Encoding');
+        if (req.acceptsEncodings('gzip') && existsSync(path.join(WEB, '_next', 'static', `${req.path}.gz`))) {
+            res.type(path.extname(req.path)).set('Content-Encoding', 'gzip');
+            req.url = `${req.path}.gz`;
+        }
+        next();
+    });
     app.use('/_next/static', express.static(path.join(WEB, '_next', 'static'), { immutable: true, maxAge: '1y' })); // names change with the content
     const pages = app.getHttpAdapter().getInstance() as express.Express;
     pages.get('/style.css', (req, res) => res.sendFile('style.css', { root: ROOT }));

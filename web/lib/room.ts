@@ -4,7 +4,9 @@ import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
 
 export interface RoomState { type: 'state'; phase: string; msLeft: number; balance: number }
-type Message<S> = S | { type: 'error'; message: string } | { type: 'left' | 'ready'; message?: string; balance?: number };
+type Message<S> = S | { type: 'error'; message: string } | { type: 'left' | 'ready'; message?: string; balance?: number; settled?: Settled[] };
+
+export interface Settled { round: number; slot: number; amount: number; payout: number } // a bet that ended because the player left
 
 export interface RoomView<S> {
     table: S | null;    // the last state, null while not seated
@@ -21,6 +23,7 @@ export interface RoomEvents<S> {
     state(before: S | null, now: S): void;
     left(last: S): void;     // the seat was given up or lost
     leaving(last: S): void;  // the player is about to leave with this state
+    settled(bets: Settled[]): void;
 }
 
 const FINAL: Record<string, string> = {
@@ -62,6 +65,7 @@ export class Room<S extends RoomState> {
             if (this.closing) {
                 if (message.type !== 'left') return;
                 this.showBalance(message.balance);
+                if (message.settled) this.events.settled(message.settled);
                 socket.close();
                 this.closed();
                 return;
@@ -89,6 +93,11 @@ export class Room<S extends RoomState> {
         if (!this.view.connected || this.view.waiting || this.closing) return;
         this.set({ waiting: true });
         this.socket!.send(message);
+    }
+
+    // For screens with several things to send at once; they do the waiting themselves
+    sendNow(message: object) {
+        if (this.view.connected && !this.closing) this.socket!.send(message);
     }
 
     private receive(message: Message<S>) {

@@ -46,3 +46,14 @@ declare module '@games/instantRules.js' {
         play(game: 'andar_bahar', seeds: Seeds, bet: object, sha256: (text: string) => string): Record<string, unknown>;
     };
 }
+declare module '@games/crashRules.js' {
+    export interface CrashRules {
+        GAME: string; GROWTH: number; MAX: number; MIN_AUTO: number; MIN_BET: number; MAX_BET: number;
+        multiplierAt(ms: number): number;
+        msUntil(multiplier: number): number;
+        resultFromSeed(seed: string, sha256: (text: string) => string): number;
+        payout(amount: number, multiplier: number): number;
+    }
+    export const CRASH: CrashRules;
+    export const AVIATOR: CrashRules;
+}

@@ -159,6 +159,15 @@ test('free chips stop at the daily limit', async () => {
 
 test('only public files are served, and only JSON is accepted', async () => {
     for (const file of ['/', '/style.css', '/js/app.js', '/games/rummyHand.js', '/play/rummy', '/play/mines']) assert.equal((await fetch(base + file)).status, 200, file);
+
+    // Scripts travel compressed, but arrive as scripts
+    const [script] = /\/_next\/static\/[^"]+\.js/.exec(await (await fetch(`${base}/play/crash`)).text());
+    const small = await fetch(base + script);
+    const plain = await fetch(base + script, { headers: { 'Accept-Encoding': 'identity' } });
+    assert.equal(small.headers.get('content-encoding'), 'gzip');
+    assert.match(small.headers.get('content-type'), /javascript/);
+    assert.equal(plain.headers.get('content-encoding'), null);
+    assert.equal(await small.text(), await plain.text());
     for (const file of ['/server/app.js', '/.env', '/.data/pg/PG_VERSION', '/package.json', '/js/..%2fpackage.json']) {
         assert.notEqual((await fetch(base + file)).status, 200, file);
     }

@@ -509,7 +509,7 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
 .dice-result-box small { color: var(--muted); }
 #lf-new-client { width: 100%; margin-top: 6px; }
 .crash-graph { position: relative; height: 320px; margin: 12px 0 16px; border-radius: var(--radius); background: var(--bg); overflow: hidden; }
-.crash-graph canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .crash-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; text-align: center; pointer-events: none; }
 .crash-multiplier { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .crash-multiplier.crashed { color: var(--loss); }
@@ -525,7 +525,7 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
 .crash-action.cash, .crash-action.cash:hover:not(:disabled) { background: var(--win); color: #06281a; }
 .crash-action.quiet, .crash-action.quiet:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
 .crash-bets { margin-top: 18px; }
-.crash-bets h3 { margin-bottom: 8px; font-size: 15px; }
+.crash-bets h2 { margin-bottom: 8px; font-size: 15px; }
 #cf-rounds .mono { font-size: 11px; }
 .gt-stage { max-width: 880px; margin: 0 auto; padding: 22px; border-radius: 16px; background: linear-gradient(#6d4a6b, #d98a5b 45%, #e9b56b 62%, #3c5a32 63%, #24391f); }
 .gt-machine { display: flex; align-items: center; justify-content: center; }

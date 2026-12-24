@@ -5,9 +5,9 @@ const fs = require('fs');
 const path = require('path');
 
 test('no screen sends text or opens its own connection', () => {
-    for (const folder of ['js', 'games']) for (const file of fs.readdirSync(path.join(__dirname, '..', folder))) {
+    for (const folder of ['js', 'games', 'web/lib', 'web/components']) for (const file of fs.readdirSync(path.join(__dirname, '..', folder), { recursive: true }).filter(name => /\.(js|tsx?)$/.test(name))) {
         const code = fs.readFileSync(path.join(__dirname, '..', folder, file), 'utf8');
-        assert.doesNotMatch(code, /socket\.send\(\s*(JSON\.stringify|['"`])/, file);
+        assert.doesNotMatch(code, /socket!?\.send\(\s*(JSON\.stringify|['"`])/, file);
         assert.doesNotMatch(code, /new WebSocket/, file);
     }
 });

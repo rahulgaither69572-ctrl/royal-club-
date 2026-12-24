@@ -5,7 +5,10 @@ import { beforeLeaving } from './leave';
 import { NOT_CONNECTED, Room } from './room';
 import type { RoomEvents, RoomState, RoomView } from './room';
 
-type Handlers<S> = Pick<RoomEvents<S>, 'state' | 'left' | 'leaving'> & { heldBack?(): number }; // part of the balance that is not shown yet
+type Handlers<S> = Pick<RoomEvents<S>, 'state' | 'left' | 'leaving'> & Partial<Pick<RoomEvents<S>, 'settled'>> & {
+    heldBack?(): number; // part of the balance that is not shown yet
+    refused?(): void;    // the server said no
+};
 const never = () => () => {};
 const nothing = () => NOT_CONNECTED;
 
@@ -21,7 +24,11 @@ export function useRoom<S extends RoomState>(game: string, seats: boolean, handl
         if (!playerId) return;
         const next = new Room<S>(game, seats, {
             balance: balance => setWallet(playerId, balance - (latest.current.heldBack?.() ?? 0)),
-            toast,
+            toast(text, type) {
+                if (type === 'error') latest.current.refused?.();
+                toast(text, type);
+            },
+            settled: bets => latest.current.settled?.(bets),
             state: (before, now) => latest.current.state(before, now),
             left: last => latest.current.left(last),
             leaving: last => latest.current.leaving(last)
@@ -37,7 +44,7 @@ export function useRoom<S extends RoomState>(game: string, seats: boolean, handl
     }, [game, seats, playerId, setWallet, toast]);
 
     const view: RoomView<S> = useSyncExternalStore(room?.subscribe ?? never, room?.getView ?? nothing, nothing);
-    return { ...view, send: (message: object) => room?.send(message) };
+    return { ...view, send: (message: object) => room?.send(message), sendNow: (message: object) => room?.sendNow(message) };
 }
 
 // Whole seconds until the deadline

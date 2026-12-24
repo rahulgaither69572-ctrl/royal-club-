@@ -87,57 +87,6 @@
         </aside>
 
         <main class="main-content">
-        <!-- ================= VIEW 7: AVIATOR CRASH ================= -->
-        <div id="view-game-aviator" class="view-screen">
-            <div class="game-view-header">
-                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
-                <div class="game-view-title">Aviator</div>
-                <div>RTP: <strong style="color:var(--accent);">97%</strong></div>
-            </div>
-
-            <div class="mines-board-container crash-container">
-                <div id="aviator-history" class="coin-flip-history crash-history"></div>
-                <div class="crash-graph">
-                    <canvas id="aviator-canvas" aria-hidden="true"></canvas>
-                    <div class="crash-center">
-                        <div id="aviator-multiplier" class="crash-multiplier">1.00x</div>
-                        <div id="aviator-status" class="crash-status" role="status"></div>
-                    </div>
-                </div>
-                <div class="crash-panels">
-                    <div class="crash-panel" id="aviator-panel-0">
-                        <label class="field-label" for="aviator-amount-0">Bet 1</label>
-                        <div class="crash-amount-row">
-                            <button type="button" class="btn-secondary" aria-label="Bet 1 aadhi karein" onclick="window.aviatorGame.scale(0, 0.5)">½</button>
-                            <input type="number" class="field-input" id="aviator-amount-0" min="10" max="5000" step="10" value="100" inputmode="numeric" onchange="window.aviatorGame.fixInputs(0)">
-                            <button type="button" class="btn-secondary" aria-label="Bet 1 dugni karein" onclick="window.aviatorGame.scale(0, 2)">2x</button>
-                        </div>
-                        <label class="field-label" for="aviator-auto-0">Auto cash out (khaali = band)</label>
-                        <input type="number" class="field-input" id="aviator-auto-0" min="1.01" max="100" step="0.01" placeholder="2.00" inputmode="decimal" onchange="window.aviatorGame.fixInputs(0)">
-                        <label class="crash-repeat"><input type="checkbox" id="aviator-repeat-0" onchange="window.aviatorGame.render()"> Har round mein bet lagayein</label>
-                        <button class="btn-promo-action btn-block crash-action" id="aviator-action-0" onclick="window.aviatorGame.press(0)">Bet</button>
-                    </div>
-                    <div class="crash-panel" id="aviator-panel-1">
-                        <label class="field-label" for="aviator-amount-1">Bet 2</label>
-                        <div class="crash-amount-row">
-                            <button type="button" class="btn-secondary" aria-label="Bet 2 aadhi karein" onclick="window.aviatorGame.scale(1, 0.5)">½</button>
-                            <input type="number" class="field-input" id="aviator-amount-1" min="10" max="5000" step="10" value="100" inputmode="numeric" onchange="window.aviatorGame.fixInputs(1)">
-                            <button type="button" class="btn-secondary" aria-label="Bet 2 dugni karein" onclick="window.aviatorGame.scale(1, 2)">2x</button>
-                        </div>
-                        <label class="field-label" for="aviator-auto-1">Auto cash out (khaali = band)</label>
-                        <input type="number" class="field-input" id="aviator-auto-1" min="1.01" max="100" step="0.01" placeholder="2.00" inputmode="decimal" onchange="window.aviatorGame.fixInputs(1)">
-                        <label class="crash-repeat"><input type="checkbox" id="aviator-repeat-1" onchange="window.aviatorGame.render()"> Har round mein bet lagayein</label>
-                        <button class="btn-promo-action btn-block crash-action" id="aviator-action-1" onclick="window.aviatorGame.press(1)">Bet</button>
-                    </div>
-                </div>
-                <div class="crash-bets">
-                    <h3 id="aviator-bets-title">Is round ki bets</h3>
-                    <table class="record-table"><thead><tr><th>Player</th><th>Bet</th><th>Cash out</th><th>Mila</th></tr></thead><tbody id="aviator-bets"></tbody></table>
-                </div>
-                <button class="btn-guest-link limbo-fair-link" onclick="window.aviatorGame.openFair()">Provably fair: rounds jaanchein</button>
-            </div>
-        </div>
-
         <!-- ================= VIEW 9: BALLOON MANIA ================= -->
         <div id="view-game-balloon" class="view-screen">
             <div class="game-view-header">
@@ -300,57 +249,6 @@
             </div>
         </div>
 
-        <!-- ================= CRASH ================= -->
-        <div id="view-game-crash" class="view-screen">
-            <div class="game-view-header">
-                <a class="btn-back" href="/"><svg class="icon"><use href="#i-back"/></svg>Lobby</a>
-                <div class="game-view-title">Crash</div>
-                <div>RTP: <strong style="color:var(--accent);">99%</strong></div>
-            </div>
-
-            <div class="mines-board-container crash-container">
-                <div id="crash-history" class="coin-flip-history crash-history"></div>
-                <div class="crash-graph">
-                    <canvas id="crash-canvas" aria-hidden="true"></canvas>
-                    <div class="crash-center">
-                        <div id="crash-multiplier" class="crash-multiplier">1.00x</div>
-                        <div id="crash-status" class="crash-status" role="status"></div>
-                    </div>
-                </div>
-                <div class="crash-panels">
-                    <div class="crash-panel" id="crash-panel-0">
-                        <label class="field-label" for="crash-amount-0">Bet 1</label>
-                        <div class="crash-amount-row">
-                            <button type="button" class="btn-secondary" aria-label="Bet 1 aadhi karein" onclick="window.crashGame.scale(0, 0.5)">½</button>
-                            <input type="number" class="field-input" id="crash-amount-0" min="10" max="5000" step="10" value="100" inputmode="numeric" onchange="window.crashGame.fixInputs(0)">
-                            <button type="button" class="btn-secondary" aria-label="Bet 1 dugni karein" onclick="window.crashGame.scale(0, 2)">2x</button>
-                        </div>
-                        <label class="field-label" for="crash-auto-0">Auto cash out (khaali = band)</label>
-                        <input type="number" class="field-input" id="crash-auto-0" min="1.01" max="1000" step="0.01" placeholder="2.00" inputmode="decimal" onchange="window.crashGame.fixInputs(0)">
-                        <label class="crash-repeat"><input type="checkbox" id="crash-repeat-0" onchange="window.crashGame.render()"> Har round mein bet lagayein</label>
-                        <button class="btn-promo-action btn-block crash-action" id="crash-action-0" onclick="window.crashGame.press(0)">Bet</button>
-                    </div>
-                    <div class="crash-panel" id="crash-panel-1">
-                        <label class="field-label" for="crash-amount-1">Bet 2</label>
-                        <div class="crash-amount-row">
-                            <button type="button" class="btn-secondary" aria-label="Bet 2 aadhi karein" onclick="window.crashGame.scale(1, 0.5)">½</button>
-                            <input type="number" class="field-input" id="crash-amount-1" min="10" max="5000" step="10" value="100" inputmode="numeric" onchange="window.crashGame.fixInputs(1)">
-                            <button type="button" class="btn-secondary" aria-label="Bet 2 dugni karein" onclick="window.crashGame.scale(1, 2)">2x</button>
-                        </div>
-                        <label class="field-label" for="crash-auto-1">Auto cash out (khaali = band)</label>
-                        <input type="number" class="field-input" id="crash-auto-1" min="1.01" max="1000" step="0.01" placeholder="2.00" inputmode="decimal" onchange="window.crashGame.fixInputs(1)">
-                        <label class="crash-repeat"><input type="checkbox" id="crash-repeat-1" onchange="window.crashGame.render()"> Har round mein bet lagayein</label>
-                        <button class="btn-promo-action btn-block crash-action" id="crash-action-1" onclick="window.crashGame.press(1)">Bet</button>
-                    </div>
-                </div>
-                <div class="crash-bets">
-                    <h3 id="crash-bets-title">Is round ki bets</h3>
-                    <table class="record-table"><thead><tr><th>Player</th><th>Bet</th><th>Cash out</th><th>Mila</th></tr></thead><tbody id="crash-bets"></tbody></table>
-                </div>
-                <button class="btn-guest-link limbo-fair-link" onclick="window.crashGame.openFair()">Provably fair: rounds jaanchein</button>
-            </div>
-        </div>
-
         <!-- ================= VIEW 15: SCRATCH GAME ================= -->
         <div id="view-game-scratch" class="view-screen">
             <div class="game-view-header">
@@ -445,17 +343,6 @@
     </nav>
 
     <!-- ================= MODALS ================= -->
-    <div class="app-modal-overlay" id="modal-crash-fair">
-        <div class="modal-card wide" role="dialog" aria-modal="true" aria-labelledby="cf-title">
-            <button class="modal-close-btn" aria-label="Close" onclick="closeModal('modal-crash-fair')"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-            <h2 class="modal-title" id="cf-title">Provably fair</h2>
-            <p class="modal-text">Saare rounds ke seeds ek chain mein pehle se bane hain: har round ke seed ka SHA-256 pichhle round ka seed hota hai. Isliye koi bhi round shuru hone se pehle hi tay hota hai aur bets dekhkar badla nahi ja sakta. Aapka browser neeche ke rounds khud ginta hai.</p>
-            <dl class="fair-list">
-                <div><dt>Is round ke seed ka hash</dt><dd class="mono" id="cf-commit"></dd></div>
-            </dl>
-            <table class="record-table"><thead><tr><th>Round</th><th>Result</th><th>Seed</th><th>Jaanch</th></tr></thead><tbody id="cf-rounds"></tbody></table>
-        </div>
-    </div>
 
     <div class="app-modal-overlay" id="modal-limbo-fair">
         <div class="modal-card wide" role="dialog" aria-modal="true" aria-labelledby="lf-title">
@@ -488,24 +375,18 @@
     <script src="/js/sound.js"></script>
     <script src="/js/fairness.js"></script>
     <script src="/js/auth.js"></script>
-    <script src="/socket.io/socket.io.min.js"></script>
-    <script src="/js/tableClient.js"></script>
     <script src="/games/stepRules.js"></script>
     <script src="/js/stepGame.js"></script>
     <script src="/games/instantRules.js"></script>
     <script src="/js/instantGame.js"></script>
     <script src="/games/fortuneGems.js"></script>
     <script src="/games/scratchAndWheels.js"></script>
-    <script src="/js/liveClient.js"></script>
     <script src="/games/balloonMania.js"></script>
     <script src="/js/seedPanel.js"></script>
     <script src="/games/gemTempleRules.js"></script>
     <script src="/games/gemTemple.js"></script>
     <script src="/games/skyBuilderRules.js"></script>
     <script src="/games/skyBuilder.js"></script>
-    <script src="/games/crashRules.js"></script>
-    <script src="/games/crash.js"></script>
-    <script src="/games/aviator.js"></script>
     <script src="/games/arcadeGames.js"></script>
     <script src="/js/gameStatus.js"></script>
     <script src="/js/app.js"></script>
