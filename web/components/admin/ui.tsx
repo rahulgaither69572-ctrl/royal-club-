@@ -3,9 +3,11 @@
 import { createContext, Fragment, useContext, useEffect, useRef, useState } from 'react';
 import type { DependencyList, FormEvent, ReactNode } from 'react';
 import { api, ApiError, chips } from '@/lib/admin';
-import type { Page } from '@/lib/admin';
+import type { Page, Role } from '@/lib/admin';
 
 interface Panel {
+    username: string;
+    role: Role;
     version: number;   // goes up when something was changed, and pages load again
     refresh(): void;
     show(dialog: ReactNode): void; // null closes it
@@ -35,18 +37,24 @@ export function Table<T>({ columns, rows, empty = 'Kuch nahi mila.' }: { columns
     );
 }
 
-// Loads data for a page, again after every change. An answer that is no longer wanted is dropped
-export function useLoad<T>(load: () => Promise<T>, deps: DependencyList) {
+// Loads data for a page, again after every change, and every `repeat` milliseconds while the page is seen.
+// An answer that is no longer wanted is dropped
+export function useLoad<T>(load: () => Promise<T>, deps: DependencyList, repeat = 0) {
     const { version, loggedOut } = usePanel();
     const [state, setState] = useState<{ data?: T; error?: string }>({});
     useEffect(() => {
         let current = true;
-        load().then(data => { if (current) setState({ data }); }, (err: ApiError) => {
+        const run = (again: boolean) => load().then(data => { if (current) setState({ data }); }, (err: ApiError) => {
             if (!current) return;
             if (err.status === 401) loggedOut();
-            else setState({ error: err.message });
+            else if (!again) setState({ error: err.message }); // a failed repeat keeps what is shown, and what is being typed
         });
-        return () => { current = false; };
+        void run(false);
+        const timer = repeat ? setInterval(() => { if (!document.hidden) void run(true); }, repeat) : undefined;
+        return () => {
+            current = false;
+            clearInterval(timer);
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller says when to load again
     }, [version, ...deps]);
     return state;

@@ -29,6 +29,7 @@ export interface RoomEvents<S> {
 const FINAL: Record<string, string> = {
     elsewhere: 'Game doosri window mein khul gaya hai. Yahan khelne ke liye page refresh karein.',
     blocked: 'Yeh account block hai. Support se baat karein.',
+    logout: 'Aapko support ne logout kiya hai. Page refresh karke dobara login karein.',
     password: 'Is account ka password badla gaya hai. Page refresh karke dobara login karein.'
 };
 

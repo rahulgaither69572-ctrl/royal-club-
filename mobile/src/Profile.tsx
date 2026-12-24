@@ -4,11 +4,11 @@ import { useClub } from './club';
 import { Button, C, T } from './ui';
 
 export function Profile() {
-    const { user, open, logout, toast } = useClub();
+    const { user, info, unread, open, logout, toast } = useClub();
     if (!user) return (
         <View style={s.guest}>
             <T look="heading">Aap login nahi hain</T>
-            <T look="note" style={s.center}>Account banayein aur ₹10,000 demo chips se shuru karein. Tappy Bird aur Aim &amp; Win bina login ke chalte hain.</T>
+            <T look="note" style={s.center}>Account banayein{info && info.signupChips > 0 ? ` aur ${rupees(info.signupChips)} demo chips se shuru karein` : ''}. Tappy Bird aur Aim &amp; Win bina login ke chalte hain.</T>
             <Button title="Player ID banayein" onPress={() => open('register')} />
             <Button title="Log in" kind="plain" onPress={() => open('login')} />
         </View>
@@ -26,7 +26,8 @@ export function Profile() {
             <View style={s.box}><T look="label">Player ID aur invite code</T><T look="heading" selectable>{user.playerId}</T></View>
             <View style={s.box}>{facts.map(([name, value]) => <View key={name} style={s.fact}><T look="note">{name}</T><T style={s.value} selectable>{value}</T></View>)}</View>
             <Button title="Add chips" onPress={() => open('chips')} />
-            <Button title="Dost ko bulayein (unhe +₹2,000 chips)" kind="plain" onPress={invite} />
+            <Button title={`Dost ko bulayein${info && info.referralChips > 0 ? ` (unhe +${rupees(info.referralChips)} chips)` : ''}`} kind="plain" onPress={invite} />
+            <Button title={unread ? 'Support: naya jawab' : 'Support'} kind="plain" onPress={() => open('support')} />
             <Button title="Log out" kind="link" onPress={logout} />
         </ScrollView>
     );

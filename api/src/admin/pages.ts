@@ -1,5 +1,5 @@
 import { ApiError, text } from '../domain';
-import type { Row } from '../domain';
+import type { Row, Tx } from '../domain';
 
 export const PAGE = 50;
 
@@ -15,4 +15,10 @@ export function readReason(body: Row) {
     const reason = text(body.reason).trim();
     if (reason.length < 3 || reason.length > 200) throw new ApiError(400, 'Reason likhein (3 se 200 characters).');
     return reason;
+}
+
+export async function findPlayer(tx: Tx, playerId: string, lock = '') {
+    const user = (await tx.query(`SELECT * FROM users WHERE player_id = $1 ${lock}`, [playerId])).rows[0];
+    if (!user) throw new ApiError(404, 'Yeh player nahi mila.');
+    return user;
 }

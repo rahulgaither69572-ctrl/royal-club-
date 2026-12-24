@@ -10,6 +10,7 @@ import { GameWindow } from './src/Game';
 import { Lobby } from './src/Lobby';
 import { Profile } from './src/Profile';
 import { ChipsDialog, SpinDialog } from './src/Rewards';
+import { SupportDialog } from './src/Support';
 import { Button, C, T } from './src/ui';
 
 type Tab = 'lobby' | 'profile';
@@ -71,6 +72,7 @@ function Screens() {
             {(dialog === 'login' || dialog === 'register' || dialog === 'reset') && <Auth kind={dialog} />}
             {dialog === 'spin' && <SpinDialog />}
             {dialog === 'chips' && <ChipsDialog />}
+            {dialog === 'support' && <SupportDialog />}
             {!!message && <View style={[s.toast, { top: edge.top + 70 }]} pointerEvents="none" accessibilityLiveRegion="polite"><T>{message}</T></View>}
         </View>
     );

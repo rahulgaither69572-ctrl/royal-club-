@@ -21,6 +21,7 @@ import type { Db, Realtime } from './domain';
 import { GamesModule } from './games/games.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { RewardsModule } from './rewards/rewards.module';
+import { SupportModule } from './support/support.module';
 
 const ROOT = path.join(__dirname, '..', '..');
 const WEB = path.join(ROOT, 'web', 'out'); // built by Next.js
@@ -38,7 +39,7 @@ class AppModule {}
 export async function createServer(db: Db, options: ServerOptions) {
     const scriptHashes = hashInlineScripts(path.join(WEB, 'admin', 'index.html'));
     const app = await NestFactory.create<NestExpressApplication>(
-        { module: AppModule, imports: [CoreModule.with(db, options), AuthModule, GamesModule, RewardsModule, RealtimeModule, AdminModule] },
+        { module: AppModule, imports: [CoreModule.with(db, options), AuthModule, GamesModule, RewardsModule, SupportModule, RealtimeModule, AdminModule] },
         { bodyParser: false, forceCloseConnections: true, abortOnError: false, logger: ['error', 'warn'] });
     app.useWebSocketAdapter(new IoAdapter(app));
     app.useGlobalFilters(new ErrorFilter());

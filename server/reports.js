@@ -93,7 +93,7 @@ function createReports(db) {
         return `\ufeff${[Object.keys(columns).map(cell).join(','), ...lines].join('\r\n')}\r\n`;
     }
 
-    return { summary, csv };
+    return { summary, days, csv };
 }
 
 module.exports = { createReports, readRange };

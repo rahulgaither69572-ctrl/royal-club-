@@ -145,3 +145,46 @@ CREATE TABLE IF NOT EXISTS password_resets (
 -- For reports
 CREATE INDEX IF NOT EXISTS hands_ended_idx ON hands (ended_at);
 CREATE INDEX IF NOT EXISTS ledger_other_idx ON ledger (created_at) WHERE hand_id IS NULL;
+
+-- Team: an owner may do everything, a manager runs the club day to day, support talks to players.
+-- Someone who left is switched off, not deleted, because the log names them
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'owner' CHECK (role IN ('owner', 'manager', 'support'));
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT true;
+CREATE TABLE IF NOT EXISTS admin_invites (    -- for a new admin, or for one who lost the password or the phone
+    username   TEXT PRIMARY KEY,
+    code_hash  TEXT NOT NULL,
+    role       TEXT NOT NULL,                 -- of a new admin; an existing one keeps their role
+    expires_at TIMESTAMPTZ NOT NULL
+);
+
+-- Settings of the whole club (server/settings.js): one row, and only what differs from the defaults matters
+CREATE TABLE IF NOT EXISTS club_settings (
+    id    INTEGER PRIMARY KEY CHECK (id = 1),
+    value JSONB NOT NULL
+);
+
+-- What admins write about a player. Players never see it
+CREATE TABLE IF NOT EXISTS player_notes (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id    BIGINT NOT NULL REFERENCES users (id),
+    admin_id   BIGINT NOT NULL REFERENCES admins (id),
+    text       TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS player_notes_user_idx ON player_notes (user_id, id);
+
+-- One conversation between each player and the team
+CREATE TABLE IF NOT EXISTS support_threads (
+    user_id    BIGINT PRIMARY KEY REFERENCES users (id),
+    waiting    BOOLEAN NOT NULL,              -- the team has to answer
+    unread     BOOLEAN NOT NULL,              -- the player has not seen the last answer
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS support_messages (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id    BIGINT NOT NULL REFERENCES users (id),
+    admin_id   BIGINT REFERENCES admins (id), -- who answered; empty for the player's own messages
+    text       TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS support_messages_user_idx ON support_messages (user_id, id);

@@ -6,7 +6,7 @@ import { request, requestOnce, rupees } from './api';
 import { useClub } from './club';
 import { Button, C, Dialog, T } from './ui';
 
-interface State { spun: boolean; chipsLeft: number; wheel: number[]; choices: number[] }
+interface State { open: boolean; spun: boolean; chipsLeft: number; wheel: number[]; choices: number[] }
 
 function useRewards() {
     const [rewards, setRewards] = useState<State | null>(null);
@@ -76,7 +76,7 @@ export function SpinDialog() {
                 </View>
             </>}
             <View accessibilityLiveRegion="polite"><T style={[s.center, error ? { color: C.loss } : null]}>{error || text || ' '}</T></View>
-            <Button title={rewards?.spun ? 'Kal phir aayein' : 'Spin karein'} disabled={!rewards || rewards.spun || spinning} onPress={spin} />
+            <Button title={rewards?.spun ? 'Kal phir aayein' : rewards && !rewards.open ? 'Spin abhi band hai' : 'Spin karein'} disabled={!rewards || !rewards.open || rewards.spun || spinning} onPress={spin} />
         </Dialog>
     );
 }

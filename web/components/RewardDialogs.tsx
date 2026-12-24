@@ -7,7 +7,7 @@ import { play } from '@/lib/browser';
 import { useClub } from '@/lib/club';
 import { Dialog } from './Dialog';
 
-interface Rewards { spun: boolean; chipsLeft: number; wheel: number[]; choices: number[] }
+interface Rewards { open: boolean; spun: boolean; chipsLeft: number; wheel: number[]; choices: number[] }
 
 function useRewards(open: boolean) {
     const { toast, close } = useClub();
@@ -65,7 +65,7 @@ export function SpinDialog() {
         setSpinning(false);
     }, [isOpen]);
     if (!isOpen || !rewards) return null;
-    const { wheel, spun } = rewards;
+    const { wheel, spun, open } = rewards;
 
     async function spin() {
         const { playerId } = user!;
@@ -99,7 +99,7 @@ export function SpinDialog() {
             <div className="spin-wheel-container">
                 <Wheel prizes={wheel} rotation={rotation} />
                 <div className="spin-result" aria-live="polite">{text}</div>
-                <button className="btn-spin-now" disabled={spinning || spun} onClick={spin}>{spun ? 'Kal phir aayein' : 'Spin karein'}</button>
+                <button className="btn-spin-now" disabled={spinning || spun || !open} onClick={spin}>{!open && !spun ? 'Spin abhi band hai' : spun ? 'Kal phir aayein' : 'Spin karein'}</button>
             </div>
         </Dialog>
     );

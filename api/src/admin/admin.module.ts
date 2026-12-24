@@ -4,7 +4,10 @@ import { Module } from '@nestjs/common';
 import { AdminAccounts } from './accounts.service';
 import { AdminOverviewController } from './overview.controller';
 import { AdminPlayersController } from './players.controller';
+import { SupportModule } from '../support/support.module';
 import { AdminSessionController } from './session.controller';
+import { AdminSupportController } from './support.controller';
+import { AdminTeamController } from './team.controller';
 
-@Module({ controllers: [AdminSessionController, AdminPlayersController, AdminOverviewController], providers: [AdminAccounts] })
+@Module({ imports: [SupportModule], controllers: [AdminSessionController, AdminPlayersController, AdminOverviewController, AdminSupportController, AdminTeamController], providers: [AdminAccounts] })
 export class AdminModule {}

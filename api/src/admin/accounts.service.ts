@@ -10,13 +10,19 @@ import { DB, OPTIONS } from '../common/tokens';
 import type { ServerOptions } from '../common/tokens';
 import { ApiError, hashPassword, hashToken, qrCode, text, totp, verifyPassword } from '../domain';
 import type { Db, Row, Tx } from '../domain';
+import { reaches, ROLE } from './roles';
+import type { Role } from './roles';
 
 const COOKIE = 'rc_admin';
 const SESSION_HOURS = 8;
 const BACKUP_CODES = 10;
 
 const readToken = (req: Request) => /(?:^|;\s*)rc_admin=([\w-]+)/.exec(req.headers.cookie || '')?.[1];
-const readName = (body: Row) => text(body.username).trim().toLowerCase();
+export function readName(body: Row) {
+    const username = text(body.username).trim().toLowerCase();
+    if (!/^[a-z0-9._-]{3,30}$/.test(username)) throw new ApiError(400, 'Username 3-30 characters ka ho: a-z, 0-9, . _ -');
+    return username;
+}
 
 @Injectable()
 export class AdminAccounts {
@@ -49,7 +55,7 @@ export class AdminAccounts {
         const token = readToken(req);
         if (!token) return null;
         const { rows } = await this.db.query(
-            'SELECT a.id, a.username, a.totp_secret FROM admin_sessions s JOIN admins a ON a.id = s.admin_id WHERE s.token_hash = $1 AND s.expires_at > now()', [hashToken(token)]);
+            'SELECT a.id, a.username, a.role, a.totp_secret FROM admin_sessions s JOIN admins a ON a.id = s.admin_id WHERE s.token_hash = $1 AND s.expires_at > now() AND a.active', [hashToken(token)]);
         return rows[0] || null;
     }
 
@@ -88,42 +94,56 @@ export class AdminAccounts {
 
     async session(req: Request) {
         const admin = await this.find(req);
-        return { username: admin && admin.username, setup: !!this.setupCode, needs2fa: !!admin && !admin.totp_secret };
+        return { username: admin && admin.username, role: admin && admin.role, setup: !!this.setupCode, needs2fa: !!admin && !admin.totp_secret };
     }
 
-    // Creates an admin with the one-time code from the server's terminal, or gives an existing one a new password.
-    // The authenticator app is then connected again, which also helps after losing the phone
+    // Creates an admin with a one-time code, or gives an existing one a new password. The code comes from the server's
+    // terminal and makes an owner, or from an owner (team.controller.ts) and then fits one username only.
+    // The authenticator app is connected again, which also helps after losing the phone
     async setup(body: Row, ip: string, res: Response) {
         await this.loginByIp.hit(ip);
-        const code = this.setupCode;
-        const matches = code && crypto.timingSafeEqual(Buffer.from(hashToken(text(body.code).trim())), Buffer.from(hashToken(code)));
-        if (!matches) throw new ApiError(403, 'Setup code galat hai. Server ki terminal window mein dekhein.');
         const username = readName(body);
         const password = text(body.password);
-        if (!/^[a-z0-9._-]{3,30}$/.test(username)) throw new ApiError(400, 'Username 3-30 characters ka ho: a-z, 0-9, . _ -');
+        const given = hashToken(text(body.code).trim());
+        const code = this.setupCode;
+        const fromServer = !!code && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(hashToken(code)));
+        const invited = 'FROM admin_invites WHERE username = $1 AND code_hash = $2 AND expires_at > now()';
+        if (!fromServer && !(await this.db.query(`SELECT 1 ${invited}`, [username, given])).rows.length) {
+            throw new ApiError(403, 'Code ya username galat hai, ya code purana ho gaya hai.');
+        }
         if (password.length < 12 || password.length > 128) throw new ApiError(400, 'Admin password 12 se 128 characters ka rakhein.');
-        this.setupCode = null; // works once, also for two requests at the same time
+        if (fromServer) this.setupCode = null; // works once, also for two requests at the same time
+        let role = 'owner';
         try {
             const hash = await hashPassword(password);
             const id = await this.db.tx(async tx => {
+                if (!fromServer) {
+                    const invite = (await tx.query(`DELETE ${invited} RETURNING role`, [username, given])).rows[0];
+                    if (!invite) throw new ApiError(403, 'Yeh code use ho chuka hai.');
+                    role = invite.role;
+                }
                 const { rows } = await tx.query(
-                    `INSERT INTO admins (username, password_hash) VALUES ($1, $2)
-                     ON CONFLICT (username) DO UPDATE SET password_hash = excluded.password_hash, totp_secret = NULL, totp_new = NULL RETURNING id`, [username, hash]);
+                    `INSERT INTO admins (username, password_hash, role) VALUES ($1, $2, $3)
+                     ON CONFLICT (username) DO UPDATE SET password_hash = excluded.password_hash, totp_secret = NULL, totp_new = NULL,
+                         role = CASE WHEN $4 THEN 'owner' ELSE admins.role END, active = admins.active OR $4 RETURNING id, role, active`, [username, hash, role, fromServer]);
+                if (!rows[0].active) throw new ApiError(403, 'Yeh account band hai.');
+                role = rows[0].role;
                 await tx.query('DELETE FROM admin_sessions WHERE admin_id = $1', [rows[0].id]);
                 await tx.query('DELETE FROM admin_backup_codes WHERE admin_id = $1', [rows[0].id]);
                 return rows[0].id as string;
             });
             await this.codeByAccount.clear(String(id));
+            await this.loginByIp.clear(ip);
             await this.startSession(res, id, 'setup');
         } catch (err) {
-            this.setupCode = code;
+            if (fromServer) this.setupCode = code;
             throw err;
         }
-        return { username, needs2fa: true };
+        return { username, role, needs2fa: true };
     }
 
     async login(body: Row, ip: string, res: Response) {
-        const username = readName(body).slice(0, 30);
+        const username = text(body.username).trim().toLowerCase().slice(0, 30);
         const password = text(body.password).slice(0, 129);
         await this.loginByIp.hit(ip);
         await this.loginByAccount.hit(username);
@@ -135,6 +155,7 @@ export class AdminAccounts {
             if (admin) await this.log(this.db, admin.id, 'login_failed');
             throw new ApiError(401, 'Username ya password galat hai.');
         }
+        if (!admin.active) throw new ApiError(403, 'Yeh account band hai. Owner se baat karein.');
         if (admin.totp_secret) {
             if (!text(body.code)) return { needsCode: true };
             await this.checkCode(admin, body.code);
@@ -142,7 +163,7 @@ export class AdminAccounts {
         await this.loginByIp.clear(ip);
         await this.loginByAccount.clear(username);
         await this.startSession(res, admin.id, 'login');
-        return { username, needs2fa: !admin.totp_secret };
+        return { username, role: admin.role, needs2fa: !admin.totp_secret };
     }
 
     async logout(req: Request, res: Response) {
@@ -200,11 +221,14 @@ export class AdminGuard implements CanActivate {
     }
 }
 
-// Without the second factor nothing else is open. Comes after AdminGuard
+// Without the second factor nothing else is open, and then only what the admin's role allows. Comes after AdminGuard
 @Injectable()
 export class SecondFactorGuard implements CanActivate {
     canActivate(context: ExecutionContext) {
-        if (!context.switchToHttp().getRequest<AdminRequest>().admin.totp_secret) throw new ApiError(403, 'Pehle authenticator app jodein.');
+        const { admin } = context.switchToHttp().getRequest<AdminRequest>();
+        if (!admin.totp_secret) throw new ApiError(403, 'Pehle authenticator app jodein.');
+        const needed: Role = Reflect.getMetadata(ROLE, context.getHandler()) ?? Reflect.getMetadata(ROLE, context.getClass()) ?? 'owner';
+        if (!reaches(admin.role, needed)) throw new ApiError(403, 'Aapke role mein iski permission nahi hai.');
         return true;
     }
 }

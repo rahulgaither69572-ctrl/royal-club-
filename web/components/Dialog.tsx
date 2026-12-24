@@ -17,7 +17,7 @@ export function Dialog({ label, onClose, className = '', children }: Props) {
             if (e.key === 'Escape') close.current();
             if (e.key !== 'Tab' || !card.current) return;
             // Keep the keyboard inside the dialog
-            const items = [...card.current.querySelectorAll<HTMLElement>('button:enabled, input, a[href]')];
+            const items = [...card.current.querySelectorAll<HTMLElement>('button:enabled, input, textarea, a[href]')];
             const edge = e.shiftKey ? items[0] : items[items.length - 1];
             if (document.activeElement === edge || (e.shiftKey && document.activeElement === card.current)) {
                 e.preventDefault();

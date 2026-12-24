@@ -6,10 +6,14 @@ import type { Game } from '../../web/lib/games';
 import { request } from './api';
 import type { User } from './api';
 
-export type DialogName = 'login' | 'register' | 'reset' | 'spin' | 'chips';
+export type DialogName = 'login' | 'register' | 'reset' | 'spin' | 'chips' | 'support';
+export interface ClubInfo { maintenance: boolean; notice: string; contact: string; register: boolean; signupChips: number; referralChips: number }
 interface GameState { game: string; open: boolean }
 interface Club {
     user: User | null;
+    info: ClubInfo | null;
+    unread: boolean; // support has answered
+    seen(): void;
     status: 'loading' | 'ready' | 'offline';
     refresh(): Promise<void>;
     signIn(user: User): void;
@@ -31,6 +35,9 @@ const isFree = (game: Game) => game.cats.every(c => c === 'arcade'); // no bets,
 export function ClubProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [status, setStatus] = useState<Club['status']>('loading');
+    const [info, setInfo] = useState<ClubInfo | null>(null);
+    const [unread, setUnread] = useState(false);
+    const seen = useCallback(() => setUnread(false), []);
     const [closed, setClosed] = useState<string[]>([]);
     const [dialog, open] = useState<DialogName | null>(null);
     const [game, setGame] = useState<Game | null>(null);
@@ -47,9 +54,13 @@ export function ClubProvider({ children }: { children: ReactNode }) {
 
     const refresh = useCallback(async () => {
         const turn = ++asked.current; // an older answer must not replace a newer one, or a login
-        const [me, games] = await Promise.all([request<{ user: User }>('me'), request<{ games: GameState[] }>('games')]);
+        const [me, games] = await Promise.all([request<{ user: User; unread: boolean }>('me'), request<{ games: GameState[]; club: ClubInfo }>('games')]);
         if (turn !== asked.current) return;
-        if (games.ok) setClosed(games.games.filter(g => !g.open).map(g => g.game));
+        if (games.ok) {
+            setClosed(games.games.filter(g => !g.open).map(g => g.game));
+            setInfo(games.club);
+        }
+        setUnread(me.ok && me.unread);
         if (me.ok) setUser(me.user);
         else if (me.status === 401) setUser(null);
         setStatus(me.ok || me.status === 401 ? 'ready' : 'offline');
@@ -64,10 +75,10 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     const club = useMemo<Club>(() => {
         const isClosed = (id: string) => closed.includes(id.replaceAll('-', '_'));
         return {
-            user, status, refresh, dialog, game, message, toast, isClosed,
+            user, info, unread, seen, status, refresh, dialog, game, message, toast, isClosed,
             open(name) {
                 if (!name) setWanted(null);
-                open(!user && (name === 'spin' || name === 'chips') ? 'login' : name);
+                open(!user && (name === 'spin' || name === 'chips' || name === 'support') ? 'login' : name);
             },
             signIn(player) {
                 asked.current++;
@@ -96,6 +107,6 @@ export function ClubProvider({ children }: { children: ReactNode }) {
                 void refresh(); // the balance has changed
             }
         };
-    }, [user, status, closed, dialog, game, wanted, message, toast, refresh]);
+    }, [user, info, unread, seen, status, closed, dialog, game, wanted, message, toast, refresh]);
     return <Context.Provider value={club}>{children}</Context.Provider>;
 }

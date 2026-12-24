@@ -194,14 +194,18 @@ Seats, reconnects, refunds and the one-server limit work as in 3 Patti. The diff
 
 ## Admin panel
 
-- Open `/admin/`. On the first start the terminal prints a one-time code for creating the first admin. For another admin or a forgotten password, start once with `ADMIN_SETUP=1`; a new code is printed, and an existing username gets the new password and connects the authenticator app again.
+- Open `/admin/`. On the first start the terminal prints a one-time code for creating the first admin. If no owner can log in any more, start once with `ADMIN_SETUP=1`; a new code is printed. It always makes an owner, and an existing username gets the new password and connects the authenticator app again.
 - Admins have their own accounts, separate from players. A session lasts 8 hours. On a live server also limit `/admin/` and `/api/admin/` to known addresses in the proxy.
 - **Second factor:** every admin has to connect an authenticator app (TOTP) before anything else opens. A code works once, five wrong codes stop the account for 15 minutes, and there are ten backup codes. "Security" replaces the phone or the backup codes. The secrets are in the `admins` table as they are, so protect database backups.
 - **Password reset:** an admin creates a one-time code for a player, valid for 30 minutes, and sends it over the player's registered contact. The player chooses the new password under "Password bhool gaye?", so no admin knows it, and all other sessions end. The server sends no emails itself.
+- **Team:** an owner invites other admins with a one-time code (24 hours) and never learns their password. The same way an admin gets a new password or phone. Roles: `support` answers players, writes notes and logs out devices; `manager` also blocks players, changes chips, resets passwords, sets the games and reads reports; `owner` also changes the club settings and the team and reads the log. A route without `@Needs(...)` is open to owners only (`api/src/admin/roles.ts`). Nobody can change their own role, so an owner always remains.
+- **Support:** players write under "Support", admins answer there. Players do not see which admin answered. Someone who cannot log in needs the contact from "Club settings".
+- **Club settings:** maintenance (no new bets anywhere, open rounds can be finished), a notice in the lobby, new accounts and the daily spin on or off, and the chips for new accounts, referrals and per day. The prizes on the wheel are in `games/rewardRules.js`.
+- **Rounds** lists the rounds of all games of the last 90 days, by game, player and smallest win.
 - It shows the live tables, players, their balance changes and finished games. Admins can block a player and add or remove chips, always with a reason. Chips cannot be removed during a hand.
 - "Games" closes a game or lowers its largest bet. New bets stop at once, also at running tables; open rounds can be finished. Free games are only closed in the lobby.
 - "Reports" shows bets, winnings and the house's profit per game and per day (UTC), the players who won and lost most, and chips given outside games, for up to 366 days. Each can be downloaded as CSV; downloads are logged. Chips that were only held and given back, as in Rummy, do not count as bets.
-- Every login and change is a row in `admin_log`, written together with the change.
+- Every login and change is a row in `admin_log`, written together with the change. Answers and notes carry the admin's name themselves.
 - "Shak" lists pairs with 5 or more shared table hands in 30 days. It is a hint, not proof: with few players online the same people meet often.
 - Admins cannot see cards or seeds of a running game, and cannot change results.
 

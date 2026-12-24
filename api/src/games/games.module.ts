@@ -8,12 +8,12 @@ import { Bets } from './bets.service';
 import { InstantController } from './instant.controller';
 import { SkyBuilderController, StepGamesController } from './rounds.controller';
 
-// Which games are open, and their largest bets
+// Which games are open and their largest bets, and what players may know of the club's settings
 @Controller('api/games')
 export class GameListController {
     constructor(@Inject(SETTINGS) private readonly settings: Settings) {}
     @Get()
-    list() { return { games: this.settings.list() }; }
+    list() { return { games: this.settings.list(), club: this.settings.club() }; }
 }
 
 // Games that use the player's seeds. A pair of seeds is shared by all of them

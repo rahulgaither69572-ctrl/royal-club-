@@ -13,7 +13,7 @@ async function copy(text: string, done: string, toast: (text: string, type?: Toa
 }
 
 export function ProfileDialog() {
-    const { user, dialog, open, close, logout, toast } = useClub();
+    const { user, dialog, open, close, logout, toast, unread } = useClub();
     if (dialog !== 'profile' || !user) return null;
     const leave = async () => {
         const res = await logout();
@@ -38,6 +38,7 @@ export function ProfileDialog() {
             <dl className="profile-stats">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
             <div className="modal-actions">
                 <button className="btn-promo-action" onClick={() => open('chips')}>Add chips</button>
+                <button className="btn-secondary" onClick={() => open('support')}>{unread ? 'Support: naya jawab' : 'Support'}</button>
                 <button className="btn-secondary" onClick={leave}>Log out</button>
             </div>
         </Dialog>
@@ -45,12 +46,12 @@ export function ProfileDialog() {
 }
 
 export function InviteDialog() {
-    const { user, dialog, close, toast } = useClub();
+    const { user, dialog, close, toast, info } = useClub();
     if (dialog !== 'invite' || !user) return null;
     return (
         <Dialog label="Invite a friend" onClose={close}>
             <h2 className="modal-title">Invite a friend</h2>
-            <p className="modal-text">Dost is code se register karega to use ₹2,000 extra demo chips milenge.</p>
+            <p className="modal-text">Dost is code se register karega{info && info.referralChips > 0 ? ` to use ${rupees(info.referralChips)} extra demo chips milenge` : ''}.</p>
             <div className="player-id-box"><div><span className="pstat-label">Your invite code</span><strong>{user.playerId}</strong></div></div>
             <button className="btn-promo-action btn-block" onClick={() => copy(`${location.origin}/?invite=${user.playerId}`, 'Invite link copy ho gaya.', toast)}>Copy invite link</button>
         </Dialog>

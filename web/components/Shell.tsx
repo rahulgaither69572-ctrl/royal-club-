@@ -11,6 +11,7 @@ import { Header } from './Header';
 import { MobileNav, Sidebar } from './Navigation';
 import { FairDialog, InviteDialog, ProfileDialog } from './PlayerDialogs';
 import { ChipsDialog, SpinDialog } from './RewardDialogs';
+import { SupportDialog } from './SupportDialog';
 import { Toasts } from './Toasts';
 
 // Every link out of a game gives up the seat first
@@ -48,6 +49,7 @@ export function Shell({ game = false, children }: { game?: boolean; children: Re
             <ProfileDialog />
             <InviteDialog />
             <FairDialog />
+            <SupportDialog />
             <SpinDialog />
             <ChipsDialog />
             <Toasts />

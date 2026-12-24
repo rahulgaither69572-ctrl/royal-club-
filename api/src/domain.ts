@@ -16,6 +16,11 @@ export interface Settings {
     refusal(game: string, amount: number): string | null;
     set(game: string, value: { open: boolean; maxBet: number }, log: (tx: Tx) => Promise<unknown>): Promise<void>;
     list(): Row[];
+    club(): Club;
+    setClub(body: Row, log: (tx: Tx, changes: Row) => Promise<unknown>): Promise<void>;
+}
+export interface Club {
+    maintenance: boolean; notice: string; contact: string; register: boolean; spin: boolean; signupChips: number; referralChips: number; chipsPerDay: number;
 }
 export interface Connection { game: string; send(message: unknown): void; close(reason: string): void }
 export interface Player { id: string; name: string }
@@ -55,7 +60,7 @@ export const { GAMES, createSettings } = require('../../server/settings') as {
 };
 export const { createRealtime } = require('../../server/realtime') as { createRealtime(db: Db, options: Row): Realtime };
 export const { createRewards } = require('../../server/rewards') as {
-    createRewards(db: Db, bank: Bank): {
+    createRewards(db: Db, bank: Bank, settings: Settings): {
         state(userId: string): Promise<Row>;
         spin(userId: string, id: string): Promise<Row>;
         chips(userId: string, id: string, amount: number): Promise<Row>;
@@ -64,7 +69,7 @@ export const { createRewards } = require('../../server/rewards') as {
 export const { createStepGames } = require('../../server/stepGames') as { createStepGames(db: Db, bank: Bank): any };
 export const { createSkyBuilder } = require('../../server/skyBuilder') as { createSkyBuilder(db: Db, bank: Bank): any };
 export const { createReports, readRange } = require('../../server/reports') as {
-    createReports(db: Db): { summary(range: Range): Promise<Row>; csv(name: string, range: Range): Promise<string> };
+    createReports(db: Db): { summary(range: Range): Promise<Row>; days(range: Range): Promise<Row[]>; csv(name: string, range: Range): Promise<string> };
     readRange(query: Row): Range;
 };
 export const totp = require('../../server/totp') as {

@@ -1,16 +1,16 @@
 import { Body, Controller, Get, Inject, Module, UseGuards } from '@nestjs/common';
 import { PlayerGuard } from '../auth/player.guard';
 import { PostOk, UserId } from '../common/http';
-import { BANK, DB } from '../common/tokens';
+import { BANK, DB, SETTINGS } from '../common/tokens';
 import { ApiError, createRewards, isUuid, REWARDS } from '../domain';
-import type { Bank, Db, Row } from '../domain';
+import type { Bank, Db, Row, Settings } from '../domain';
 
 // Daily spin and free chips
 @Controller('api/rewards')
 @UseGuards(PlayerGuard)
 export class RewardsController {
     private readonly rewards: ReturnType<typeof createRewards>;
-    constructor(@Inject(DB) db: Db, @Inject(BANK) bank: Bank) { this.rewards = createRewards(db, bank); }
+    constructor(@Inject(DB) db: Db, @Inject(BANK) bank: Bank, @Inject(SETTINGS) settings: Settings) { this.rewards = createRewards(db, bank, settings); }
 
     @Get()
     state(@UserId() userId: string) { return this.rewards.state(userId); }

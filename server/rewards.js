@@ -7,12 +7,12 @@ const TODAY = "(now() AT TIME ZONE 'UTC')::date";
 
 const drawSlice = () => crypto.randomInt(REWARDS.SPIN.length);
 
-function createRewards(db, bank) {
+function createRewards(db, bank, settings) {
     const spinOf = async (tx, userId) => (await tx.query(`SELECT id, slice FROM daily_spins WHERE user_id = $1 AND day = ${TODAY}`, [userId])).rows[0];
     const chipsLeft = async (tx, userId) => {
         const { rows } = await tx.query(
             `SELECT coalesce(sum(amount), 0) AS taken FROM ledger WHERE user_id = $1 AND reason = 'free_chips' AND (created_at AT TIME ZONE 'UTC')::date = ${TODAY}`, [userId]);
-        return Math.max(0, REWARDS.CHIPS_PER_DAY - Number(rows[0].taken));
+        return Math.max(0, settings.club().chipsPerDay - Number(rows[0].taken));
     };
     // The row lock makes requests of one player happen one at a time
     const locked = (userId, fn) => db.tx(async tx => {
@@ -23,12 +23,13 @@ function createRewards(db, bank) {
 
     return {
         // wheel and choices are what the dialogs show
-        state: async userId => ({ spun: !!await spinOf(db, userId), chipsLeft: await chipsLeft(db, userId), wheel: REWARDS.SPIN, choices: REWARDS.CHIPS }),
+        state: async userId => ({ open: settings.club().spin, spun: !!await spinOf(db, userId), chipsLeft: await chipsLeft(db, userId), wheel: REWARDS.SPIN, choices: REWARDS.CHIPS }),
 
         spin: (userId, id) => locked(userId, async (tx, balance) => {
             const earlier = await spinOf(tx, userId);
             // The same request sent again gets the same answer
             if (earlier && earlier.id !== id) throw new ApiError(409, 'Aaj ka spin ho chuka hai. Kal phir aayein.');
+            if (!earlier && !settings.club().spin) throw new ApiError(403, 'Daily spin abhi band hai.');
             const slice = earlier ? earlier.slice : drawSlice();
             const prize = REWARDS.SPIN[slice];
             if (!earlier) {

@@ -8,14 +8,20 @@ import { play } from './browser';
 import { CATEGORIES, GAMES } from './games';
 import { isGoing, NOTICE } from './leave';
 
-export type DialogName = 'login' | 'register' | 'reset' | 'profile' | 'invite' | 'fair' | 'spin' | 'chips';
-const DIALOGS: DialogName[] = ['login', 'register', 'profile', 'invite', 'fair', 'spin', 'chips'];
-const NEEDS_LOGIN: DialogName[] = ['profile', 'invite', 'spin', 'chips'];
+export type DialogName = 'login' | 'register' | 'reset' | 'profile' | 'invite' | 'fair' | 'spin' | 'chips' | 'support';
+const DIALOGS: DialogName[] = ['login', 'register', 'profile', 'invite', 'fair', 'spin', 'chips', 'support'];
+const NEEDS_LOGIN: DialogName[] = ['profile', 'invite', 'spin', 'chips', 'support'];
 export type ToastType = 'info' | 'success' | 'error' | 'warning';
 export interface Toast { id: number; text: string; type: ToastType }
 interface GameState { game: string; open: boolean; bets: [number, number] | null }
 
+// What admins set for the whole club (server/settings.js)
+export interface ClubInfo { maintenance: boolean; notice: string; contact: string; register: boolean; signupChips: number; referralChips: number }
+
 interface Club {
+    info: ClubInfo | null; // null until it is loaded
+    unread: boolean;       // support has answered
+    seen(): void;
     inGame: boolean;
     user: User | null;
     ready: boolean; // whether it is known who the player is
@@ -43,6 +49,8 @@ export function ClubProvider({ inGame, children }: { inGame: boolean; children: 
     const [user, setUser] = useState<User | null>(null);
     const [ready, setReady] = useState(false);
     const [states, setStates] = useState<Record<string, GameState>>({});
+    const [info, setInfo] = useState<ClubInfo | null>(null);
+    const [unread, setUnread] = useState(false);
     const [dialog, setDialog] = useState<DialogName | null>(null);
     const [next, setNext] = useState<string | null>(null); // the game to go back to
     const [prefill, setPrefill] = useState({ referral: '', playerId: '', code: '' });
@@ -77,8 +85,13 @@ export function ClubProvider({ inGame, children }: { inGame: boolean; children: 
             toast(notice);
         }
 
-        request<{ games: GameState[] }>('games').then(res => { if (res.ok) setStates(Object.fromEntries(res.games.map(g => [g.game, g]))); });
-        request<{ user: User }>('me').then(res => {
+        request<{ games: GameState[]; club: ClubInfo }>('games').then(res => {
+            if (!res.ok) return;
+            setStates(Object.fromEntries(res.games.map(g => [g.game, g])));
+            setInfo(res.club);
+        });
+        request<{ user: User; unread: boolean }>('me').then(res => {
+            setUnread(res.ok && res.unread);
             const player = res.ok ? res.user : null;
             setUser(player);
             setReady(true);
@@ -97,6 +110,8 @@ export function ClubProvider({ inGame, children }: { inGame: boolean; children: 
 
     const addWallet = useCallback((playerId: string, amount: number) => setUser(u => (u && u.playerId === playerId ? { ...u, wallet: u.wallet + amount } : u)), []);
 
+    const seen = useCallback(() => setUnread(false), []);
+
     const club = useMemo<Club>(() => {
         const state = (id: string) => states[id.replaceAll('-', '_')];
         const finish = () => { // done with the dialog a game asked for
@@ -104,14 +119,17 @@ export function ClubProvider({ inGame, children }: { inGame: boolean; children: 
             if (next) location.href = `/play/${next}`;
         };
         return {
-            inGame, setWallet, addWallet, user, ready, dialog, prefill, category, query, toasts, toast,
+            info, unread, seen, inGame, setWallet, addWallet, user, ready, dialog, prefill, category, query, toasts, toast,
             signIn(player) {
                 setUser(player);
                 finish();
             },
             async logout() {
                 const res = await request('logout', {});
-                if (res.ok) setUser(null);
+                if (res.ok) {
+                    setUser(null);
+                    setUnread(false);
+                }
                 return res;
             },
             isClosed: id => state(id)?.open === false,
@@ -142,7 +160,7 @@ export function ClubProvider({ inGame, children }: { inGame: boolean; children: 
                 if (text.trim()) pickCategory('all');
             }
         };
-    }, [inGame, setWallet, addWallet, user, ready, states, dialog, next, prefill, category, query, toasts, toast]);
+    }, [info, unread, seen, inGame, setWallet, addWallet, user, ready, states, dialog, next, prefill, category, query, toasts, toast]);
 
     return <Context value={club}>{children}</Context>;
 }

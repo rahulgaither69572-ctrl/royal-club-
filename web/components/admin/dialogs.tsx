@@ -9,7 +9,7 @@ import { CloseButton, Dialog, Form, Labelled, Loaded, Signed, Table, useLoad, us
 
 const userPath = (player: Player) => `users/${encodeURIComponent(player.playerId)}`;
 
-function ReasonDialog({ title, note, button, send, children }: { title: string; note: string; button: string; send(values: Record<string, string>): Promise<unknown>; children?: ReactNode }) {
+export function ReasonDialog({ title, note, button, send, children }: { title: string; note: string; button: string; send(values: Record<string, string>): Promise<unknown>; children?: ReactNode }) {
     const { show, refresh } = usePanel();
     return (
         <Dialog>
@@ -46,6 +46,27 @@ export function ChipsDialog({ player }: { player: Player }) {
             <Labelled id="d-kind" label="Kya karna hai"><select id="d-kind" name="kind" className="field-input"><option value="1">Add karein (+)</option><option value="-1">Kam karein (−)</option></select></Labelled>
             <Labelled id="d-amount" label="Kitne chips"><input id="d-amount" name="amount" className="field-input" type="number" min={1} max={10000000} step={1} required inputMode="numeric" /></Labelled>
         </ReasonDialog>
+    );
+}
+
+export function LogoutDialog({ player }: { player: Player }) {
+    return <ReasonDialog title={`${player.username} ke devices logout karein?`} button="Logout karein" note="Password wahi rahega. Har phone aur computer par dobara login karna hoga, aur chalu hand pack ya drop hoga."
+        send={async ({ reason }) => { await api(`${userPath(player)}/logout`, { reason }); }} />;
+}
+
+export function NoteDialog({ player }: { player: Player }) {
+    const { show, refresh } = usePanel();
+    return (
+        <Dialog>
+            <h2>{player.username} par note</h2>
+            <Form button="Save karein" cancel={<CloseButton>Cancel</CloseButton>} send={async ({ text }) => {
+                await api(`${userPath(player)}/notes`, { text });
+                show(null);
+                refresh();
+            }}>
+                <Labelled id="d-note" label="Sirf team ko dikhega, player ko nahi. Baad mein badal nahi sakte"><textarea id="d-note" name="text" className="field-input" rows={4} maxLength={500} required /></Labelled>
+            </Form>
+        </Dialog>
     );
 }
 

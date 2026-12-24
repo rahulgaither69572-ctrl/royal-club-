@@ -4,6 +4,7 @@ import { Admin, PostOk } from '../common/http';
 import type { AdminRequest } from '../common/http';
 import type { Row } from '../domain';
 import { AdminAccounts, AdminGuard, SecondFactorGuard } from './accounts.service';
+import { Needs } from './roles';
 
 @Controller('api/admin')
 export class AdminSessionController {
@@ -30,6 +31,7 @@ export class AdminSessionController {
     enable(@Req() req: AdminRequest, @Body() body: Row = {}) { return this.accounts.enableSecondFactor(req, body.code); }
 
     @Get('security')
+    @Needs('support')
     @UseGuards(AdminGuard, SecondFactorGuard)
     security(@Admin() admin: Row) { return this.accounts.backupCodesLeft(admin); }
 }

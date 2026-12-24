@@ -2,16 +2,14 @@
 import crypto from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { CookieOptions, Response } from 'express';
-import { DB, OPTIONS, REALTIME } from '../common/tokens';
+import { DB, OPTIONS, REALTIME, SETTINGS } from '../common/tokens';
 import type { ServerOptions } from '../common/tokens';
 import { RateLimits } from '../common/rate-limits';
 import type { Limiter } from '../common/rate-limits';
 import { ApiError, COOKIE, hashPassword, hashToken, readToken, text, verifyPassword } from '../domain';
-import type { Db, Realtime, Row } from '../domain';
+import type { Db, Realtime, Row, Settings } from '../domain';
 
 const SESSION_DAYS = 30;
-const START_CHIPS = 10000;
-const REFERRAL_CHIPS = 2000;
 
 // Email in lower case, or mobile as +<digits>. Returns null when it is neither.
 function parseContact(value: unknown): string | null {
@@ -51,7 +49,8 @@ export class AuthService {
     private readonly registerByIp: Limiter;
     private dummyHash?: Promise<string>;
 
-    constructor(@Inject(DB) private readonly db: Db, @Inject(OPTIONS) options: ServerOptions, @Inject(REALTIME) private readonly realtime: Realtime, @Inject(RateLimits) limits: RateLimits) {
+    constructor(@Inject(DB) private readonly db: Db, @Inject(OPTIONS) options: ServerOptions, @Inject(REALTIME) private readonly realtime: Realtime,
+        @Inject(SETTINGS) private readonly settings: Settings, @Inject(RateLimits) limits: RateLimits) {
         this.cookieOptions = { httpOnly: true, sameSite: 'lax', secure: options.secureCookies, path: '/' };
         this.loginByIp = limits.create('login-ip', 50, 15 * 60000);
         this.loginByAccount = limits.create('login-account', 10, 15 * 60000);
@@ -67,6 +66,8 @@ export class AuthService {
     }
 
     async register(body: Row, ip: string, res: Response) {
+        const { register, signupChips, referralChips } = this.settings.club();
+        if (!register) throw new ApiError(403, 'Naye accounts abhi band hain. Thodi der baad try karein.');
         const username = text(body.username).normalize('NFKC').trim();
         const contact = parseContact(body.mobile);
         const password = text(body.password);
@@ -87,7 +88,7 @@ export class AuthService {
         }
 
         const passwordHash = await hashPassword(password);
-        const chips = START_CHIPS + (referrer ? REFERRAL_CHIPS : 0);
+        const chips = signupChips + (referrer ? referralChips : 0);
         let user: Row | undefined;
         for (let attempt = 0; !user; attempt++) {
             const playerId = `RC-${crypto.randomInt(100000, 1000000)}`;
@@ -109,7 +110,7 @@ export class AuthService {
             }
         }
         await this.startSession(res, user.id);
-        return { user: publicUser(user), bonusApplied: !!referrer };
+        return { user: publicUser(user), bonus: referrer ? referralChips : 0 };
     }
 
     async login(body: Row, ip: string, res: Response) {

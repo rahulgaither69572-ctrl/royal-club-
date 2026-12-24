@@ -9,11 +9,12 @@ const LINKS: { dialog: DialogName; icon: string; title: string }[] = [
     { dialog: 'spin', icon: 'wheel', title: 'Daily spin' },
     { dialog: 'invite', icon: 'gift', title: 'Invite a friend' },
     { dialog: 'profile', icon: 'user', title: 'My player ID' },
+    { dialog: 'support', icon: 'chat', title: 'Support' },
     { dialog: 'fair', icon: 'shield', title: 'Provably fair' }
 ];
 
 export function Sidebar() {
-    const { inGame, category, setCategory, open } = useClub();
+    const { inGame, category, setCategory, open, unread } = useClub();
     return (
         <aside className="app-sidebar" aria-label="Main navigation">
             {CATEGORIES.map(c => {
@@ -22,7 +23,7 @@ export function Sidebar() {
                 return <button key={c.id} className={`sidebar-nav-item ${category === c.id ? 'active' : ''}`} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>{content}</button>;
             })}
             <div className="sidebar-divider" />
-            {LINKS.map(l => <button key={l.dialog} className="sidebar-nav-item" onClick={() => open(l.dialog)}><Icon name={l.icon} />{l.title}</button>)}
+            {LINKS.map(l => <button key={l.dialog} className="sidebar-nav-item" onClick={() => open(l.dialog)}><Icon name={l.icon} />{l.title}{l.dialog === 'support' && unread && <span className="nav-count unread">Naya</span>}</button>)}
             <p className="sidebar-note">Demo chips only. They have no cash value and cannot be withdrawn.</p>
         </aside>
     );

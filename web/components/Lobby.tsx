@@ -108,4 +108,15 @@ function Results() {
     );
 }
 
-export const Lobby = () => <div className="lobby"><Hero /><Games /><Results /></div>;
+function Notice() {
+    const { info } = useClub();
+    if (!info || (!info.maintenance && !info.notice)) return null;
+    return (
+        <div className="club-notice" role="status">
+            {info.maintenance && <p><strong>Maintenance chal raha hai.</strong> Abhi nayi bet nahi lagegi. Chalu round poore kar sakte hain.</p>}
+            {info.notice && <p>{info.notice}</p>}
+        </div>
+    );
+}
+
+export const Lobby = () => <div className="lobby"><Notice /><Hero /><Games /><Results /></div>;

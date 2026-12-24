@@ -4,9 +4,10 @@ import { Body, Controller, Get, Inject, Param, Query, UseGuards } from '@nestjs/
 import { Admin, PostOk } from '../common/http';
 import { DB, REALTIME } from '../common/tokens';
 import { ApiError, hashToken, isUuid, text } from '../domain';
-import type { Db, Realtime, Row, Tx } from '../domain';
+import type { Db, Realtime, Row } from '../domain';
 import { AdminAccounts, AdminGuard, SecondFactorGuard } from './accounts.service';
-import { before, page, PAGE, readReason } from './pages';
+import { before, findPlayer, page, PAGE, readReason } from './pages';
+import { Needs } from './roles';
 
 const MAX_CHIPS = 10000000; // per adjustment
 const RESET_MINUTES = 30;
@@ -14,47 +15,71 @@ const TABLE_GAMES = "('teen_patti', 'rummy')";
 
 const brief = (u: Row) => ({ playerId: u.player_id, username: u.username, status: u.status, balance: Number(u.balance), createdAt: u.created_at });
 
-async function findPlayer(tx: Tx, playerId: string, lock = '') {
-    const user = (await tx.query(`SELECT * FROM users WHERE player_id = $1 ${lock}`, [playerId])).rows[0];
-    if (!user) throw new ApiError(404, 'Yeh player nahi mila.');
-    return user;
-}
-
 @Controller('api/admin')
 @UseGuards(AdminGuard, SecondFactorGuard)
 export class AdminPlayersController {
     constructor(@Inject(DB) private readonly db: Db, @Inject(REALTIME) private readonly realtime: Realtime, @Inject(AdminAccounts) private readonly accounts: AdminAccounts) {}
 
+    // sort=chips: the richest players, one page only
     @Get('users')
+    @Needs('support')
     async list(@Query() query: Row) {
         const like = `%${text(query.q).trim().slice(0, 100).replace(/[\\%_]/g, '\\$&')}%`;
         const { rows } = await this.db.query(
             `SELECT * FROM users WHERE id < $1 AND (player_id ILIKE $2 OR username ILIKE $2 OR contact ILIKE $2)
-             AND ($3 = false OR status = 'blocked') ORDER BY id DESC LIMIT ${PAGE + 1}`, [before(query), like, query.blocked === '1']);
-        return page(rows, brief);
+             AND ($3 = false OR status = 'blocked') ORDER BY ${query.sort === 'chips' ? 'balance DESC, ' : ''}id DESC LIMIT ${PAGE + 1}`, [before(query), like, query.blocked === '1']);
+        return query.sort === 'chips' ? { rows: rows.slice(0, PAGE).map(brief), next: null } : page(rows, brief);
     }
 
     @Get('users/:playerId')
+    @Needs('support')
     async one(@Param('playerId') playerId: string) {
         const user = await findPlayer(this.db, playerId);
         const referrer = user.referred_by && (await this.db.query('SELECT player_id FROM users WHERE id = $1', [user.referred_by])).rows[0];
         const { rows } = await this.db.query(
             `SELECT h.id, h.game, h.status, h.created_at, sum(l.amount) AS net FROM hands h JOIN ledger l ON l.hand_id = h.id
              WHERE l.user_id = $1 GROUP BY h.id ORDER BY h.created_at DESC LIMIT ${PAGE}`, [user.id]);
+        const counts = (await this.db.query(
+            `SELECT (SELECT count(*) FROM sessions WHERE user_id = $1 AND expires_at > now()) AS devices, (SELECT count(*) FROM users WHERE referred_by = $1) AS referred`, [user.id])).rows[0];
+        const notes = (await this.db.query(
+            `SELECT n.*, a.username AS admin FROM player_notes n JOIN admins a ON a.id = n.admin_id WHERE n.user_id = $1 ORDER BY n.id DESC LIMIT ${PAGE}`, [user.id])).rows;
         return {
+            devices: Number(counts.devices), referred: Number(counts.referred), notes: notes.map(n => ({ at: n.created_at, admin: n.admin, text: n.text })),
             ...brief(user), contact: user.contact, totalWins: Number(user.total_wins), referredBy: referrer ? referrer.player_id : null,
             hands: rows.map(h => ({ id: h.id, game: h.game, status: h.status, at: h.created_at, net: Number(h.net) }))
         };
     }
 
     @Get('users/:playerId/ledger')
+    @Needs('support')
     async ledger(@Param('playerId') playerId: string, @Query() query: Row) {
         const user = await findPlayer(this.db, playerId);
         const { rows } = await this.db.query(`SELECT * FROM ledger WHERE user_id = $1 AND id < $2 ORDER BY id DESC LIMIT ${PAGE + 1}`, [user.id, before(query)]);
         return page(rows, l => ({ at: l.created_at, reason: l.reason, amount: Number(l.amount), balance: Number(l.balance_after), hand: l.hand_id }));
     }
 
+    // Rounds of all games, newest first. The cursor is the time in microseconds
+    @Get('rounds')
+    @Needs('support')
+    async rounds(@Query() query: Row) {
+        const player = text(query.player).trim();
+        const least = Math.max(0, Math.trunc(Number(query.won)) || 0);
+        const user = player ? await findPlayer(this.db, player.toUpperCase()) : null;
+        const { rows } = await this.db.query(
+            `SELECT h.id AS hand, h.game, h.status, h.created_at, (extract(epoch FROM h.created_at) * 1000000)::bigint AS id, x.*
+             FROM hands h JOIN LATERAL (
+                 SELECT count(DISTINCT l.user_id) AS players, -coalesce(sum(l.amount) FILTER (WHERE l.reason NOT LIKE '%\\_win'), 0) AS bet,
+                        coalesce(sum(l.amount) FILTER (WHERE l.reason LIKE '%\\_win'), 0) AS won
+                 FROM ledger l WHERE l.hand_id = h.id AND ($2::bigint IS NULL OR l.user_id = $2)) x ON x.players > 0 AND x.won >= $3
+             WHERE h.created_at < to_timestamp(0) + $1 * interval '1 microsecond' AND h.created_at > now() - interval '90 days' AND ($4 = '' OR h.game = $4)
+             AND ($2::bigint IS NULL OR h.id IN (SELECT hand_id FROM ledger WHERE user_id = $2))
+             ORDER BY h.created_at DESC LIMIT ${PAGE + 1}`,
+            [Math.min(before(query), (Date.now() + 86400000) * 1000), user && user.id, least, text(query.game)]);
+        return page(rows, h => ({ id: h.hand, game: h.game, status: h.status, at: h.created_at, players: Number(h.players), bet: Number(h.bet), won: Number(h.won) }));
+    }
+
     @Get('hands/:id')
+    @Needs('support')
     async hand(@Param('id') id: string) {
         const hand = isUuid(id) && (await this.db.query('SELECT * FROM hands WHERE id = $1', [id])).rows[0];
         if (!hand) throw new ApiError(404, 'Yeh hand nahi mila.');
@@ -69,6 +94,7 @@ export class AdminPlayersController {
 
     // Players who keep meeting at the same tables. A hint to look closer, not proof of cheating.
     @Get('suspicious')
+    @Needs('manager')
     async suspicious() {
         const { rows } = await this.db.query(
             `WITH played AS (
@@ -94,7 +120,33 @@ export class AdminPlayersController {
         };
     }
 
+    @PostOk('users/:playerId/notes')
+    @Needs('support')
+    async addNote(@Admin() admin: Row, @Param('playerId') playerId: string, @Body() body: Row = {}) {
+        const note = text(body.text).trim();
+        if (!note || note.length > 500) throw new ApiError(400, 'Note 1 se 500 characters ka likhein.');
+        const user = await findPlayer(this.db, playerId);
+        await this.db.query('INSERT INTO player_notes (user_id, admin_id, text) VALUES ($1, $2, $3)', [user.id, admin.id, note]);
+        return { ok: true };
+    }
+
+    // For a lost phone: the password stays, every device has to log in again
+    @PostOk('users/:playerId/logout')
+    @Needs('support')
+    async logoutDevices(@Admin() admin: Row, @Param('playerId') playerId: string, @Body() body: Row = {}) {
+        const reason = readReason(body);
+        const user = await this.db.tx(async tx => {
+            const current = await findPlayer(tx, playerId, 'FOR UPDATE');
+            await tx.query('DELETE FROM sessions WHERE user_id = $1', [current.id]);
+            await this.accounts.log(tx, admin.id, 'logout_devices', current.id, { reason });
+            return current;
+        });
+        await this.realtime.kick(String(user.id), 'logout');
+        return { ok: true };
+    }
+
     @PostOk('users/:playerId/status')
+    @Needs('manager')
     async setStatus(@Admin() admin: Row, @Param('playerId') playerId: string, @Body() body: Row = {}) {
         const reason = readReason(body);
         if (typeof body.blocked !== 'boolean') throw new ApiError(400, 'Galat request.');
@@ -112,6 +164,7 @@ export class AdminPlayersController {
 
     // The player chooses the new password with this code, so no admin ever knows it
     @PostOk('users/:playerId/reset-code')
+    @Needs('manager')
     async resetCode(@Admin() admin: Row, @Param('playerId') playerId: string, @Body() body: Row = {}) {
         const reason = readReason(body);
         const code = crypto.randomBytes(12).toString('hex');
@@ -128,6 +181,7 @@ export class AdminPlayersController {
     }
 
     @PostOk('users/:playerId/chips')
+    @Needs('manager')
     async changeChips(@Admin() admin: Row, @Param('playerId') playerId: string, @Body() body: Row = {}) {
         const reason = readReason(body);
         const { id, amount } = body;

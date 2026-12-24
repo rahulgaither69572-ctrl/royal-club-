@@ -38,7 +38,7 @@ function SoundButton() {
 }
 
 export function Header() {
-    const { inGame, user, ready, open, query, setQuery, setCategory } = useClub();
+    const { inGame, user, ready, open, unread, query, setQuery, setCategory } = useClub();
     const brand = <><Icon name="crown" className="brand-mark" /><span className="brand-name">Royal Club</span></>;
     return (
         <header className="app-header">
@@ -55,7 +55,7 @@ export function Header() {
                 <Wallet />
                 <SoundButton />
                 {user && (
-                    <button className="user-profile-badge" onClick={() => open('profile')} aria-label="Player profile">
+                    <button className={`user-profile-badge ${unread ? 'unread' : ''}`} onClick={() => open('profile')} aria-label={unread ? 'Player profile, naya message' : 'Player profile'}>
                         <span className="user-avatar">{user.username.charAt(0).toUpperCase()}</span>
                         <span className="user-info-mini">
                             <span className="username">{user.username}</span>

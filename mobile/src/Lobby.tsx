@@ -25,7 +25,7 @@ function Grid({ games }: { games: Game[] }) {
 }
 
 export function Lobby() {
-    const { open, enter, refresh } = useClub();
+    const { open, enter, refresh, info } = useClub();
     const [category, setCategory] = useState<string>('all');
     const [query, setQuery] = useState('');
     const [pulling, setPulling] = useState(false);
@@ -42,6 +42,8 @@ export function Lobby() {
                 <Icon name="search" color={C.muted} />
                 <TextInput accessibilityLabel="Search games" placeholder="Search games" placeholderTextColor={C.muted} autoCorrect={false} value={query} onChangeText={setQuery} style={s.searchText} />
             </View>
+            {info?.maintenance && <T style={s.notice}>Maintenance chal raha hai. Abhi nayi bet nahi lagegi.</T>}
+            {!!info?.notice && <T style={s.notice}>{info.notice}</T>}
             {!wanted && category === 'all' && (
                 <View style={s.hero}>
                     <T look="title">{'Pick a table.\nThe chips are on us.'}</T>
@@ -74,6 +76,7 @@ const s = StyleSheet.create({
     page: { padding: 16, gap: 18, width: '100%', maxWidth: 1000, alignSelf: 'center' },
     search: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, borderRadius: 8, backgroundColor: C.surface2 },
     searchText: { flex: 1, minHeight: 48, color: C.text, fontSize: 16 },
+    notice: { padding: 14, borderLeftWidth: 3, borderColor: C.accent, borderRadius: 8, backgroundColor: C.surface2 },
     hero: { padding: 22, gap: 12, borderRadius: 16, backgroundColor: C.felt },
     heroText: { color: '#c5d8cf' },
     heroButton: { backgroundColor: '#24503f' },

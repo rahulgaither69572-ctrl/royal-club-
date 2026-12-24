@@ -748,3 +748,16 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before { animation-duration: 0.01ms !important; }
 }
+
+/* Notices of the club, and messages with support */
+.club-notice { display: grid; gap: 6px; margin-bottom: 16px; padding: 14px 16px; border-left: 3px solid var(--accent); border-radius: var(--radius-sm); background: var(--surface-2); overflow-wrap: anywhere; }
+.nav-count.unread { color: var(--accent); font-weight: 700; }
+.user-profile-badge { position: relative; }
+.user-profile-badge.unread::after { content: ''; position: absolute; top: 2px; right: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.chat { display: grid; gap: 10px; max-height: 40vh; margin: 0 0 16px; padding: 0; overflow-y: auto; list-style: none; }
+.chat li { justify-self: start; max-width: 88%; padding: 10px 14px; border-radius: var(--radius); background: var(--surface-3); }
+.chat li.mine { justify-self: end; background: var(--felt); }
+.chat li.chat-end { padding: 0; }
+.chat p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.chat small { font-size: 12px; color: var(--muted); }
+.auth-field textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: inherit; resize: vertical; }
