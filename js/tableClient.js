@@ -61,6 +61,11 @@ class TableClient {
                 this.render('Yeh account block hai. Support se baat karein.');
                 return;
             }
+            if (e.code === 4004) {
+                this.table = null;
+                this.render('Is account ka password badla gaya hai. Page refresh karke dobara login karein.');
+                return;
+            }
             this.render('Server se connection toot gaya. Dobara jod rahe hain...');
             this.retry = setTimeout(() => this.connect(), this.retryDelay);
             this.retryDelay = Math.min(this.retryDelay * 2, 10000);

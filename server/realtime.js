@@ -167,14 +167,14 @@ function createRealtime(server, db, { timing, decks = {}, settings = createSetti
             online: clients.size,
             tables: [...tables].filter(t => t.players.length > 0).map(t => ({ game: t.game, stake: t.stake, phase: t.phase, players: t.players.map(p => p.name) }))
         }),
-        // Disconnects a blocked player. Their hand is folded, and open bets in live rounds are settled
-        async kick(userId) {
+        // Disconnects a player who was blocked or whose password was reset. Their hand is folded, and open bets in live rounds are settled
+        async kick(userId, reason = 'blocked') {
             const ws = clients.get(userId);
             clients.delete(userId);
-            if (ws) ws.close(4003, 'blocked');
+            if (ws) ws.close(reason === 'blocked' ? 4003 : 4004, reason);
             const table = seatedAt.get(userId);
-            if (table) await table.leave(userId).catch(err => console.error('Could not remove a blocked player:', err));
-            if (ws && live[ws.game]) await live[ws.game].leave({ id: userId }).catch(err => console.error('Could not remove a blocked player:', err));
+            if (table) await table.leave(userId).catch(err => console.error('Could not remove a player:', err));
+            if (ws && live[ws.game]) await live[ws.game].leave({ id: userId }).catch(err => console.error('Could not remove a player:', err));
         },
         // Call once before players connect
         recover: () => bank.refundOpenHands(),

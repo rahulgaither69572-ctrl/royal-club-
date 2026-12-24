@@ -73,6 +73,8 @@ games/rummyHand.js       Judges Rummy hands; used by the server and the browser
 js/tableClient.js        Shared by the table screens: connection, joining, countdown
 server/admin.js          Admin API: players, chips, history, games, log
 admin/                   Admin panel page, served at /admin/
+server/totp.js           Codes of authenticator apps
+server/qr.js             Draws the QR code for connecting one
 server/http.js           Errors and rate limits shared by both APIs
 server/bank.js           Moves chips between players and hands
 server/sessions.js       Finds the player behind a session cookie
@@ -178,8 +180,10 @@ Seats, reconnects, refunds and the one-server limit work as in 3 Patti. The diff
 
 ## Admin panel
 
-- Open `/admin/`. On the first start the terminal prints a one-time code for creating the first admin. For another admin or a forgotten password, start once with `ADMIN_SETUP=1`; a new code is printed, and an existing username gets the new password.
-- Admins have their own accounts, separate from players. A session lasts 8 hours. There is no second login factor yet, so on a live server also limit `/admin/` and `/api/admin/` to known addresses in the proxy.
+- Open `/admin/`. On the first start the terminal prints a one-time code for creating the first admin. For another admin or a forgotten password, start once with `ADMIN_SETUP=1`; a new code is printed, and an existing username gets the new password and connects the authenticator app again.
+- Admins have their own accounts, separate from players. A session lasts 8 hours. On a live server also limit `/admin/` and `/api/admin/` to known addresses in the proxy.
+- **Second factor:** every admin has to connect an authenticator app (TOTP) before anything else opens. A code works once, five wrong codes stop the account for 15 minutes, and there are ten backup codes. "Security" replaces the phone or the backup codes. The secrets are in the `admins` table as they are, so protect database backups.
+- **Password reset:** an admin creates a one-time code for a player, valid for 30 minutes, and sends it over the player's registered contact. The player chooses the new password under "Password bhool gaye?", so no admin knows it, and all other sessions end. The server sends no emails itself.
 - It shows the live tables, players, their balance changes and finished games. Admins can block a player and add or remove chips, always with a reason. Chips cannot be removed during a hand.
 - "Games" closes a game or lowers its largest bet. New bets stop at once, also at running tables; open rounds can be finished. Free games are only closed in the lobby.
 - Every login and change is a row in `admin_log`, written together with the change.

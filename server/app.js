@@ -162,6 +162,33 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
         res.json({ user: publicUser(user) });
     });
 
+    // A new password with a one-time code from an admin (server/admin.js). Every session of the account ends
+    api.post('/reset-password', async (req, res) => {
+        const body = req.body || {};
+        const playerId = text(body.playerId).trim().toUpperCase();
+        const code = text(body.code).trim().toLowerCase();
+        const password = text(body.password);
+        if (password.length < 8 || password.length > 128) throw new ApiError(400, 'Password 8 se 128 characters ka rakhein.');
+        loginByIp.hit(req.ip);
+        const passwordHash = await hashPassword(password);
+        const user = await db.tx(async tx => {
+            // Players are always locked before their other rows
+            const current = (await tx.query("SELECT id FROM users WHERE player_id = $1 AND status = 'active' FOR UPDATE", [playerId])).rows[0];
+            const used = current && (await tx.query(
+                'DELETE FROM password_resets WHERE user_id = $1 AND code_hash = $2 AND expires_at > now() RETURNING admin_id', [current.id, hashToken(code)])).rows[0];
+            if (!used) throw new ApiError(400, 'Player ID ya reset code galat hai, ya code purana ho gaya hai. Support se naya code lein.');
+            await tx.query('DELETE FROM sessions WHERE user_id = $1', [current.id]);
+            await tx.query("INSERT INTO admin_log (admin_id, action, user_id) VALUES ($1, 'reset_used', $2)", [used.admin_id, current.id]);
+            return (await tx.query('UPDATE users SET password_hash = $2 WHERE id = $1 RETURNING *', [current.id, passwordHash])).rows[0];
+        });
+        const { realtime } = req.app.locals;
+        if (realtime) await realtime.kick(String(user.id), 'password');
+        loginByAccount.clear(`user:${user.id}`);
+        await startSession(res, user.id);
+        const { rows } = await db.query('SELECT * FROM users WHERE id = $1', [user.id]); // leaving a game may have paid chips
+        res.json({ user: publicUser(rows[0]) });
+    });
+
     api.post('/logout', async (req, res) => {
         const token = readToken(req.headers.cookie);
         if (token) await db.query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);

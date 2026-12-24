@@ -6,6 +6,7 @@ const WebSocket = require('ws');
 const { openDb } = require('../server/db');
 const { createApp } = require('../server/app');
 const { createRealtime } = require('../server/realtime');
+const totp = require('../server/totp');
 
 const NAMES = { A: 14, K: 13, Q: 12, J: 11 };
 const cards = text => text.split(' ').map(c => ({ suit: c.slice(-1), name: c.slice(0, -1), rank: NAMES[c.slice(0, -1)] || Number(c.slice(0, -1)) }));
@@ -127,6 +128,19 @@ const checkBooks = async () => {
     assert.equal(open.rows.length, 0, 'every finished hand pays out exactly its pot');
 };
 
+// Creates an admin and connects an authenticator app
+async function makeAdmin(username, password) {
+    const post = async (path, body, cookie) => {
+        const res = await fetch(`http://${base}/api/admin/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }) }, body: JSON.stringify(body) });
+        assert.equal(res.status, 200, path);
+        return { ...await res.json(), cookie: res.headers.get('set-cookie')?.split(';')[0] };
+    };
+    const { cookie } = await post('setup', { code: await app.locals.openAdminSetup(true), username, password });
+    const { secret } = await post('2fa/start', {}, cookie);
+    const { codes } = await post('2fa/enable', { code: totp.codeAt(secret, totp.currentStep()) }, cookie);
+    return { cookie, secret, codes };
+}
+
 async function tablesEmpty() {
     quit(...everyone.splice(0)); // a failed test may have left players behind
     for (let i = 0; realtime.tableCount() > 0; i++) {
@@ -142,6 +156,6 @@ async function stop() {
 }
 
 module.exports = {
-    start, stop, tablesEmpty, player, seat, quit, checkBooks, checkLedger, cards, wait, table,
+    start, stop, tablesEmpty, makeAdmin, player, seat, quit, checkBooks, checkLedger, cards, wait, table,
     get db() { return db; }, get app() { return app; }, get base() { return base; }, get realtime() { return realtime; }
 };

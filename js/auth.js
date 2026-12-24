@@ -89,21 +89,9 @@ window.authSystem = new AuthSystem();
 // UI Helpers for Auth Modal & Profile Modal
 function switchAuthTab(tab) {
     if (window.soundSystem) window.soundSystem.click();
-    const loginTab = document.getElementById('tab-btn-login');
-    const regTab = document.getElementById('tab-btn-register');
-    const loginForm = document.getElementById('form-login');
-    const regForm = document.getElementById('form-register');
-
-    if (tab === 'login') {
-        loginTab.classList.add('active');
-        regTab.classList.remove('active');
-        loginForm.style.display = 'flex';
-        regForm.style.display = 'none';
-    } else {
-        regTab.classList.add('active');
-        loginTab.classList.remove('active');
-        regForm.style.display = 'flex';
-        loginForm.style.display = 'none';
+    for (const name of ['login', 'register', 'reset']) {
+        document.getElementById(`form-${name}`).style.display = name === tab ? 'flex' : 'none';
+        document.getElementById(`tab-btn-${name}`)?.classList.toggle('active', name === tab);
     }
 }
 
@@ -164,6 +152,24 @@ async function handleLoginSubmit(e) {
     if (window.soundSystem) window.soundSystem.win();
     window.showToast(`👋 Welcome back ${res.user.username} (${res.user.playerId})!`, 'success');
     document.getElementById('form-login').reset();
+}
+
+async function handleResetSubmit(e) {
+    e.preventDefault();
+    switchView('dashboard'); // settle any open bet first
+    const [playerId, code, password] = ['playerid', 'code', 'password'].map(name => document.getElementById(`reset-${name}`).value);
+    const res = await withBusyForm(e.target, () => window.authSystem.startSession('reset-password', { playerId, code, password }));
+    if (!res) return;
+    if (!res.ok) {
+        window.soundSystem.lose();
+        window.showToast(res.msg, 'error');
+        return;
+    }
+    window.appState.loadFromAuth();
+    window.fairnessEngine.renderLiveFeed();
+    closeModal('modal-auth');
+    document.getElementById('form-reset').reset();
+    window.showToast('Password badal gaya, aur aap login ho gaye. Baaki sab devices logout ho gaye hain.', 'success');
 }
 
 function handleGuestContinue() {

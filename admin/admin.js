@@ -6,7 +6,7 @@ const dialog = $('dialog');
 const GAMES = { teen_patti: '3 Patti', rummy: 'Rummy', coin_flip: 'Coin Flip', limbo: 'Limbo', gem_temple: 'Gem Temple', sky_builder: 'Sky Builder', dice: 'Dice', mines: 'Mines', chicken_road: 'Chicken Road', tower_rush: 'Tower Rush', balloon: 'Balloon Mania', dragon_tiger: 'Dragon vs Tiger', andar_bahar: 'Andar Bahar', aviator: 'Aviator', fortune_gems: 'Fortune Gems', wheelout: 'Wheel Out', scratch: 'Scratch & Win', color: 'Win Go', k3: 'K3 Lotre', '5d': '5D Lotre', trx: 'TRX Win Go', crash: 'Crash' };
 const REASONS = { signup: 'Signup bonus', browser_game: 'Browser game (purana)', daily_spin: 'Daily spin', free_chips: 'Free chips', admin: 'Admin ne badla' };
 const STEPS = { boot: 'boot', bet: 'bet', win: 'jeet', return: 'wapas', refund: 'refund' };
-const ACTIONS = { setup: 'Admin banaya / password badla', login: 'Login', login_failed: 'Galat password', block: 'Block', unblock: 'Unblock', chips: 'Chips badle', game: 'Game setting' };
+const ACTIONS = { setup: 'Admin banaya / password badla', login: 'Login', login_failed: 'Galat password', code_failed: 'Galat 2FA code', backup_code: 'Backup code se login / badlav', '2fa': 'Authenticator app joda', reset_code: 'Password reset code banaya', reset_used: 'Player ne reset code se password badla', block: 'Block', unblock: 'Unblock', chips: 'Chips badle', game: 'Game setting' };
 const PHASES = { waiting: 'Intezaar', starting: 'Shuru ho raha hai', betting: 'Khel rahe hain', playing: 'Khel rahe hain', show: 'Hand khatam' };
 const HAND_STATUS = { open: 'Chal raha hai', done: 'Poora', refunded: 'Refund hua' };
 
@@ -132,6 +132,7 @@ const PAGES = {
                 ['Referral', user.referredBy || '–'], ['Account bana', time(user.createdAt)]]),
             el('div', { class: 'a-row' },
                 el('button', { class: 'btn-promo-action', onclick: () => changeChips(user) }, 'Chips badlein'),
+                isBlocked ? null : el('button', { class: 'btn-secondary', onclick: () => resetPassword(user) }, 'Password reset'),
                 el('button', { class: `btn-secondary ${isBlocked ? '' : 'a-danger'}`, onclick: () => changeStatus(user) }, isBlocked ? 'Unblock karein' : 'Block karein')),
             el('h2', {}, 'Server wale games (aakhri 50)'),
             table([['Samay', h => time(h.at)], ['Game', h => gameName(h.game)], ['Haalat', h => HAND_STATUS[h.status]], ['Jeet / haar', h => signed(h.net), 'num'], ['', h => handLink(h.id)]],
@@ -179,14 +180,93 @@ const PAGES = {
             pagedTable([['Samay', g => time(g.at)], ['Admin', g => g.admin], ['Kaam', g => ACTIONS[g.action] || g.action],
                 ['Player', g => (g.playerId ? playerLink(g.playerId) : '–')], ['Detail', detail, 'wrap']], first, next => api(`log?before=${next}`))
         ];
+    },
+
+    async security() {
+        const { backupCodes } = await api('security');
+        return [
+            el('h1', {}, 'Security'),
+            el('p', {}, 'Authenticator app juda hua hai. Har login mein uska code lagta hai.'),
+            el('p', { class: backupCodes < 3 ? 'a-error' : '' }, `${backupCodes} backup code bache hain.${backupCodes < 3 ? ' Naye bana lein.' : ''}`),
+            el('div', { class: 'a-row' }, el('button', { class: 'btn-promo-action', onclick: replaceApp }, 'Naya phone ya naye backup codes')),
+            el('p', { class: 'a-note' }, 'Naya app jodne par purana app aur purane backup codes band ho jaate hain.')
+        ];
     }
 };
+
+// ---------- Authenticator app ----------
+// A small form with one code field. send(code) does the work; the form stays when it fails
+function codeForm(label, button, send, cancel) {
+    const code = el('input', { class: 'field-input', id: 'f-code', required: true, autocomplete: 'one-time-code', autocapitalize: 'off', spellcheck: 'false', maxlength: 20 });
+    const error = el('p', { class: 'a-error', role: 'alert' });
+    const submit = el('button', { class: 'btn-promo-action' }, button);
+    return el('form', {
+        class: 'a-form', onsubmit: async e => {
+            e.preventDefault();
+            submit.disabled = true;
+            error.textContent = '';
+            try { await send(code.value); } catch (err) { error.textContent = err.message; }
+            submit.disabled = false;
+        }
+    }, el('div', {}, el('label', { for: 'f-code' }, label), code), error, el('div', { class: 'a-row' }, submit, cancel));
+}
+
+// Rows of 0 and 1, with the empty border that scanners need
+function drawQr(rows) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `-4 -4 ${rows.length + 8} ${rows.length + 8}`);
+    svg.setAttribute('class', 'a-qr');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'QR code');
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('d', rows.map((row, y) => [...row].map((c, x) => (c === '1' ? `M${x} ${y}h1v1h-1z` : '')).join('')).join(''));
+    svg.append(path);
+    return svg;
+}
+
+// Shows the QR code, then the backup codes. put(...nodes) puts them on screen, done() follows
+function connectApp({ secret, qr }, put, done, cancel) {
+    put(el('h2', {}, 'Authenticator app jodein'),
+        el('p', { class: 'a-note' }, 'Phone par Google Authenticator, Microsoft Authenticator ya koi TOTP app kholein aur ye QR code scan karein.'),
+        drawQr(qr),
+        el('p', { class: 'a-note' }, 'Scan nahi ho raha? App mein ye key khud dalein:'),
+        el('p', { class: 'a-key' }, secret.match(/.{4}/g).join(' ')),
+        codeForm('App mein dikh raha 6 number ka code', 'Jodein', async code => {
+            const { codes } = await api('2fa/enable', { code });
+            put(el('h2', {}, 'Backup codes sambhal kar rakhein'),
+                el('p', { class: 'a-note' }, 'Phone kho jaye to inse login hoga. Har code ek baar chalta hai. Ye codes dobara nahi dikhenge.'),
+                el('pre', { class: 'a-key' }, codes.map(c => c.match(/.{4}/g).join('-')).join('\n')),
+                el('div', { class: 'a-row' }, el('button', { class: 'btn-promo-action', onclick: done }, 'Maine likh liye hain')));
+        }, cancel));
+}
+
+function replaceApp() {
+    openDialog(el('h2', {}, 'Naya app jodein'), codeForm('Abhi wale app ka code, ya ek backup code', 'Aage', async code => {
+        connectApp(await api('2fa/start', { code }), openDialog, () => { dialog.close(); show(); }, closeButton('Cancel'));
+    }, closeButton('Cancel')));
+}
+
+// The first login of an admin: nothing else is open until the app is connected
+async function showEnroll(username) {
+    $('login').hidden = $('panel').hidden = true;
+    const box = $('enroll');
+    box.hidden = false;
+    const put = (...nodes) => box.replaceChildren(el('div', { class: 'a-card' }, ...nodes));
+    try {
+        connectApp(await api('2fa/start', {}), put, () => showPanel(username),
+            el('button', { type: 'button', class: 'btn-secondary', onclick: () => api('logout', {}).then(() => showLogin(false), () => {}) }, 'Logout'));
+    } catch (err) {
+        put(el('p', { class: 'a-error' }, err.message), el('button', { class: 'btn-secondary', onclick: () => location.reload() }, 'Dobara try karein'));
+    }
+}
 
 // ---------- Dialogs ----------
 function openDialog(...children) {
     dialog.replaceChildren(...children);
     if (!dialog.open) dialog.showModal();
 }
+dialog.addEventListener('close', () => { if (!dialog.open) dialog.replaceChildren(); }); // it may have shown a secret
 const closeButton = (text = 'Band karein') => el('button', { type: 'button', class: 'btn-secondary', onclick: () => dialog.close() }, text);
 
 function alertBox(err) {
@@ -194,8 +274,8 @@ function alertBox(err) {
     openDialog(el('h2', {}, 'Nahi ho paya'), el('p', { class: 'a-error' }, err.message), el('div', { class: 'a-row' }, closeButton()));
 }
 
-// send(reason) does the work; the dialog stays open when it fails
-function reasonForm(title, note, fields, button, send) {
+// send(reason) does the work; the dialog stays open when it fails. after() may open another dialog
+function reasonForm(title, note, fields, button, send, after) {
     const reason = el('input', { class: 'field-input', id: 'd-reason', maxlength: 200, minlength: 3, required: true, autocomplete: 'off' });
     const error = el('p', { class: 'a-error', role: 'alert' });
     const submit = el('button', { class: 'btn-promo-action' }, button);
@@ -208,6 +288,7 @@ function reasonForm(title, note, fields, button, send) {
                 await send(reason.value);
                 dialog.close();
                 await show();
+                if (after) after();
             } catch (err) { error.textContent = err.message; }
             submit.disabled = false;
         }
@@ -221,6 +302,19 @@ function changeStatus(user) {
         block ? 'Player turant logout hoga. Chalu hand pack ya drop hoga, aur Crash ki chalu bet cash out hogi.' : 'Player phir se login karke khel payega.',
         [], block ? 'Block karein' : 'Unblock karein',
         reason => api(`users/${encodeURIComponent(user.playerId)}/status`, { blocked: block, reason }));
+}
+
+function resetPassword(user) {
+    const path = `users/${encodeURIComponent(user.playerId)}/reset-code`;
+    let made = null;
+    reasonForm(`${user.username} ka password reset`, 'Pehle pakka karein ki maangne wala asli player hai, jaise uske registered contact se. Code jiske paas hoga, account uska ho jayega.',
+        [], 'Reset code banayein', async reason => { made = await api(path, { reason }); }, () => {
+            const url = `${location.origin}/#reset=${user.playerId}.${made.code}`;
+            openDialog(el('h2', {}, 'Reset code ban gaya'),
+                el('p', { class: 'a-note' }, `Sirf ${user.username} ko bhejein. ${made.minutes} minute chalega, ek hi baar. Ye dobara nahi dikhega. Naya password aapko nahi dikhega.`),
+                el('p', {}, 'Link:'), el('p', { class: 'a-key' }, url), el('p', {}, 'Ya code:'), el('p', { class: 'a-key' }, made.code),
+                el('div', { class: 'a-row' }, el('button', { class: 'btn-promo-action', onclick: e => navigator.clipboard?.writeText(url).then(() => { e.target.textContent = 'Copy ho gaya'; }, () => {}) }, 'Link copy karein'), closeButton()));
+        });
 }
 
 function newId() { // crypto.randomUUID needs https or localhost
@@ -285,7 +379,9 @@ async function show() {
 function showLogin(setup) {
     if (dialog.open) dialog.close();
     view.replaceChildren();
-    $('panel').hidden = true;
+    $('enroll').replaceChildren();
+    $('panel').hidden = $('enroll').hidden = $('code-row').hidden = true;
+    $('otp').value = '';
     $('login').hidden = false;
     $('setup-row').hidden = $('setup-text').hidden = !setup;
     $('login-btn').textContent = setup ? 'Admin banayein' : 'Login';
@@ -294,7 +390,8 @@ function showLogin(setup) {
 }
 
 function showPanel(username) {
-    $('login').hidden = true;
+    $('login').hidden = $('enroll').hidden = true;
+    $('enroll').replaceChildren(); // the secret and the codes
     $('panel').hidden = false;
     $('who').textContent = username;
     show();
@@ -307,16 +404,24 @@ $('login-form').addEventListener('submit', async e => {
     $('login-error').textContent = '';
     try {
         const setup = !!$('login-form').dataset.setup;
-        const { username } = await api(setup ? 'setup' : 'login', { username: $('username').value, password: $('password').value, ...(setup && { code: $('code').value }) });
-        $('login-form').reset();
-        showPanel(username);
+        const res = await api(setup ? 'setup' : 'login', {
+            username: $('username').value, password: $('password').value, code: setup ? $('code').value : $('otp').value
+        });
+        if (res.needsCode) {
+            $('code-row').hidden = false;
+            $('otp').focus();
+        } else {
+            $('login-form').reset();
+            if (res.needs2fa) await showEnroll(res.username);
+            else showPanel(res.username);
+        }
     } catch (err) { $('login-error').textContent = err.message; }
     btn.disabled = false;
 });
 $('logout').addEventListener('click', () => api('logout', {}).then(() => showLogin(false), alertBox));
 window.addEventListener('hashchange', () => { if (!$('panel').hidden) show(); });
 
-api('session').then(s => (s.username ? showPanel(s.username) : showLogin(s.setup)), err => {
+api('session').then(s => (!s.username ? showLogin(s.setup) : s.needs2fa ? showEnroll(s.username) : showPanel(s.username)), err => {
     showLogin(false);
     $('login-error').textContent = err.message;
 });

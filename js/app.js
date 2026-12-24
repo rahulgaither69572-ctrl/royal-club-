@@ -279,9 +279,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const invite = new URLSearchParams(location.search).get('invite');
     if (invite) document.getElementById('reg-referral').value = invite.slice(0, 20);
 
+    // A reset link from support fills in the form. The code leaves the address bar at once
+    const reset = /^#reset=(RC-\d+)\.([0-9a-f]+)$/i.exec(location.hash);
+    if (reset) {
+        history.replaceState(null, '', location.pathname);
+        document.getElementById('reset-playerid').value = reset[1];
+        document.getElementById('reset-code').value = reset[2];
+        switchAuthTab('reset');
+        openModal('modal-auth');
+    }
+
     // Prompt Register/Login once per session if user is not logged in
     restored.then(() => {
-        if (window.authSystem.currentUser || sessionStorage.getItem('gp_auth_prompted')) return;
+        if (reset || window.authSystem.currentUser || sessionStorage.getItem('gp_auth_prompted')) return;
         sessionStorage.setItem('gp_auth_prompted', '1');
         setTimeout(() => {
             if (window.appState.currentView !== 'dashboard') return;

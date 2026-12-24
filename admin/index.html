@@ -17,10 +17,12 @@
             <div id="setup-row" hidden><label for="code">Setup code</label><input id="code" class="field-input" autocomplete="off" spellcheck="false"></div>
             <div><label for="username">Username</label><input id="username" class="field-input" autocomplete="username" required></div>
             <div><label for="password">Password</label><input id="password" class="field-input" type="password" autocomplete="current-password" required></div>
+            <div id="code-row" hidden><label for="otp">Authenticator app ka code</label><input id="otp" class="field-input" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" maxlength="20"><p class="a-note">Phone nahi hai? Ek backup code dalein.</p></div>
             <p id="login-error" class="a-error" role="alert"></p>
             <button class="btn-promo-action btn-block" id="login-btn">Login</button>
         </form>
     </main>
+    <main id="enroll" class="a-login" hidden></main>
     <div id="panel" hidden>
         <header class="a-header">
             <strong>Royal Club Admin</strong>
@@ -30,6 +32,7 @@
                 <a href="#games">Games</a>
                 <a href="#suspicious">Shak</a>
                 <a href="#log">Admin log</a>
+                <a href="#security">Security</a>
             </nav>
             <span id="who"></span>
             <button class="btn-secondary" id="logout">Logout</button>

@@ -122,3 +122,22 @@ CREATE TABLE IF NOT EXISTS daily_spins (
     prize   BIGINT NOT NULL,
     PRIMARY KEY (user_id, day)
 );
+
+-- Second factor of admins: the secret of their authenticator app, the last code used (a code works once), and a new
+-- secret that has not been confirmed yet
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS totp_secret TEXT;
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS totp_last BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS totp_new TEXT;
+CREATE TABLE IF NOT EXISTS admin_backup_codes (
+    admin_id  BIGINT NOT NULL REFERENCES admins (id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,                  -- the row is deleted when the code is used
+    PRIMARY KEY (admin_id, code_hash)
+);
+
+-- One-time codes with which players choose a new password. Admins create them; only the newest one works, and once.
+CREATE TABLE IF NOT EXISTS password_resets (
+    user_id    BIGINT PRIMARY KEY REFERENCES users (id),
+    code_hash  TEXT NOT NULL,
+    admin_id   BIGINT NOT NULL REFERENCES admins (id),
+    expires_at TIMESTAMPTZ NOT NULL
+);

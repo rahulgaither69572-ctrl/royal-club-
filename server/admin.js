@@ -5,18 +5,23 @@ const express = require('express');
 const { hashPassword, verifyPassword } = require('./passwords');
 const { hashToken } = require('./sessions');
 const { GAMES } = require('./settings');
+const totp = require('./totp');
+const { qrCode } = require('./qr');
 const { ApiError, createLimiter, text, isUuid } = require('./http');
 
 const COOKIE = 'rc_admin';
 const SESSION_HOURS = 8;
 const MAX_CHIPS = 10000000; // per adjustment
 const PAGE = 50;
+const BACKUP_CODES = 10;
+const RESET_MINUTES = 30;
 const TABLE_GAMES = "('teen_patti', 'rummy')";
 
 function createAdmin(db, { secureCookies, settings }) {
     const router = express.Router();
     const loginByIp = createLimiter(10, 15 * 60000);
     const loginByAccount = createLimiter(30, 15 * 60000);
+    const codeByAccount = createLimiter(5, 15 * 60000); // only reached with the right password
     const cookieOptions = { httpOnly: true, sameSite: 'strict', secure: secureCookies, path: '/api/admin' };
     let setupCode = null;
 
@@ -39,8 +44,30 @@ function createAdmin(db, { secureCookies, settings }) {
         const token = readToken(req);
         if (!token) return null;
         const { rows } = await db.query(
-            'SELECT a.id, a.username FROM admin_sessions s JOIN admins a ON a.id = s.admin_id WHERE s.token_hash = $1 AND s.expires_at > now()', [hashToken(token)]);
+            'SELECT a.id, a.username, a.totp_secret FROM admin_sessions s JOIN admins a ON a.id = s.admin_id WHERE s.token_hash = $1 AND s.expires_at > now()', [hashToken(token)]);
         return rows[0] || null;
+    }
+
+    // Uses up a code of the authenticator app or a backup code. Returns which one it was, or null if it is wrong.
+    async function useCode(tx, admin, value) {
+        const code = text(value).replace(/[\s-]/g, '').toLowerCase().slice(0, 64);
+        const step = totp.findStep(admin.totp_secret, code);
+        if (step !== null) {
+            const { rows } = await tx.query('UPDATE admins SET totp_last = $2 WHERE id = $1 AND totp_last < $2 RETURNING id', [admin.id, step]);
+            return rows.length ? 'app' : null;
+        }
+        const { rows } = await tx.query('DELETE FROM admin_backup_codes WHERE admin_id = $1 AND code_hash = $2 RETURNING admin_id', [admin.id, hashToken(code)]);
+        return rows.length ? 'backup' : null;
+    }
+    async function checkCode(admin, value) {
+        codeByAccount.hit(String(admin.id));
+        const used = await useCode(db, admin, value);
+        if (!used) {
+            await log(db, admin.id, 'code_failed');
+            throw new ApiError(403, 'Code galat hai ya pehle use ho chuka hai. App ka naya code dalein.');
+        }
+        codeByAccount.clear(String(admin.id));
+        if (used === 'backup') await log(db, admin.id, 'backup_code');
     }
 
     // ---------- Login ----------
@@ -48,10 +75,11 @@ function createAdmin(db, { secureCookies, settings }) {
 
     router.get('/session', async (req, res) => {
         const admin = await findAdmin(req);
-        res.json({ username: admin && admin.username, setup: !!setupCode });
+        res.json({ username: admin && admin.username, setup: !!setupCode, needs2fa: !!admin && !admin.totp_secret });
     });
 
-    // Creates an admin with the one-time code from the server's terminal, or gives an existing one a new password
+    // Creates an admin with the one-time code from the server's terminal, or gives an existing one a new password.
+    // The authenticator app is then connected again, which also helps after losing the phone
     router.post('/setup', async (req, res) => {
         const body = req.body || {};
         loginByIp.hit(req.ip);
@@ -68,16 +96,18 @@ function createAdmin(db, { secureCookies, settings }) {
             const id = await db.tx(async tx => {
                 const { rows } = await tx.query(
                     `INSERT INTO admins (username, password_hash) VALUES ($1, $2)
-                     ON CONFLICT (username) DO UPDATE SET password_hash = excluded.password_hash RETURNING id`, [username, hash]);
+                     ON CONFLICT (username) DO UPDATE SET password_hash = excluded.password_hash, totp_secret = NULL, totp_new = NULL RETURNING id`, [username, hash]);
                 await tx.query('DELETE FROM admin_sessions WHERE admin_id = $1', [rows[0].id]);
+                await tx.query('DELETE FROM admin_backup_codes WHERE admin_id = $1', [rows[0].id]);
                 return rows[0].id;
             });
+            codeByAccount.clear(String(id));
             await startSession(res, id, 'setup');
         } catch (err) {
             setupCode = code;
             throw err;
         }
-        res.json({ username });
+        res.json({ username, needs2fa: true });
     });
 
     let dummyHash;
@@ -95,10 +125,14 @@ function createAdmin(db, { secureCookies, settings }) {
             if (admin) await log(db, admin.id, 'login_failed');
             throw new ApiError(401, 'Username ya password galat hai.');
         }
+        if (admin.totp_secret) {
+            if (!text(body.code)) return res.json({ needsCode: true });
+            await checkCode(admin, body.code);
+        }
         loginByIp.clear(req.ip);
         loginByAccount.clear(username);
         await startSession(res, admin.id, 'login');
-        res.json({ username });
+        res.json({ username, needs2fa: !admin.totp_secret });
     });
 
     router.post('/logout', async (req, res) => {
@@ -113,6 +147,46 @@ function createAdmin(db, { secureCookies, settings }) {
         req.admin = await findAdmin(req);
         if (!req.admin) throw new ApiError(401, 'Admin login karein.');
         next();
+    });
+
+    // ---------- Second factor ----------
+    // Step 1: a new secret. To replace an app that is already connected, a code of that app or a backup code is needed
+    router.post('/2fa/start', async (req, res) => {
+        if (req.admin.totp_secret) await checkCode(req.admin, (req.body || {}).code);
+        const secret = totp.newSecret();
+        await db.query('UPDATE admins SET totp_new = $2 WHERE id = $1', [req.admin.id, secret]);
+        res.json({ secret, qr: qrCode(totp.uri(secret, req.admin.username)) });
+    });
+
+    // Step 2: a code of the new app shows that it works. The backup codes are shown only this once
+    router.post('/2fa/enable', async (req, res) => {
+        codeByAccount.hit(String(req.admin.id));
+        const code = text((req.body || {}).code).replace(/\s/g, '');
+        const codes = Array.from({ length: BACKUP_CODES }, () => crypto.randomBytes(6).toString('hex'));
+        await db.tx(async tx => {
+            const { totp_new: secret } = (await tx.query('SELECT totp_new FROM admins WHERE id = $1 FOR UPDATE', [req.admin.id])).rows[0];
+            if (!secret) throw new ApiError(409, 'Pehle naya QR code banayein.');
+            const step = totp.findStep(secret, code);
+            if (step === null) throw new ApiError(400, 'Code match nahi hua. App ka naya code dalein, aur phone ka time sahi rakhein.');
+            await tx.query('UPDATE admins SET totp_secret = $2, totp_last = $3, totp_new = NULL WHERE id = $1', [req.admin.id, secret, step]);
+            await tx.query('DELETE FROM admin_backup_codes WHERE admin_id = $1', [req.admin.id]);
+            await tx.query('INSERT INTO admin_backup_codes SELECT $1, unnest($2::text[])', [req.admin.id, codes.map(hashToken)]);
+            await tx.query('DELETE FROM admin_sessions WHERE admin_id = $1 AND token_hash <> $2', [req.admin.id, hashToken(readToken(req))]);
+            await log(tx, req.admin.id, '2fa');
+        });
+        codeByAccount.clear(String(req.admin.id));
+        res.json({ codes });
+    });
+
+    // Without the second factor nothing else is open
+    router.use((req, res, next) => {
+        if (!req.admin.totp_secret) throw new ApiError(403, 'Pehle authenticator app jodein.');
+        next();
+    });
+
+    router.get('/security', async (req, res) => {
+        const { rows } = await db.query('SELECT count(*) AS n FROM admin_backup_codes WHERE admin_id = $1', [req.admin.id]);
+        res.json({ backupCodes: Number(rows[0].n) });
     });
 
     // ---------- Reading ----------
@@ -262,6 +336,22 @@ function createAdmin(db, { secureCookies, settings }) {
         const { realtime } = req.app.locals;
         if (body.blocked && realtime) await realtime.kick(String(user.id));
         res.json(brief(user));
+    });
+
+    // The player chooses the new password with this code, so no admin ever knows it
+    router.post('/users/:playerId/reset-code', async (req, res) => {
+        const reason = readReason(req.body || {});
+        const code = crypto.randomBytes(12).toString('hex');
+        const expires = new Date(Date.now() + RESET_MINUTES * 60000);
+        await db.tx(async tx => {
+            const user = await findPlayer(tx, req.params.playerId, 'FOR UPDATE');
+            if (user.status !== 'active') throw new ApiError(409, 'Yeh account block hai. Pehle unblock karein.');
+            await tx.query(`INSERT INTO password_resets (user_id, code_hash, admin_id, expires_at) VALUES ($1, $2, $3, $4)
+                ON CONFLICT (user_id) DO UPDATE SET code_hash = excluded.code_hash, admin_id = excluded.admin_id, expires_at = excluded.expires_at`,
+                [user.id, hashToken(code), req.admin.id, expires.toISOString()]);
+            await log(tx, req.admin.id, 'reset_code', user.id, { reason });
+        });
+        res.json({ code, minutes: RESET_MINUTES });
     });
 
     router.post('/users/:playerId/chips', async (req, res) => {

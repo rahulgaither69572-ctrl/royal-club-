@@ -18,8 +18,7 @@ const set = (game, open, maxBet = GAMES[game].bets[1]) => call(`admin/games/${ga
 
 test.before(async () => {
     await t.start({ start: 250, show: 200, crash: { bet: 400, end: 150, spread: 20 } });
-    const code = await t.app.locals.openAdminSetup(false);
-    admin = (await call('admin/setup', { code, username: 'Boss', password: PASSWORD }, null)).cookie;
+    admin = (await t.makeAdmin('Boss', PASSWORD)).cookie;
 });
 test.after(() => t.stop());
 

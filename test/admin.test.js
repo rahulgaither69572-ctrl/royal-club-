@@ -1,17 +1,26 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
+const totp = require('../server/totp');
+const { qrCode } = require('../server/qr');
 const t = require('./support');
 
 const PASSWORD = crypto.randomBytes(12).toString('hex');
 let admin;
+let app; // the authenticator app: { secret, codes }
+// Codes work once; this forgets the last one, as if 30 seconds had passed
+const freshCode = async () => {
+    await t.db.query('UPDATE admins SET totp_last = 0');
+    return totp.codeAt(app.secret, totp.currentStep());
+};
 
 async function call(path, body, cookie = admin) {
     const res = await fetch(`http://${t.base}/api/${path}`, {
         method: body ? 'POST' : 'GET', headers: { ...(body && { 'Content-Type': 'application/json' }), ...(cookie && { Cookie: cookie }) }, body: body && JSON.stringify(body)
     });
     const setCookie = res.headers.get('set-cookie');
-    return { status: res.status, ...await res.json(), code: res.status, setCookie, cookie: setCookie && setCookie.split(';')[0] };
+    const data = await res.json();
+    return { status: res.status, ...data, code2: data.code, code: res.status, setCookie, cookie: setCookie && setCookie.split(';')[0] };
 }
 const pid = async p => (await t.db.query('SELECT player_id FROM users WHERE id = $1', [p.id])).rows[0].player_id;
 const logCount = async () => Number((await t.db.query('SELECT count(*) AS n FROM admin_log')).rows[0].n);
@@ -25,9 +34,19 @@ test.before(async () => {
     const made = await call('admin/setup', { code, username, password: PASSWORD }, null);
     assert.equal(made.code, 200);
     assert.match(made.setCookie, /HttpOnly.*SameSite=Strict/i);
+    assert.equal(made.needs2fa, true);
     admin = made.cookie;
     assert.equal((await call('admin/setup', { code, username: 'second', password: PASSWORD }, null)).code, 403, 'the code works once');
     assert.equal(await t.app.locals.openAdminSetup(false), null, 'no new code while there is an admin');
+
+    // Nothing is open before the authenticator app is connected
+    for (const path of ['dashboard', 'users', 'games', 'log', 'security']) assert.equal((await call(`admin/${path}`)).code, 403, path);
+    assert.equal((await call('admin/2fa/enable', { code: '123456' })).code, 409);
+    app = await call('admin/2fa/start', {});
+    assert.equal((await call('admin/2fa/enable', { code: totp.codeAt(app.secret, totp.currentStep() + 5) })).code, 400);
+    assert.equal((await call('admin/dashboard')).code, 403);
+    app.codes = (await call('admin/2fa/enable', { code: totp.codeAt(app.secret, totp.currentStep()) })).codes;
+    assert.equal(new Set(app.codes).size, 10);
 });
 test.after(() => t.stop());
 
@@ -46,11 +65,11 @@ test('only an admin gets in, a player session does not count', async () => {
 test('login, logout and expired sessions', async () => {
     assert.equal((await call('admin/login', { username: 'boss', password: 'wrong' }, null)).code, 401);
     assert.equal((await call('admin/login', { username: 'nobody', password: PASSWORD }, null)).code, 401);
-    const { cookie } = await call('admin/login', { username: 'BOSS', password: PASSWORD }, null);
+    const { cookie } = await call('admin/login', { username: 'BOSS', password: PASSWORD, code: await freshCode() }, null);
     assert.equal((await call('admin/dashboard', null, cookie)).code, 200);
     await call('admin/logout', {}, cookie);
     assert.equal((await call('admin/dashboard', null, cookie)).code, 401);
-    const again = (await call('admin/login', { username: 'boss', password: PASSWORD }, null)).cookie;
+    const again = (await call('admin/login', { username: 'boss', password: PASSWORD, code: await freshCode() }, null)).cookie;
     await t.db.query("UPDATE admin_sessions SET expires_at = now() - interval '1 second' WHERE token_hash = $1",
         [crypto.createHash('sha256').update(again.split('=')[1]).digest('hex')]);
     assert.equal((await call('admin/dashboard', null, again)).code, 401);
@@ -162,10 +181,94 @@ test('long lists come in pages without gaps', async () => {
     assert.equal(new Set(seen).size, 120);
 });
 
+test('codes of the app follow the RFC, and the QR code has the right shape', () => {
+    const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // the example of RFC 6238
+    assert.deepEqual([59, 1111111109, 1234567890, 20000000000].map(s => totp.codeAt(secret, Math.floor(s / 30))), ['287082', '081804', '005924', '353130']);
+    assert.equal(totp.findStep(secret, '287082', 59000 + 30000), 1);
+    assert.equal(totp.findStep(secret, '287082', 59000 + 61000), null);
+    assert.match(totp.newSecret(), /^[A-Z2-7]{32}$/);
+    // Compared bit by bit with another QR library when it was written; this is one of those codes
+    const qr = qrCode(totp.uri(secret, 'boss'));
+    assert.deepEqual([qr.length, qr[0].length], [41, 41]);
+    assert.equal(crypto.createHash('sha256').update(qr.join('')).digest('hex').slice(0, 16), 'ac62beed36415d59');
+    assert.throws(() => qrCode('x'.repeat(135)));
+});
+
+test('another phone needs a code of the old one, and replaces it', async () => {
+    await t.db.query('UPDATE admins SET totp_last = 0');
+    assert.equal((await call('admin/2fa/start', {})).code, 403);
+    const next = await call('admin/2fa/start', { code: app.codes[1] });
+    assert.equal((await call('admin/dashboard')).code, 200, 'the old app counts until the new one is confirmed');
+    const { codes } = await call('admin/2fa/enable', { code: totp.codeAt(next.secret, totp.currentStep()) });
+    assert.equal((await call('admin/security')).backupCodes, 10);
+    assert.equal((await call('admin/2fa/start', { code: app.codes[2] })).code, 403, 'old backup codes are gone');
+    app = { ...next, codes };
+});
+
+test('login needs the app: a code works once, backup codes too, and guessing is stopped', async () => {
+    const login = code => call('admin/login', { username: 'boss', password: PASSWORD, ...(code && { code }) }, null);
+    const asked = await login();
+    assert.deepEqual([asked.code, asked.needsCode, asked.cookie], [200, true, null]);
+    assert.equal((await call('admin/login', { username: 'boss', password: 'wrong', code: await freshCode() }, null)).code, 401);
+
+    const code = await freshCode();
+    const both = await Promise.all([login(code), login(code)]);
+    assert.deepEqual(both.map(r => r.code).sort(), [200, 403], 'the same code twice');
+    const [backup] = app.codes;
+    const shown = backup.match(/.{4}/g).join('-').toUpperCase();
+    assert.equal((await login(shown)).code, 200);
+    assert.equal((await login(shown)).code, 403);
+    assert.equal((await call('admin/security')).backupCodes, 9);
+
+    await login(await freshCode()); // starts counting again
+    for (let i = 0; i < 5; i++) assert.equal((await login('abc')).code, 403);
+    assert.equal((await login(await freshCode())).code, 429);
+    const actions = (await call('admin/log')).rows.map(r => r.action);
+    assert.ok(actions.includes('code_failed') && actions.includes('backup_code'));
+});
+
+test('a password reset: the code works once, only for its player, and ends every session', async () => {
+    const [p, other] = [await t.player(), await t.player()];
+    const [id, otherId] = [await pid(p), await pid(other)];
+    const make = async () => (await call(`admin/users/${id}/reset-code`, { reason: 'Asked by email' })).code2;
+    const reset = (code, playerId = id, password = 'brand new pass') => call('reset-password', { playerId, code, password }, null);
+    assert.equal((await call(`admin/users/${id}/reset-code`, { reason: '' })).code, 400);
+    const old = await make();
+    const code = await make();
+    assert.notEqual(old, code);
+    assert.equal((await reset(old)).code, 400, 'only the newest code');
+    assert.equal((await reset(code, otherId)).code, 400);
+    assert.equal((await reset(code, id, 'short')).code, 400);
+
+    const closed = new Promise(resolve => p.ws.on('close', resolve));
+    const answers = await Promise.all([reset(code), reset(code.toUpperCase(), id.toLowerCase())]);
+    assert.deepEqual(answers.map(a => a.code).sort(), [200, 400]);
+    assert.equal(await closed, 4004);
+    assert.equal((await call('me', null, p.cookie)).code, 401);
+    assert.equal((await call('me', null, answers.find(a => a.code === 200).cookie)).user.playerId, id);
+    assert.equal((await call('login', { identifier: id, password: 'brand new pass' }, null)).code, 200);
+    assert.equal((await call('me', null, other.cookie)).code, 200);
+
+    const late = await make();
+    await t.db.query("UPDATE password_resets SET expires_at = now() - interval '1 second'");
+    assert.equal((await reset(late)).code, 400);
+    const blocked = await make();
+    await call(`admin/users/${id}/status`, { blocked: true, reason: 'Testing' });
+    assert.equal((await reset(blocked)).code, 400);
+    assert.equal((await call(`admin/users/${id}/reset-code`, { reason: 'Testing' })).code, 409);
+    const log = (await call('admin/log')).rows;
+    assert.ok(log.some(r => r.action === 'reset_used' && r.playerId === id));
+    assert.ok(!JSON.stringify(log).includes(code));
+    t.quit(other);
+});
+
 test('a new setup code replaces a forgotten password and ends old sessions', async () => {
     const code = await t.app.locals.openAdminSetup(true);
     const changed = await call('admin/setup', { code, username: 'boss', password: `${PASSWORD}-new` }, null);
     assert.equal(changed.code, 200);
     assert.equal((await call('admin/dashboard')).code, 401);
-    assert.equal((await call('admin/dashboard', null, changed.cookie)).code, 200);
+    assert.equal((await call('admin/dashboard', null, changed.cookie)).code, 403, 'the app has to be connected again');
+    const { secret } = await call('admin/2fa/start', {}, changed.cookie);
+    assert.equal(Number((await t.db.query('SELECT count(*) AS n FROM admin_backup_codes')).rows[0].n), 0);
+    assert.equal((await call('admin/2fa/enable', { code: totp.codeAt(secret, totp.currentStep()) }, changed.cookie)).code, 200, 'also right after too many wrong codes');
 });

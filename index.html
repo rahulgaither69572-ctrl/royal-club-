@@ -1263,7 +1263,15 @@
                 <div class="auth-field"><label for="login-identifier">Player ID, mobile, email ya username</label><input type="text" id="login-identifier" autocomplete="username" placeholder="RC-482910" required></div>
                 <div class="auth-field"><label for="login-password">Password</label><input type="password" id="login-password" autocomplete="current-password" required></div>
                 <button type="submit" class="btn-promo-action auth-submit-btn">Log in</button>
+                <button type="button" class="btn-guest-link" onclick="switchAuthTab('reset')">Password bhool gaye?</button>
                 <button type="button" class="btn-guest-link" onclick="handleGuestContinue()">Continue as guest</button>
+            </form>
+            <form id="form-reset" class="auth-form" style="display: none;" onsubmit="handleResetSubmit(event)">
+                <p class="modal-text">Support se reset code lein, phir yahan naya password banayein. Code 30 minute chalta hai.</p>
+                <div class="auth-field"><label for="reset-playerid">Player ID</label><input type="text" id="reset-playerid" autocomplete="username" placeholder="RC-482910" required></div>
+                <div class="auth-field"><label for="reset-code">Reset code</label><input type="text" id="reset-code" autocomplete="off" spellcheck="false" required></div>
+                <div class="auth-field"><label for="reset-password">Naya password</label><input type="password" id="reset-password" autocomplete="new-password" placeholder="Kam se kam 8 characters" required minlength="8" maxlength="128"></div>
+                <button type="submit" class="btn-promo-action auth-submit-btn">Password badlein</button>
             </form>
         </div>
     </div>
