@@ -1,6 +1,5 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const WebSocket = require('ws');
 const { evaluateHand } = require('../server/teenPatti');
 const t = require('./support');
 const { player, seat, quit, checkBooks, cards, wait, table } = t;
@@ -185,17 +184,21 @@ test('joining needs enough chips, one seat per player, and different boots stay 
 
 test('connections without a login or from another site are refused', async () => {
     const p = await player();
-    const attempt = options => new Promise(resolve => {
-        const ws = new WebSocket(`ws://${t.base}/ws/teen_patti`, options);
-        ws.on('open', () => { ws.close(); resolve('open'); });
-        ws.on('error', err => resolve(err.message));
+    const attempt = (headers, game = 'teen_patti') => new Promise(resolve => {
+        const socket = t.connect(game, headers);
+        const done = result => { socket.close(); resolve(result); };
+        socket.on('connect', () => done('open'));
+        socket.on('connect_error', err => done(err.message));
     });
-    assert.match(await attempt({ origin: `http://${t.base}` }), /401/);
-    assert.match(await attempt({ origin: 'http://evil.example', headers: { Cookie: p.cookie } }), /403/);
-    assert.match(await attempt({ headers: { Cookie: p.cookie } }), /403/);
+    const Origin = `http://${t.base}`;
+    assert.equal(await attempt({ Origin }), 'login');
+    assert.equal(await attempt({ Origin, Cookie: p.cookie }, 'constructor'), 'game');
+    assert.equal(await attempt({ Origin: 'http://evil.example', Cookie: p.cookie }), 'websocket error');
+    assert.equal(await attempt({ Cookie: p.cookie }), 'websocket error');
+    assert.equal(p.ws.connected, true);
     p.ws.send('not json');
-    p.ws.send('null');
-    p.ws.send('{"type":"action"}');
+    p.ws.send(null);
+    p.ws.send({ type: 'action' });
     assert.match(await p.error(), /join/);
     quit(p);
 });

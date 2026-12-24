@@ -3,8 +3,10 @@
   "version": "1.0.0",
   "description": "Royal Gaming Club - Rummy, 3 Patti, Dragon vs Tiger, Andar Bahar & Color Prediction",
   "scripts": {
-    "start": "node --env-file-if-exists=.env server/index.js",
-    "dev": "node --watch --env-file-if-exists=.env server/index.js",
+    "build": "tsc -p api",
+    "start": "npm run build && node --env-file-if-exists=.env api/dist/main.js",
+    "dev": "npm run build && node --watch --env-file-if-exists=.env api/dist/main.js",
+    "pretest": "npm run build",
     "test": "node --test \"test/*.test.js\""
   },
   "keywords": [
@@ -24,8 +26,22 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/platform-express": "^12.7.6",
+    "@nestjs/platform-socket.io": "^12.7.6",
+    "@nestjs/websockets": "^12.7.6",
     "express": "^5.3.0",
+    "ioredis": "^6.2.0",
     "pg": "^8.23.1",
-    "ws": "^8.23.4"
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "socket.io-client": "^4.8.4",
+    "typescript": "^7.1.2"
   }
 }

@@ -1,13 +1,13 @@
 // Chips that are given away: one daily spin, and free chips up to a daily limit. A day starts at 00:00 UTC.
 const crypto = require('crypto');
 const { REWARDS } = require('../games/rewardRules');
-const { ApiError, isUuid } = require('./http');
+const { ApiError } = require('./http');
 
 const TODAY = "(now() AT TIME ZONE 'UTC')::date";
 
 const drawSlice = () => crypto.randomInt(REWARDS.SPIN.length);
 
-function addRewards(api, db, bank, requireUser) {
+function createRewards(db, bank) {
     const spinOf = async (tx, userId) => (await tx.query(`SELECT id, slice FROM daily_spins WHERE user_id = $1 AND day = ${TODAY}`, [userId])).rows[0];
     const chipsLeft = async (tx, userId) => {
         const { rows } = await tx.query(
@@ -21,40 +21,32 @@ function addRewards(api, db, bank, requireUser) {
         return fn(tx, Number(user.balance));
     });
 
-    api.get('/rewards', requireUser, async (req, res) => {
-        res.json({ spun: !!await spinOf(db, req.user.id), chipsLeft: await chipsLeft(db, req.user.id) });
-    });
+    return {
+        state: async userId => ({ spun: !!await spinOf(db, userId), chipsLeft: await chipsLeft(db, userId) }),
 
-    api.post('/rewards/spin', requireUser, async (req, res) => {
-        const { id } = req.body || {};
-        if (!isUuid(id)) throw new ApiError(400, 'Galat request.');
-        res.json(await locked(req.user.id, async (tx, balance) => {
-            const earlier = await spinOf(tx, req.user.id);
+        spin: (userId, id) => locked(userId, async (tx, balance) => {
+            const earlier = await spinOf(tx, userId);
             // The same request sent again gets the same answer
             if (earlier && earlier.id !== id) throw new ApiError(409, 'Aaj ka spin ho chuka hai. Kal phir aayein.');
             const slice = earlier ? earlier.slice : drawSlice();
             const prize = REWARDS.SPIN[slice];
             if (!earlier) {
-                await tx.query(`INSERT INTO daily_spins (user_id, day, id, slice, prize) VALUES ($1, ${TODAY}, $2, $3, $4)`, [req.user.id, id, slice, prize]);
-                if (prize > 0) balance = await bank.move(tx, req.user.id, prize, 'daily_spin', null, 0, id);
+                await tx.query(`INSERT INTO daily_spins (user_id, day, id, slice, prize) VALUES ($1, ${TODAY}, $2, $3, $4)`, [userId, id, slice, prize]);
+                if (prize > 0) balance = await bank.move(tx, userId, prize, 'daily_spin', null, 0, id);
             }
             return { slice, prize, balance };
-        }));
-    });
+        }),
 
-    api.post('/rewards/chips', requireUser, async (req, res) => {
-        const { id, amount } = req.body || {};
-        if (!isUuid(id) || !REWARDS.CHIPS.includes(amount)) throw new ApiError(400, 'Galat request.');
-        res.json(await locked(req.user.id, async (tx, balance) => {
-            const seen = await tx.query('SELECT 1 FROM ledger WHERE user_id = $1 AND request_id = $2', [req.user.id, id]);
-            const left = await chipsLeft(tx, req.user.id);
+        chips: (userId, id, amount) => locked(userId, async (tx, balance) => {
+            const seen = await tx.query('SELECT 1 FROM ledger WHERE user_id = $1 AND request_id = $2', [userId, id]);
+            const left = await chipsLeft(tx, userId);
             if (seen.rows.length) return { balance, chipsLeft: left };
             if (amount > left) {
                 throw new ApiError(409, left ? `Aaj sirf ₹${left.toLocaleString('en-IN')} aur le sakte hain.` : 'Aaj ke free chips le chuke hain. Kal phir aayein.');
             }
-            return { balance: await bank.move(tx, req.user.id, amount, 'free_chips', null, 0, id), chipsLeft: left - amount };
-        }));
-    });
+            return { balance: await bank.move(tx, userId, amount, 'free_chips', null, 0, id), chipsLeft: left - amount };
+        })
+    };
 }
 
-module.exports = { addRewards, drawSlice };
+module.exports = { createRewards, drawSlice };

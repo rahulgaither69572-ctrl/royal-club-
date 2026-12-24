@@ -37,45 +37,45 @@ class TableClient {
 
     // ---------- Connection ----------
     connect() {
-        const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/${this.path}`);
+        // Reconnecting is done here, because after some reasons it must not happen
+        const socket = window.io({ transports: ['websocket'], reconnection: false, forceNew: true, auth: { game: this.path } });
         this.socket = socket;
         const { playerId } = window.authSystem.currentUser;
-        socket.onmessage = e => {
-            const message = JSON.parse(e.data);
+        let reason = '';
+        socket.on('message', message => {
             if (this.closed) return this.finishLeaving(message, playerId);
             this.connected = true;
             this.retryDelay = 1000;
             this.receive(message);
-        };
-        socket.onclose = e => {
+        });
+        socket.on('closed', why => { reason = why; });
+        const lost = () => {
+            socket.close();
             this.connected = false;
             this.waiting = false;
             if (this.closed) return;
-            if (e.code === 4001) {
+            const final = {
+                elsewhere: 'Game doosri window mein khul gaya hai. Yahan khelne ke liye page refresh karein.',
+                blocked: 'Yeh account block hai. Support se baat karein.',
+                password: 'Is account ka password badla gaya hai. Page refresh karke dobara login karein.'
+            }[reason];
+            if (final) {
                 this.table = null;
-                this.render('Game doosri window mein khul gaya hai. Yahan khelne ke liye page refresh karein.');
-                return;
-            }
-            if (e.code === 4003) {
-                this.table = null;
-                this.render('Yeh account block hai. Support se baat karein.');
-                return;
-            }
-            if (e.code === 4004) {
-                this.table = null;
-                this.render('Is account ka password badla gaya hai. Page refresh karke dobara login karein.');
+                this.render(final);
                 return;
             }
             this.render('Server se connection toot gaya. Dobara jod rahe hain...');
             this.retry = setTimeout(() => this.connect(), this.retryDelay);
             this.retryDelay = Math.min(this.retryDelay * 2, 10000);
         };
+        socket.on('disconnect', lost);
+        socket.on('connect_error', lost);
     }
 
     send(message) {
         if (!this.connected || this.waiting) return;
         this.waiting = true;
-        this.socket.send(JSON.stringify(message));
+        this.socket.send(message);
         this.renderButtons();
     }
 
@@ -186,13 +186,13 @@ class TableClient {
         clearTimeout(this.retry);
         const { socket } = this;
         if (!socket) return;
-        if (!this.table || socket.readyState !== WebSocket.OPEN) {
+        if (!this.table || !socket.connected) {
             socket.close();
             return;
         }
         this.recordHand(true);
         // Stay connected until the server confirms, because it may give chips back
-        socket.send('{"type":"leave"}');
+        socket.send({ type: 'leave' });
         setTimeout(() => socket.close(), 10000);
     }
 

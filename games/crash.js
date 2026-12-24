@@ -28,7 +28,7 @@ class CrashGame extends LiveClient {
     send(message) {
         if (!this.connected) return;
         this.panels[message.slot].busy = true;
-        this.socket.send(JSON.stringify(message));
+        this.socket.send(message);
         this.renderButtons();
     }
 

@@ -2,7 +2,7 @@
 
 A browser-based gaming lobby with 24 card, crash, lottery and arcade games. Everything runs on free test chips: there are no payments and no withdrawals.
 
-The pages are plain HTML, CSS and JavaScript with no build step. The server is Node.js (Express) with PostgreSQL.
+The pages are plain HTML, CSS and JavaScript with no build step. The server is Node.js with NestJS (TypeScript), Socket.IO and PostgreSQL, and optionally Redis.
 
 ## Games
 
@@ -24,7 +24,7 @@ npm install
 npm start
 ```
 
-Then open http://localhost:3000. `npm run dev` restarts the server when its code changes, and `npm test` runs the tests.
+Then open http://localhost:3000. `npm start` first compiles `api/src` to `api/dist`. `npm run dev` restarts the server when its code changes (after a change in `api/src`, run `npm run build`), and `npm test` runs the tests.
 
 You do not need to install a database on your own computer. Without `DATABASE_URL` the server uses PGlite, a PostgreSQL that runs inside Node, and saves to `.data/pg`. Stop the server and delete that folder to start again with no accounts. To use a PostgreSQL server, copy `.env.example` to `.env` and set `DATABASE_URL`; the tables are created on the first start.
 
@@ -39,9 +39,16 @@ js/fairness.js           Seeded RNG, round verification, bet history
 js/lobby.js              Game catalogue, artwork, filter and search
 js/sound.js              Sound effects (Web Audio)
 games/*.js               One file per game or game family
-server/index.js          Starts the server
-server/app.js            API routes, rate limits and public files
-server/realtime.js       WebSocket connections and finding a table
+api/src/main.ts          Starts the server
+api/src/server.ts        Puts the NestJS modules together, headers and public files
+api/src/domain.ts        The only door from the API to server/ and games/, with types
+api/src/auth/            Register, login, password reset
+api/src/games/           Games played by request, and their seeds
+api/src/rewards/         Daily spin and free chips
+api/src/admin/           Admin API: accounts, players, history, reports, games, log
+api/src/realtime/        Socket.IO connections
+api/src/common/          Shared parts, errors, and login limits (Redis or memory)
+server/realtime.js       Who is connected to which game, and finding a table
 server/table.js          Shared by all tables: seats, timers, starting hands, payouts
 server/teenPatti.js      3 Patti rules, cards and turns
 server/rummy.js          Rummy rules, cards and turns
@@ -71,12 +78,11 @@ server/settings.js       Open or closed, and the largest bet, for each game
 js/gameStatus.js         Shows closed games in the lobby
 games/rummyHand.js       Judges Rummy hands; used by the server and the browser
 js/tableClient.js        Shared by the table screens: connection, joining, countdown
-server/admin.js          Admin API: players, chips, history, games, log
 admin/                   Admin panel page, served at /admin/
 server/reports.js        Reports and CSV files for admins
 server/totp.js           Codes of authenticator apps
 server/qr.js             Draws the QR code for connecting one
-server/http.js           Errors and rate limits shared by both APIs
+server/http.js           Checks and errors of requests
 server/bank.js           Moves chips between players and hands
 server/sessions.js       Finds the player behind a session cookie
 server/db.js             PostgreSQL or PGlite connection
@@ -194,4 +200,6 @@ Seats, reconnects, refunds and the one-server limit work as in 3 Patti. The diff
 
 ## Deploy
 
-Run it on a host that keeps a Node.js process running, behind HTTPS, with `NODE_ENV=production`, `DATABASE_URL` and `TRUST_PROXY` set (see `.env.example`). A static host such as the current Vercel setup (`vercel.json`) shows the lobby and the two free games, but login and all other games do not work there. A proxy such as nginx must pass on WebSocket upgrades for `/ws/` and the original `Host` header.
+Run it on a host that keeps a Node.js process running, behind HTTPS, with `NODE_ENV=production`, `DATABASE_URL` and `TRUST_PROXY` set (see `.env.example`). A static host such as the current Vercel setup (`vercel.json`) shows the lobby and the two free games, but login and all other games do not work there. A proxy such as nginx must pass on WebSocket upgrades for `/socket.io/` and the original `Host` header.
+
+Run exactly one copy of the server. Tables, live rounds and game settings are in its memory, and at the start it refunds every open hand, including those of another copy. Redis does not change this: it only holds the login limits.

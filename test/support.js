@@ -1,27 +1,23 @@
 // Shared by the table tests: a server with an in-memory database, and players that connect to it
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
-const http = require('http');
-const WebSocket = require('ws');
+const { io } = require('socket.io-client');
 const { openDb } = require('../server/db');
-const { createApp } = require('../server/app');
-const { createRealtime } = require('../server/realtime');
+const { createServer } = require('../api/dist/server'); // npm run build makes it from api/src
 const totp = require('../server/totp');
 
 const NAMES = { A: 14, K: 13, Q: 12, J: 11 };
 const cards = text => text.split(' ').map(c => ({ suit: c.slice(-1), name: c.slice(0, -1), rank: NAMES[c.slice(0, -1)] || Number(c.slice(0, -1)) }));
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-let db, app, server, realtime, base;
+let db, app, realtime, openAdminSetup, base;
 const table = { nextDeck: null, crash: null, aviator: null, cards: null, lottery: null }; // hands in dealing order, or null for a random shuffle
 
-async function start(timing) {
+async function start(timing, options) {
     db = await openDb({ memory: true });
-    app = createApp(db, { secureCookies: false });
-    server = http.createServer(app);
-    realtime = app.locals.realtime = createRealtime(server, db, { settings: app.locals.settings, timing, decks: { teen_patti: nextDeckOrShuffle, rummy: rummyDeck, crash: () => table.crash, aviator: () => table.aviator, dragon_tiger: () => table.cards, color_30: () => table.lottery } });
-    await new Promise(resolve => server.listen(0, resolve));
-    base = `localhost:${server.address().port}`;
+    ({ app, realtime, openAdminSetup } = await createServer(db, { secureCookies: false, ...options, timing, decks: { teen_patti: nextDeckOrShuffle, rummy: rummyDeck, crash: () => table.crash, aviator: () => table.aviator, dragon_tiger: () => table.cards, color_30: () => table.lottery } }));
+    await app.listen(0);
+    base = `localhost:${app.getHttpServer().address().port}`;
 }
 
 function nextDeckOrShuffle() {
@@ -56,6 +52,8 @@ function rummyDeck() {
     return [...deck, ...wanted.reverse()];
 }
 
+const connect = (game, headers) => io(`http://${base}`, { transports: ['websocket'], reconnection: false, forceNew: true, auth: { game }, extraHeaders: headers });
+
 let n = 0;
 const everyone = [];
 async function player(balance = 100000, game = 'teen_patti') {
@@ -69,19 +67,18 @@ async function player(balance = 100000, game = 'teen_patti') {
     await db.query("INSERT INTO sessions VALUES ($1, $2, now() + interval '1 hour')", [crypto.createHash('sha256').update(token).digest('hex'), id]);
     const p = { id, name: `player_${n}`, cookie: `rc_session=${token}`, state: null, messages: [] };
     p.connect = (at = game) => new Promise((resolve, reject) => {
-        p.ws = new WebSocket(`ws://${base}/ws/${at}`, { headers: { Cookie: p.cookie }, origin: `http://${base}` });
-        p.ws.on('message', data => {
-            const m = JSON.parse(data);
+        p.ws = connect(at, { Cookie: p.cookie, Origin: `http://${base}` });
+        p.ws.on('message', m => {
             p.messages.push(m);
             if (m.type === 'state') { p.state = m; p.stateAt = Date.now(); }
             if (m.type === 'left') p.state = null;
             if (p.onMessage) p.onMessage(m);
         });
-        p.ws.on('open', resolve);
-        p.ws.on('error', reject);
+        p.ws.on('connect', resolve);
+        p.ws.on('connect_error', reject);
     });
     p.timeLeft = () => p.state.msLeft - (Date.now() - p.stateAt); // msLeft is from when the state was sent
-    p.send = m => p.ws.send(JSON.stringify(m));
+    p.send = m => p.ws.send(m);
     p.act = action => p.send({ type: 'action', action, turn: p.state.options?.turn, cost: p.state.options?.[action] });
     p.until = async (check, ms = 5000) => {
         const end = Date.now() + ms;
@@ -114,9 +111,12 @@ async function seat(boot, ...players) {
     for (const p of players) await p.until(s => ['betting', 'playing'].includes(s.phase));
     assert.ok(players.every(p => p.state.players.find(x => x.you).inHand), 'the hand started before everyone sat down');
 }
+// Like the screens, a seated player stays connected until the server confirms. Socket.IO drops what is sent right before closing
 const quit = (...players) => players.forEach(p => {
-    if (p.ws.readyState === WebSocket.OPEN) p.send({ type: 'leave' });
-    p.ws.close();
+    const { ws } = p;
+    if (!ws.connected || !p.state) return ws.close();
+    ws.on('message', m => { if (m.type === 'left') ws.close(); });
+    p.send({ type: 'leave' });
 });
 const checkLedger = async () => {
     const { rows } = await db.query('SELECT u.id FROM users u JOIN ledger l ON l.user_id = u.id GROUP BY u.id HAVING sum(l.amount) <> u.balance');
@@ -135,7 +135,7 @@ async function makeAdmin(username, password) {
         assert.equal(res.status, 200, path);
         return { ...await res.json(), cookie: res.headers.get('set-cookie')?.split(';')[0] };
     };
-    const { cookie } = await post('setup', { code: await app.locals.openAdminSetup(true), username, password });
+    const { cookie } = await post('setup', { code: await openAdminSetup(true), username, password });
     const { secret } = await post('2fa/start', {}, cookie);
     const { codes } = await post('2fa/enable', { code: totp.codeAt(secret, totp.currentStep()) }, cookie);
     return { cookie, secret, codes };
@@ -151,11 +151,11 @@ async function tablesEmpty() {
 
 async function stop() {
     await realtime.close();
-    server.close();
+    await app.close();
     await db.close();
 }
 
 module.exports = {
-    start, stop, tablesEmpty, makeAdmin, player, seat, quit, checkBooks, checkLedger, cards, wait, table,
-    get db() { return db; }, get app() { return app; }, get base() { return base; }, get realtime() { return realtime; }
+    start, stop, connect, tablesEmpty, makeAdmin, player, seat, quit, checkBooks, checkLedger, cards, wait, table,
+    get db() { return db; }, get openAdminSetup() { return openAdminSetup; }, get base() { return base; }, get realtime() { return realtime; }
 };

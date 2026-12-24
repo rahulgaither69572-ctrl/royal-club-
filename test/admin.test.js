@@ -27,7 +27,7 @@ const logCount = async () => Number((await t.db.query('SELECT count(*) AS n FROM
 
 test.before(async () => {
     await t.start({ start: 250, show: 200, crash: { bet: 400, end: 150, spread: 20 } });
-    const code = await t.app.locals.openAdminSetup(false);
+    const code = await t.openAdminSetup(false);
     const username = 'Boss';
     assert.equal((await call('admin/setup', { code: 'wrong', username, password: PASSWORD }, null)).code, 403);
     assert.equal((await call('admin/setup', { code, username, password: 'short' }, null)).code, 400);
@@ -37,7 +37,7 @@ test.before(async () => {
     assert.equal(made.needs2fa, true);
     admin = made.cookie;
     assert.equal((await call('admin/setup', { code, username: 'second', password: PASSWORD }, null)).code, 403, 'the code works once');
-    assert.equal(await t.app.locals.openAdminSetup(false), null, 'no new code while there is an admin');
+    assert.equal(await t.openAdminSetup(false), null, 'no new code while there is an admin');
 
     // Nothing is open before the authenticator app is connected
     for (const path of ['dashboard', 'users', 'games', 'log', 'security']) assert.equal((await call(`admin/${path}`)).code, 403, path);
@@ -120,9 +120,9 @@ test('blocking during a hand folds it; no cards leak while it runs, and the fini
     assert.equal((await call(`admin/hands/${open.id}`)).detail, null);
     assert.equal((await call(`admin/users/${idA}/chips`, { id: crypto.randomUUID(), amount: -10, reason: 'mid hand' })).code, 409);
 
-    const closed = new Promise(resolve => a.ws.on('close', resolve));
+    const closed = new Promise(resolve => a.ws.on('closed', resolve));
     assert.equal((await call(`admin/users/${idA}/status`, { blocked: true, reason: 'Cheating' })).status, 'blocked');
-    assert.equal(await closed, 4003);
+    assert.equal(await closed, 'blocked');
     assert.equal((await call('me', null, a.cookie)).code, 401);
     await assert.rejects(a.connect());
     await b.until(s => s.balance === 100100);
@@ -240,10 +240,10 @@ test('a password reset: the code works once, only for its player, and ends every
     assert.equal((await reset(code, otherId)).code, 400);
     assert.equal((await reset(code, id, 'short')).code, 400);
 
-    const closed = new Promise(resolve => p.ws.on('close', resolve));
+    const closed = new Promise(resolve => p.ws.on('closed', resolve));
     const answers = await Promise.all([reset(code), reset(code.toUpperCase(), id.toLowerCase())]);
     assert.deepEqual(answers.map(a => a.code).sort(), [200, 400]);
-    assert.equal(await closed, 4004);
+    assert.equal(await closed, 'password');
     assert.equal((await call('me', null, p.cookie)).code, 401);
     assert.equal((await call('me', null, answers.find(a => a.code === 200).cookie)).user.playerId, id);
     assert.equal((await call('login', { identifier: id, password: 'brand new pass' }, null)).code, 200);
@@ -263,7 +263,7 @@ test('a password reset: the code works once, only for its player, and ends every
 });
 
 test('a new setup code replaces a forgotten password and ends old sessions', async () => {
-    const code = await t.app.locals.openAdminSetup(true);
+    const code = await t.openAdminSetup(true);
     const changed = await call('admin/setup', { code, username: 'boss', password: `${PASSWORD}-new` }, null);
     assert.equal(changed.code, 200);
     assert.equal((await call('admin/dashboard')).code, 401);

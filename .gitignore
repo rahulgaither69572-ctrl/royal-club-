@@ -25,5 +25,8 @@ Desktop.ini
 
 push_to_github.bat
 
+# Compiled from api/src
+api/dist/
+
 # Local database
 .data/

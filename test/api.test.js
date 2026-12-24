@@ -2,21 +2,20 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
 const { openDb } = require('../server/db');
-const { createApp } = require('../server/app');
+const { createServer } = require('../api/dist/server');
 const { drawSlice } = require('../server/rewards');
 const { REWARDS } = require('../games/rewardRules');
 
-let db, server, base;
+let db, app, base;
 
 test.before(async () => {
     db = await openDb({ memory: true });
-    server = createApp(db, { secureCookies: false }).listen(0);
-    await new Promise(resolve => server.once('listening', resolve));
-    base = `http://localhost:${server.address().port}`;
+    ({ app } = await createServer(db, { secureCookies: false }));
+    await app.listen(0);
+    base = `http://localhost:${app.getHttpServer().address().port}`;
 });
 test.after(async () => {
-    server.close();
-    server.closeAllConnections();
+    await app.close();
     await db.close();
 });
 

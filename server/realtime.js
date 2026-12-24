@@ -1,5 +1,4 @@
-// WebSocket connections and finding a table
-const { WebSocketServer } = require('ws');
+// Which player is connected to which game, and finding a table. The Socket.IO part is api/src/realtime/realtime.module.ts
 const { createBank } = require('./bank');
 const { findUser } = require('./sessions');
 const { GameError, chips } = require('./table');
@@ -19,17 +18,16 @@ const GAMES = {
 };
 const MAX_MESSAGES = 30; // per connection in 5 seconds
 
-function createRealtime(server, db, { timing, decks = {}, settings = createSettings(db) } = {}) {
+function createRealtime(db, { timing, decks = {}, settings = createSettings(db) } = {}) {
     const bank = createBank(db);
-    const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
-    const clients = new Map();  // user id -> socket
+    const clients = new Map();  // user id -> connection
     const seatedAt = new Map(); // user id -> table
     const tables = new Set();
     let closing = false;
 
     const send = (userId, message) => {
-        const ws = clients.get(userId);
-        if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(message));
+        const connection = clients.get(userId);
+        if (connection) connection.send(message);
     };
 
     // Games with one live round for everybody (liveRounds.js)
@@ -83,83 +81,47 @@ function createRealtime(server, db, { timing, decks = {}, settings = createSetti
         }
     }
 
-    wss.on('connection', async (ws, user) => {
-        const previous = clients.get(user.id);
-        clients.set(user.id, ws);
-        if (previous) previous.close(4001, 'opened elsewhere');
-        stopWatching(user.id); // the player may have opened another game
+    return {
+        hasGame: game => Object.hasOwn(GAMES, game) || Object.hasOwn(live, game),
+        // A connection is { game, send(message), close(reason) }. A player has one: a new one replaces the old
+        async connect(user, connection) {
+            if (closing) return connection.close('stopping');
+            const previous = clients.get(user.id);
+            clients.set(user.id, connection);
+            if (previous) previous.close('elsewhere');
+            stopWatching(user.id); // the player may have opened another game
 
-        ws.alive = true;
-        ws.on('pong', () => { ws.alive = true; });
-        ws.on('error', () => {}); // 'close' follows
-
-        let count = 0;
-        let windowEnd = 0;
-        ws.on('message', async data => {
-            if (Date.now() > windowEnd) {
-                count = 0;
-                windowEnd = Date.now() + 5000;
+            // Take back a seat at this game. A seat at another game is given up, and one being left just now is waited for.
+            const { game } = connection;
+            const table = seatedAt.get(user.id);
+            if (table) {
+                await (table.game === game ? table.setOnline(user.id, true) : table.leave(user.id)).catch(() => {});
             }
-            if (++count > MAX_MESSAGES) return ws.close(1008, 'too many messages');
-            if (clients.get(user.id) !== ws) return;
+            if (clients.get(user.id) !== connection || seatedAt.has(user.id)) return;
+            if (live[game]) await live[game].connect(user);
+            else send(user.id, { type: 'ready' });
+        },
+        async message(user, connection, message) {
+            if (Date.now() > (connection.windowEnd || 0)) {
+                connection.count = 0;
+                connection.windowEnd = Date.now() + 5000;
+            }
+            if (++connection.count > MAX_MESSAGES) return connection.close('too many messages');
+            if (clients.get(user.id) !== connection || !message || typeof message !== 'object') return;
             try {
-                const message = JSON.parse(data);
-                if (message && typeof message === 'object') await handle(user, ws.game, message);
+                await handle(user, connection.game, message);
             } catch (err) {
-                if (err instanceof SyntaxError) return;
                 if (!(err instanceof GameError)) console.error('Message failed:', err);
                 send(user.id, { type: 'error', message: err instanceof GameError ? err.message : 'Server mein dikkat hai. Dobara try karein.' });
             }
-        });
-        ws.on('close', () => {
-            if (clients.get(user.id) !== ws) return; // replaced by a newer connection
+        },
+        disconnect(user, connection) {
+            if (clients.get(user.id) !== connection) return; // replaced by a newer connection
             clients.delete(user.id);
             stopWatching(user.id);
             const seated = seatedAt.get(user.id);
             if (seated) seated.setOnline(user.id, false).catch(() => {});
-        });
-
-        // Take back a seat at this game. A seat at another game is given up, and one being left just now is waited for.
-        const table = seatedAt.get(user.id);
-        if (table) {
-            await (table.game === ws.game ? table.setOnline(user.id, true) : table.leave(user.id)).catch(() => {});
-        }
-        if (clients.get(user.id) !== ws || seatedAt.has(user.id)) return;
-        if (live[ws.game]) live[ws.game].connect(user).catch(err => console.error('Live connection failed:', err));
-        else send(user.id, { type: 'ready' });
-    });
-
-    const refuse = (socket, status) => socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
-    server.on('upgrade', async (req, socket, head) => {
-        socket.on('error', () => {});
-        try {
-            const game = [...Object.keys(GAMES), ...Object.keys(live)].find(g => req.url === `/ws/${g}`);
-            if (closing || !game) return refuse(socket, '404 Not Found');
-            // Browsers always send Origin: another website must not play with this player's cookie
-            const origin = URL.parse(req.headers.origin);
-            if (!origin || origin.host !== req.headers.host) return refuse(socket, '403 Forbidden');
-            const user = await findUser(db, req.headers.cookie);
-            if (!user) return refuse(socket, '401 Unauthorized');
-            wss.handleUpgrade(req, socket, head, ws => {
-                ws.game = game;
-                wss.emit('connection', ws, { id: String(user.id), name: user.username });
-            });
-        } catch (err) {
-            console.error('Connection failed:', err);
-            refuse(socket, '500 Internal Server Error');
-        }
-    });
-
-    // Finds connections that died without saying so
-    const heartbeat = setInterval(() => {
-        wss.clients.forEach(ws => {
-            if (!ws.alive) return ws.terminate();
-            ws.alive = false;
-            ws.ping();
-        });
-    }, 15000);
-
-    return {
+        },
         // Tables, and live games with a round still running
         tableCount: () => tables.size + Object.values(live).filter(game => game.looping).length,
         // For the admin panel. No cards: an admin must not know more about a running hand than the players
@@ -169,25 +131,24 @@ function createRealtime(server, db, { timing, decks = {}, settings = createSetti
         }),
         // Disconnects a player who was blocked or whose password was reset. Their hand is folded, and open bets in live rounds are settled
         async kick(userId, reason = 'blocked') {
-            const ws = clients.get(userId);
+            const connection = clients.get(userId);
             clients.delete(userId);
-            if (ws) ws.close(reason === 'blocked' ? 4003 : 4004, reason);
+            if (connection) connection.close(reason);
             const table = seatedAt.get(userId);
             if (table) await table.leave(userId).catch(err => console.error('Could not remove a player:', err));
-            if (ws && live[ws.game]) await live[ws.game].leave({ id: userId }).catch(err => console.error('Could not remove a player:', err));
+            if (connection && live[connection.game]) await live[connection.game].leave({ id: userId }).catch(err => console.error('Could not remove a player:', err));
         },
         // Call once before players connect
         recover: () => bank.refundOpenHands(),
         // Stops all tables and gives back the bets of unfinished hands
         async close() {
             closing = true;
-            clearInterval(heartbeat);
             const running = [...Object.values(live).map(game => game.close()), ...[...tables].map(t => t.close())];
-            wss.clients.forEach(ws => ws.close(1001, 'server stopping'));
+            const connections = [...clients.values()];
             await Promise.all(running);
             tables.clear();
             await bank.refundOpenHands();
-            wss.clients.forEach(ws => ws.terminate());
+            connections.forEach(connection => connection.close('stopping'));
         }
     };
 }
