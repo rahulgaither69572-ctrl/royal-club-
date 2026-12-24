@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Royal Club",
+    "slug": "royal-club",
+    "scheme": "royalclub",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#101316",
+    "platforms": ["ios", "android"],
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.example.royalclub" },
+    "android": { "package": "com.example.royalclub" },
+    "plugins": ["expo-status-bar"]
+  }
+}

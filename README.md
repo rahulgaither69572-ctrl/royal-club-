@@ -41,6 +41,8 @@ web/lib/room.ts          Connection of a live game; useRoom.ts gives it to a com
 web/lib/useBets.ts       Bets of games played alone; useStepGame.ts adds rounds of several steps
 web/build.mjs            Builds web/out, only when something in web/ changed
 style.css                Styles of the lobby and the game screens
+mobile/                  Phone app in React Native (Expo): its own login, lobby, daily spin and profile
+mobile/src/Game.tsx      Shows a game page of the website inside the app
 js/sound.js              Sound effects (Web Audio)
 api/src/main.ts          Starts the server
 api/src/server.ts        Puts the NestJS modules together, headers and public files
@@ -87,6 +89,16 @@ test/                    API, admin, table, Coin Flip, Limbo, Gem Temple, Sky Bu
 ```
 
 To add a game: add a page in `web/app/play/`, its screen in `web/components/games/`, and an entry in `GAMES` and `GROUPS` (`web/lib/games.ts`).
+
+## Mobile app
+
+`mobile/` has its own packages and is not part of `npm install` in the main folder. To try it on a phone:
+
+1. Start the server with `npm start` in the main folder.
+2. In a second terminal: `cd mobile`, `npm install`, `npm start`.
+3. Install Expo Go on the phone, connect it to the same Wi-Fi as the computer, and scan the QR code. Windows may ask to allow Node.js on private networks; both port 3000 and port 8081 are needed.
+
+The app finds the server on the computer that Expo runs on. A published app needs `EXPO_PUBLIC_SERVER=https://<your domain>` when it is built, and your own ids in place of `com.example.royalclub` in `mobile/app.json`. Games run in a WebView with the app's login cookie, so a change to a game needs no new app. `npm run check` in `mobile/` checks types and package versions.
 
 ## Rules worth knowing
 
