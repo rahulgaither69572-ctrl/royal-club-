@@ -107,7 +107,6 @@ class TableClient {
             openModal('modal-auth');
             return;
         }
-        await window.authSystem.flush(); // results of other games first, so the server knows the balance
         this.send({ type: 'join', boot: this.boot });
     }
 

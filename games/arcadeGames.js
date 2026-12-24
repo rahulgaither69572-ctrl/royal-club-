@@ -1,7 +1,17 @@
-// Arcade & Target Shooting Games: Tappy Bird & Aim and Win (Forest Arrows / Vortex)
+// Free games: Tappy Bird and Aim & Win. They depend on the player's hand and run in the browser, so they never touch chips.
+// The best score is kept in this browser only.
+const bestScore = {
+    get: game => Number(localStorage.getItem(`gp_best_${game}`)) || 0,
+    // Returns true for a new best
+    add(game, score) {
+        if (score <= this.get(game)) return false;
+        localStorage.setItem(`gp_best_${game}`, score);
+        return true;
+    }
+};
+
 class TappyBirdGame {
     constructor() {
-        this.betAmount = 100;
         this.isPlaying = false;
         this.birdY = 150;
         this.velocity = 0;
@@ -34,25 +44,8 @@ class TappyBirdGame {
         this.updateButtons();
     }
 
-    setBet(amt) {
-        if (this.isPlaying) {
-            window.showToast("Cash out or finish flight first!", "warning");
-            return;
-        }
-        this.betAmount = amt;
-        this.updateButtons();
-    }
-
     startGame() {
         if (this.isPlaying) return;
-        if (window.appState.wallet < this.betAmount) {
-            window.showToast("Insufficient Balance! Recharge chips.", "error");
-            return;
-        }
-
-        window.appState.deductWallet(this.betAmount);
-        window.soundSystem.chip();
-
         this.isPlaying = true;
         this.waitingForFlap = true; // the bird hovers until the first flap
         this.birdY = 150;
@@ -76,34 +69,13 @@ class TappyBirdGame {
         window.soundSystem.tick();
     }
 
-    getMultiplier() {
-        if (this.passedCount === 0) return 1.00;
-        return +(1.00 + this.passedCount * 0.65).toFixed(2);
-    }
-
-    cashOut() {
-        if (!this.isPlaying || this.passedCount === 0) return;
-
-        const mult = this.getMultiplier();
-        const winAmount = Math.floor(this.betAmount * mult);
-        window.appState.addWallet(winAmount);
-        window.soundSystem.win();
-
-        window.fairnessEngine.recordBet('Tappy Bird', this.betAmount, mult, winAmount);
-        window.showToast(`Cashed out ₹${winAmount.toLocaleString()} at ${mult}x!`, 'success');
-        this.gameOver(false);
-    }
-
-    gameOver(crashed = true) {
+    gameOver() {
         this.isPlaying = false;
         cancelAnimationFrame(this.animFrame);
-        if (crashed) {
-            window.fairnessEngine.recordBet('Tappy Bird', this.betAmount, 0, 0);
-            window.soundSystem.lose();
-            window.showToast("💥 Bird crashed! Round ended.", "error");
-        }
+        const isBest = bestScore.add('tappy', this.passedCount);
+        window.soundSystem[isBest ? 'win' : 'lose']();
         this.updateButtons();
-        this.drawGame(crashed ? `Crashed after ${this.passedCount} gate${this.passedCount === 1 ? '' : 's'}` : `Landed at ${this.getMultiplier().toFixed(2)}x`);
+        this.drawGame(isBest ? `Naya best: ${this.passedCount}!` : `Score: ${this.passedCount}`);
     }
 
     // Fixed 60 steps per second, so speed does not depend on the display's refresh rate
@@ -125,7 +97,7 @@ class TappyBirdGame {
         this.birdY += this.velocity;
 
         if (this.birdY < 14 || this.birdY > 306) {
-            this.gameOver(true);
+            this.gameOver();
             return;
         }
 
@@ -135,14 +107,14 @@ class TappyBirdGame {
             if (!h.passed && h.x + 40 < 78) {
                 h.passed = true;
                 this.passedCount++;
-                window.soundSystem.win();
+                window.soundSystem.tick();
                 this.updateButtons();
             }
 
             // Bird circle at x=90, radius ~12; pipe x..(x+40)
             if (h.x < 102 && h.x + 40 > 78) {
                 if (this.birdY - 11 < h.gapY - 46 || this.birdY + 11 > h.gapY + 46) {
-                    this.gameOver(true);
+                    this.gameOver();
                     return;
                 }
             }
@@ -162,10 +134,10 @@ class TappyBirdGame {
     drawIdle() {
         if (!this.ctx) return;
         this.hurdles = [{ x: 250, gapY: 150 }];
-        this.drawGame('Press Start, then flap');
+        this.drawGame('Shuru karein, phir udaan bharein');
     }
 
-    drawGame(message = this.waitingForFlap ? 'Flap to take off' : '') {
+    drawGame(message = this.waitingForFlap ? 'Udne ke liye dabayein' : '') {
         if (!this.ctx) return;
         const ctx = this.ctx;
         const w = 400;
@@ -223,163 +195,102 @@ class TappyBirdGame {
     }
 
     updateButtons() {
-        const startBtn = document.getElementById('tappy-start-btn');
-        const flapBtn = document.getElementById('tappy-flap-btn');
-        const cashBtn = document.getElementById('tappy-cash-btn');
-        const multEl = document.getElementById('tappy-mult-text');
-
-        const mult = this.getMultiplier();
-        if (multEl) multEl.textContent = `${mult.toFixed(2)}x`;
-
-        if (startBtn) {
-            startBtn.style.display = this.isPlaying ? 'none' : 'inline-block';
-            startBtn.textContent = `START BIRD (₹${this.betAmount})`;
-        }
-        if (flapBtn) flapBtn.style.display = this.isPlaying ? 'inline-block' : 'none';
-        if (cashBtn) {
-            cashBtn.style.display = this.isPlaying ? 'inline-block' : 'none';
-            cashBtn.disabled = this.passedCount === 0;
-            cashBtn.innerHTML = `CASH OUT ₹${Math.floor(this.betAmount * mult).toLocaleString()}`;
-        }
+        document.getElementById('tappy-score').textContent = `Score: ${this.passedCount} · Best: ${bestScore.get('tappy')}`;
+        document.getElementById('tappy-start-btn').style.display = this.isPlaying ? 'none' : 'inline-block';
+        document.getElementById('tappy-flap-btn').style.display = this.isPlaying ? 'inline-block' : 'none';
     }
 
     destroy() {
-        if (this.isPlaying && this.passedCount === 0) {
-            this.isPlaying = false;
-            window.appState.refundWallet(this.betAmount);
-        }
-        this.cashOut();
         cancelAnimationFrame(this.animFrame);
-        if (this.keyHandler) document.removeEventListener('keydown', this.keyHandler);
+        document.removeEventListener('keydown', this.keyHandler);
+        if (this.isPlaying) bestScore.add('tappy', this.passedCount);
         this.isPlaying = false;
     }
 }
 
-// Aim & Win / Forest Arrows / Vortex Moving Target Arena
 class AimAndWinGame {
     constructor() {
-        this.betAmount = 100;
         this.animFrame = null;
+        this.arrows = 10;
+        this.score = 0;
         this.targets = [
-            { x: 20, y: 30, vx: 0.25, vy: 0.18, val: 2,  size: 50, color: '#3f6ea8' },
-            { x: 60, y: 65, vx: -0.35, vy: 0.28, val: 5, size: 40, color: '#2f7a5f' },
-            { x: 80, y: 25, vx: -0.48, vy: -0.35, val: 10, size: 34, color: '#b87a2c' },
-            { x: 45, y: 20, vx: 0.62, vy: 0.45, val: 25, size: 28, color: '#b34549' }
+            { x: 20, y: 30, vx: 0.25, vy: 0.18, points: 2, size: 50, color: '#3f6ea8' },
+            { x: 60, y: 65, vx: -0.35, vy: 0.28, points: 5, size: 40, color: '#2f7a5f' },
+            { x: 80, y: 25, vx: -0.48, vy: -0.35, points: 10, size: 34, color: '#b87a2c' },
+            { x: 45, y: 20, vx: 0.62, vy: 0.45, points: 25, size: 28, color: '#b34549' }
         ];
     }
 
     init() {
-        this.renderTargets();
-        this.updateShotLabel();
-        this.startMoving();
+        const arena = document.getElementById('aim-targets-arena');
+        arena.innerHTML = this.targets.map((t, i) => (
+            `<div class="aim-target" data-target="${i}" style="left:${t.x}%; top:${t.y}%; width:${t.size}px; height:${t.size}px; background:${t.color};"><span>${t.points}</span></div>`)).join('');
+        this.elements = [...arena.children];
+        // On press, not on release: a moving target would be gone by then
+        arena.onpointerdown = e => this.shoot(e);
+        this.showScore();
+        this.move();
     }
 
-    setBet(amt) {
-        this.betAmount = amt;
-        this.updateShotLabel();
+    restart() {
+        this.arrows = 10;
+        this.score = 0;
+        window.soundSystem.click();
+        this.showScore();
     }
 
-    updateShotLabel() {
-        const hint = document.getElementById('aim-shot-cost');
-        if (hint) hint.textContent = `₹${this.betAmount}`;
+    showScore() {
+        document.getElementById('aim-score').textContent = `Teer: ${this.arrows} · Score: ${this.score} · Best: ${bestScore.get('aim')}`;
     }
 
-    startMoving() {
+    move() {
         let last = null;
-        const step = (time) => {
+        const step = time => {
             const frames = last === null ? 0 : Math.min(6, (time - last) * 60 / 1000);
             last = time;
-            this.targets.forEach((t, idx) => {
+            this.targets.forEach((t, i) => {
                 t.x += t.vx * frames;
                 t.y += t.vy * frames;
                 if ((t.x < 2 && t.vx < 0) || (t.x > 86 && t.vx > 0)) t.vx *= -1;
                 if ((t.y < 4 && t.vy < 0) || (t.y > 80 && t.vy > 0)) t.vy *= -1;
-
-                const el = document.getElementById(`aim-target-${idx}`);
-                if (el) {
-                    el.style.left = `${t.x}%`;
-                    el.style.top = `${t.y}%`;
-                }
+                this.elements[i].style.left = `${t.x}%`;
+                this.elements[i].style.top = `${t.y}%`;
             });
             this.animFrame = requestAnimationFrame(step);
         };
         this.animFrame = requestAnimationFrame(step);
     }
 
-    shootArenaMiss(e) {
-        if (e.target.id !== 'aim-targets-arena') return;
-        if (window.appState.wallet < this.betAmount) {
-            window.showToast("Insufficient Balance! Recharge chips.", "error");
+    shoot(e) {
+        if (this.arrows === 0) {
+            window.showToast('Teer khatam. "Naya game" dabayein.', 'info');
             return;
         }
-        window.appState.deductWallet(this.betAmount);
-        window.fairnessEngine.recordBet('Aim & Win', this.betAmount, 0, 0);
-        window.soundSystem.lose();
-        this.spawnArrowEffect(e.offsetX, e.offsetY, false);
-        window.showToast("💨 Arrow missed the target! Aim directly on a moving ring.", "info");
+        const target = this.targets[e.target.closest('.aim-target')?.dataset.target];
+        this.arrows--;
+        if (target) this.score += target.points;
+        this.showMark(e, target ? `+${target.points}` : '✕');
+        window.soundSystem[target ? 'win' : 'tick']();
+        if (this.arrows === 0) {
+            const isBest = bestScore.add('aim', this.score);
+            window.showToast(isBest ? `Naya best score: ${this.score}!` : `Game khatam. Score: ${this.score}`, isBest ? 'success' : 'info');
+        }
+        this.showScore();
     }
 
-    shootTarget(e, multiplier) {
-        e.stopPropagation();
-        if (window.appState.wallet < this.betAmount) {
-            window.showToast("Insufficient Balance! Recharge chips.", "error");
-            return;
-        }
-
-        window.appState.deductWallet(this.betAmount);
-        window.soundSystem.cardFlip();
-
+    showMark(e, text) {
         const arena = document.getElementById('aim-targets-arena');
-        if (arena) {
-            const rect = arena.getBoundingClientRect();
-            this.spawnArrowEffect(e.clientX - rect.left, e.clientY - rect.top, true);
-        }
-
-        // Every target returns 97% on average, whatever its multiplier
-        const hitChance = 0.97 / multiplier;
-        const isHit = window.fairnessEngine.nextFloat('aim-and-win') < hitChance;
-        const payout = isHit ? this.betAmount * multiplier : 0;
-        window.fairnessEngine.recordBet('Aim & Win', this.betAmount, multiplier, payout);
-
-        if (isHit) {
-            const winAmount = Math.floor(this.betAmount * multiplier);
-            window.appState.addWallet(winAmount);
-            window.soundSystem.win();
-            window.showToast(`🎯 BULLSEYE! Hit ${multiplier}x target! Won ₹${winAmount.toLocaleString()}!`, 'success');
-        } else {
-            window.soundSystem.lose();
-            window.showToast(`🏹 Arrow deflected on ${multiplier}x ring! Shoot again.`, 'info');
-        }
+        const box = arena.getBoundingClientRect();
+        const mark = document.createElement('div');
+        mark.className = 'arrow-impact-marker';
+        mark.style.left = `${e.clientX - box.left}px`;
+        mark.style.top = `${e.clientY - box.top}px`;
+        mark.textContent = text;
+        arena.appendChild(mark);
+        setTimeout(() => mark.remove(), 700);
     }
 
-    spawnArrowEffect(x, y, isHit) {
-        const arena = document.getElementById('aim-targets-arena');
-        if (!arena) return;
-        const marker = document.createElement('div');
-        marker.className = 'arrow-impact-marker';
-        marker.style.left = `${x}px`;
-        marker.style.top = `${y}px`;
-        marker.textContent = isHit ? '🏹💥' : '🏹';
-        arena.appendChild(marker);
-        setTimeout(() => marker.remove(), 700);
-    }
-
-    renderTargets() {
-        const board = document.getElementById('aim-targets-arena');
-        if (!board) return;
-
-        board.onclick = (e) => this.shootArenaMiss(e);
-        board.innerHTML = this.targets.map((t, idx) => `
-            <div id="aim-target-${idx}" class="aim-target" style="left:${t.x}%; top:${t.y}%; width:${t.size}px; height:${t.size}px; background:${t.color};"
-                 onclick="window.aimAndWinGame.shootTarget(event, ${t.val})">
-                <span>${t.val}x</span>
-            </div>
-        `).join('');
-    }
-
-    destroy() {
-        cancelAnimationFrame(this.animFrame);
-    }
+    destroy() { cancelAnimationFrame(this.animFrame); }
 }
 
 window.TappyBirdGame = TappyBirdGame;

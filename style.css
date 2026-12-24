@@ -631,9 +631,11 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
 
 /* Arcade */
 #tappy-canvas { display: block; width: 400px; max-width: 100%; margin: 0 auto; border-radius: var(--radius); touch-action: none; cursor: pointer; }
+.arcade-score { color: var(--accent); font-weight: 700; font-size: 14px; }
+.arcade-end { margin-top: 14px; text-align: center; }
 .aim-arena { position: relative; height: 340px; background: #2c3a26; border-radius: var(--radius); overflow: hidden; cursor: crosshair; }
-.aim-target { position: absolute; display: grid; place-items: center; border: 3px solid #f6f1e6; border-radius: 50%; font-size: 12px; font-weight: 700; cursor: crosshair; user-select: none; }
-.arrow-impact-marker { position: absolute; transform: translate(-50%, -50%); font-size: 20px; pointer-events: none; animation: fadeOut 0.7s forwards; }
+.aim-target { position: absolute; display: grid; place-items: center; border: 3px solid #f6f1e6; border-radius: 50%; font-size: 12px; font-weight: 700; cursor: crosshair; user-select: none; touch-action: none; }
+.arrow-impact-marker { position: absolute; font-weight: 800; transform: translate(-50%, -50%); font-size: 20px; pointer-events: none; animation: fadeOut 0.7s forwards; }
 @keyframes fadeOut { to { opacity: 0; } }
 
 /* ================= MODALS & TOASTS ================= */
@@ -650,7 +652,8 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
 .modal-actions > * { flex: 1; }
 .deposit-options-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .deposit-option-btn { min-height: 56px; background: var(--surface-3); border-radius: var(--radius-sm); font-weight: 700; }
-.deposit-option-btn:hover { background: var(--accent); color: var(--accent-ink); }
+.deposit-option-btn:disabled { opacity: 0.4; }
+.deposit-option-btn:hover:enabled { background: var(--accent); color: var(--accent-ink); }
 .crm-number { font-size: 72px; font-weight: 800; line-height: 1.1; }
 #crm-payout { margin-top: 16px; }
 
@@ -674,7 +677,6 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
 .profile-stats dt, .fair-list dt { font-size: 14px; color: var(--muted); }
 .profile-stats dd { font-weight: 600; overflow-wrap: anywhere; text-align: right; }
 .fair-list > div { margin-bottom: 12px; }
-#modal-fair .record-table { margin: 4px 0 20px; }
 
 #toast-container { position: fixed; right: 24px; bottom: 24px; z-index: 3000; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .app-toast { max-width: 360px; padding: 12px 16px; background: var(--surface-3); border-left: 4px solid var(--muted); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); font-size: 14px; transition: opacity 0.3s; animation: toastIn 0.2s ease-out; }

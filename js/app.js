@@ -1,7 +1,7 @@
 // Main Application Controller & State
 class AppState {
     constructor() {
-        this.wallet = 10000;
+        this.wallet = 0;
         this.username = 'Guest_Player';
         this.playerId = 'GUEST';
         this.currentView = 'dashboard';
@@ -16,55 +16,12 @@ class AppState {
             this.wallet = u.wallet;
             this.username = u.username;
             this.playerId = u.playerId;
-        } else if (window.authSystem) {
-            this.wallet = window.authSystem.getGuestWallet();
+        } else {
+            this.wallet = 0; // guests have no chips
             this.username = 'Guest Player';
             this.playerId = 'GUEST';
-        } else {
-            this.wallet = parseInt(localStorage.getItem('gp_wallet')) || 10000;
-            this.username = localStorage.getItem('gp_user') || 'VIP_Player';
-            this.playerId = 'VIP';
         }
         if (refreshUI) this.updateHeaderUI();
-    }
-
-    save(isWin = false, winDelta = 0) {
-        if (window.authSystem) {
-            window.authSystem.syncWallet(this.wallet, isWin, winDelta);
-        } else {
-            localStorage.setItem('gp_wallet', this.wallet);
-            localStorage.setItem('gp_user', this.username);
-        }
-        this.updateHeaderUI();
-    }
-
-    // Game winnings: these count towards the player's total wins and VIP level
-    addWallet(amount) {
-        this.changeBalance(amount, true);
-    }
-
-    // Deposits, bonuses and returned stakes: balance only
-    creditWallet(amount) {
-        this.changeBalance(amount, false);
-    }
-
-    refundWallet(amount) {
-        this.creditWallet(amount);
-        window.showToast(`You left before the round started. ₹${amount.toLocaleString()} was returned.`, 'info');
-    }
-
-    changeBalance(amount, isWin) {
-        const cleanAmt = Math.floor(amount);
-        if (cleanAmt <= 0) return;
-        this.wallet += cleanAmt;
-        this.save(isWin, cleanAmt);
-        this.animateBalanceChange('+₹' + cleanAmt.toLocaleString(), 'positive');
-    }
-
-    deductWallet(amount) {
-        this.wallet = Math.max(0, this.wallet - Math.floor(amount));
-        this.save(false, 0);
-        this.animateBalanceChange('−₹' + Math.floor(amount).toLocaleString(), 'negative');
     }
 
     animateBalanceChange(text, type) {
@@ -164,8 +121,8 @@ const GAME_VIEWS = {
     'game-coin-flip': { cls: 'CoinFlipGame', ref: 'coinFlipGame', chips: 'coin', chipValues: [50, 100, 500, 1000, 5000], bet: 100 },
     'game-scratch': { cls: 'ScratchGame', ref: 'scratchGame', chips: 'scratch', bet: 100 },
     'game-wheelout': { cls: 'WheelOutGame', ref: 'wheelOutGame', chips: 'wheelout', bet: 100 },
-    'game-tappy-bird': { cls: 'TappyBirdGame', ref: 'tappyBirdGame', chips: 'tappy', bet: 100 },
-    'game-aim-and-win': { cls: 'AimAndWinGame', ref: 'aimAndWinGame', chips: 'aim', bet: 100 },
+    'game-tappy-bird': { cls: 'TappyBirdGame', ref: 'tappyBirdGame' },
+    'game-aim-and-win': { cls: 'AimAndWinGame', ref: 'aimAndWinGame' },
     'game-k3': { cls: 'K3LotreGame', ref: 'k3Game', chips: 'k3', bet: 50 },
     'game-5d': { cls: 'FiveDLotreGame', ref: 'fiveDGame', chips: 'fived', bet: 50, sync: g => { activateFirstTab('.fived-pos-tab'); g.setPosition('A', document.querySelector('.fived-pos-tab')); } },
     'game-trx': { cls: 'TrxWinGoGame', ref: 'trxGame', chips: 'trx', bet: 50 }
@@ -223,7 +180,6 @@ window.addEventListener('popstate', e => switchView(e.state?.view || 'dashboard'
 // Closing or reloading the tab settles open bets the same way as going back to the lobby
 window.addEventListener('pagehide', () => {
     leaveActiveGame();
-    window.authSystem.sendAllNow();
 });
 window.addEventListener('pageshow', e => { if (e.persisted) switchView('dashboard', true); });
 
@@ -311,115 +267,6 @@ function closeModal(id) {
     if (modal) modal.classList.remove('active');
 }
 
-// Free demo chips
-function addDemoCash(amt) {
-    window.appState.creditWallet(amt);
-    window.soundSystem.win();
-    window.showToast(`₹${amt.toLocaleString()} demo chips added.`, 'success');
-    closeModal('modal-deposit');
-}
-
-// Daily spin wheel: one spin per player per day
-const DAILY_SPIN_SEGMENTS = [
-    { val: 200,   label: '₹200',    color: '#2f5d50' },
-    { val: 500,   label: '₹500',    color: '#8a3b3f' },
-    { val: 1000,  label: '₹1,000',  color: '#31507a' },
-    { val: 2000,  label: '₹2,000',  color: '#6b4a7d' },
-    { val: 5000,  label: '₹5,000',  color: '#a4622f' },
-    { val: 10000, label: '₹10,000', color: '#dcb15c', textColor: '#1d1608' }
-];
-const dailySpinKey = () => 'gp_daily_spin_' + window.appState.playerId;
-const hasSpunToday = () => localStorage.getItem(dailySpinKey()) === new Date().toDateString();
-
-function openSpinModal() {
-    refreshSpinButton();
-    openModal('modal-spin');
-}
-
-function refreshSpinButton() {
-    const btn = document.getElementById('daily-spin-btn');
-    if (!btn) return;
-    btn.disabled = isSpinning || hasSpunToday();
-    btn.textContent = !isSpinning && hasSpunToday() ? 'Come back tomorrow' : 'Spin now';
-}
-
-let isSpinning = false;
-let dailySpinRotation = 0;
-
-function spinWheel() {
-    if (isSpinning || hasSpunToday()) return;
-    const wheel = document.getElementById('spin-disc');
-    const resEl = document.getElementById('daily-spin-result');
-    if (!wheel) return;
-
-    isSpinning = true;
-    localStorage.setItem(dailySpinKey(), new Date().toDateString());
-    refreshSpinButton();
-    if (resEl) resEl.textContent = 'Spinning...';
-    window.soundSystem.cardFlip();
-
-    const n = DAILY_SPIN_SEGMENTS.length;
-    const segAngle = 360 / n;
-    const pickedIdx = Math.floor(window.fairnessEngine.nextFloat('daily-spin') * n);
-    const winSeg = DAILY_SPIN_SEGMENTS[pickedIdx];
-
-    // Align slice center directly under top pointer (12 o'clock)
-    const sliceCenterFromTop = pickedIdx * segAngle + segAngle / 2;
-    const targetMod = (360 - (sliceCenterFromTop % 360)) % 360;
-    const currentMod = ((dailySpinRotation % 360) + 360) % 360;
-    const deltaMod = (targetMod - currentMod + 360) % 360;
-    const jitter = (Math.random() - 0.5) * (segAngle * 0.4);
-
-    dailySpinRotation += 360 * 6 + deltaMod + jitter;
-    wheel.style.transition = 'transform 3.8s cubic-bezier(0.12, 0.9, 0.22, 1)';
-    wheel.style.transform = `rotate(${dailySpinRotation}deg)`;
-
-    setTimeout(() => {
-        isSpinning = false;
-        refreshSpinButton();
-        window.appState.creditWallet(winSeg.val);
-        window.soundSystem.win();
-        if (resEl) resEl.textContent = `You got ${winSeg.label}. It is in your wallet.`;
-        window.showToast(`Daily spin: ${winSeg.label} added.`, 'success');
-    }, 3950);
-}
-
-// ---------- Provably fair ----------
-function openFairModal() {
-    renderFairModal();
-    openModal('modal-fair');
-}
-
-function renderFairModal() {
-    const fair = window.fairnessEngine;
-    const { previous, rounds } = fair.state;
-    const set = (id, text) => { document.getElementById(id).textContent = text; };
-    set('fair-server-hash', fair.serverSeedHash);
-    set('fair-client-seed', fair.clientSeed);
-    set('fair-nonce', fair.nonce);
-    set('fair-prev-seed', previous ? previous.serverSeed : 'Rotate your seeds to reveal the current one.');
-
-    const list = previous ? previous.rounds : rounds;
-    document.getElementById('fair-rounds').innerHTML = list.length === 0
-        ? '<tr><td colspan="3">No rounds played with these seeds.</td></tr>'
-        : list.map(r => {
-            let check = 'Rotate to verify';
-            if (previous) {
-                const ok = fair.sha256(previous.serverSeed) === previous.serverHash
-                    && fair.roundHash(previous.serverSeed, previous.clientSeed, r.nonce, r.game) === r.hash;
-                check = ok ? '<span class="payout-win">Matches</span>' : '<span class="payout-loss">Mismatch</span>';
-            }
-            return `<tr><td>${r.game}</td><td class="mono">${r.hash.slice(0, 12)}…</td><td>${check}</td></tr>`;
-        }).join('');
-}
-
-function rotateFairSeed() {
-    window.fairnessEngine.rotateSeeds();
-    window.soundSystem.click();
-    renderFairModal();
-    window.showToast('New seeds are active. The previous server seed is now revealed.', 'success');
-}
-
 // Initialization on DOM Ready
 document.addEventListener('DOMContentLoaded', () => {
     window.appState.loadFromAuth(true);
@@ -472,11 +319,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Render labeled Daily Spin Wheel SVG
-    if (window.renderLabeledWheelSVG) {
-        window.renderLabeledWheelSVG('spin-disc', DAILY_SPIN_SEGMENTS);
-    }
-
+    window.rewards.drawWheel();
     Object.values(GAME_VIEWS).filter(c => c.chips).forEach(setupChipButtons);
 });
 

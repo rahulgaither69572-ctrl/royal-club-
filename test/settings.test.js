@@ -37,6 +37,10 @@ test('every lobby game can be set, and only by an admin', async () => {
     for (const body of [{ open: 1 }, { maxBet: 9 }, { maxBet: 5001 }, { maxBet: 50.5 }, { reason: '' }]) {
         assert.equal((await call('admin/games/mines', { open: true, maxBet: 100, reason: 'test', ...body })).code, 400, JSON.stringify(body));
     }
+    // A free game has no bets, so only open or closed counts
+    assert.equal((await call('admin/games/tappy_bird', { open: false, maxBet: 5000, reason: 'test' })).code, 200);
+    const tappy = (await call('games', null, null)).games.find(g => g.game === 'tappy_bird');
+    assert.deepEqual([tappy.open, tappy.maxBet, tappy.bets], [false, 0, null]);
     for (const game of ['poker', 'constructor']) assert.equal((await call(`admin/games/${game}`, { open: true, maxBet: 100, reason: 'test' })).code, 404);
 });
 

@@ -99,7 +99,6 @@ class CrashGame extends LiveClient {
 
     async placeBet(slot) {
         this.fixInputs(slot);
-        await window.authSystem.flush(); // results of other games first, so the server knows the balance
         if (!this.closed) this.send({ type: 'bet', slot, ...this.readPanel(slot) });
     }
 

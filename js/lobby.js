@@ -90,11 +90,11 @@ const LOBBY_GAMES = [
         art: '<path d="M46 55H114" stroke="#c98a8c" stroke-width="4"/><g fill="#4d1f22" stroke="#f0d9c0" stroke-width="2.5"><path d="M36 33l19 11v22L36 77 17 66V44Z"/><path d="M80 33l19 11v22L80 77 61 66V44Z"/><path d="M124 33l19 11v22l-19 11-19-11V44Z"/></g><g text-anchor="middle" font-size="15" font-weight="800" fill="#f0d9c0"><text x="36" y="60">3</text><text x="80" y="60">8</text><text x="124" y="60">5</text></g>'
     },
     {
-        view: 'game-tappy-bird', title: 'Tappy Bird', tag: 'Skill game', cats: 'arcade', words: 'tappy flappy bird', color: '#2f6581',
+        view: 'game-tappy-bird', title: 'Tappy Bird', tag: 'Free game', cats: 'arcade', words: 'tappy flappy bird', color: '#2f6581',
         art: '<g fill="#3f8a66"><rect x="104" y="0" width="26" height="34"/><rect x="100" y="28" width="34" height="9" rx="2"/><rect x="104" y="80" width="26" height="30"/><rect x="100" y="76" width="34" height="9" rx="2"/></g><ellipse cx="54" cy="56" rx="20" ry="16" fill="#e7bd5c"/><path d="M38 56q8-12 18 0-8 10-18 0Z" fill="#c4943a"/><path d="M72 52l14 5-13 6Z" fill="#c5524f"/><circle cx="62" cy="49" r="5" fill="#fff"/><circle cx="63.5" cy="49" r="2.2" fill="#15191c"/>'
     },
     {
-        view: 'game-aim-and-win', title: 'Aim & Win', tag: 'Max 25x', cats: 'arcade', words: 'forest arrows vortex target', color: '#4f5b38',
+        view: 'game-aim-and-win', title: 'Aim & Win', tag: 'Free game', cats: 'arcade', words: 'forest arrows vortex target', color: '#4f5b38',
         art: '<circle cx="74" cy="56" r="40" fill="#f6f1e6"/><circle cx="74" cy="56" r="31" fill="#c5524f"/><circle cx="74" cy="56" r="21" fill="#f6f1e6"/><circle cx="74" cy="56" r="11" fill="#c5524f"/><path d="M74 56L128 20" stroke="#2a2118" stroke-width="3.5"/><path d="M121 17l16-10-1 9 9 4-16 8Z" fill="#dcb15c"/>'
     }
 ];

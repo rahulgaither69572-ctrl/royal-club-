@@ -1,35 +1,9 @@
-// Seeded, verifiable RNG (commit-reveal) and the player's bet history
-//
-// Every round uses SHA-256(serverSeed:clientSeed:nonce:game:index). The hash of the server
-// seed is shown while it is in use; the seed itself is revealed once the player rotates it,
-// so past rounds can be recomputed. These games run in the browser, so both seeds live here. Games on the server use server/fairness.js.
+// SHA-256 for checking results of the server in the browser, and the player's bet history
 class FairnessEngine {
-    constructor() {
-        this.STATE_KEY = 'gp_fair_state';
-        this.lastRoundHash = '';
-
-        let saved = null;
-        try { saved = JSON.parse(localStorage.getItem(this.STATE_KEY)); } catch (e) { /* corrupt state: start fresh */ }
-        if (saved && saved.serverSeed && saved.clientSeed) {
-            this.state = saved;
-        } else {
-            this.state = { serverSeed: this.randomHex(32), clientSeed: this.randomHex(8), nonce: 1, previous: null, rounds: [] };
-            this.saveState();
-        }
-    }
-
-    saveState() {
-        localStorage.setItem(this.STATE_KEY, JSON.stringify(this.state));
-    }
-
     randomHex(bytes) {
         const buf = crypto.getRandomValues(new Uint8Array(bytes));
         return Array.from(buf, b => b.toString(16).padStart(2, '0')).join('');
     }
-
-    get clientSeed() { return this.state.clientSeed; }
-    get nonce() { return this.state.nonce; }
-    get serverSeedHash() { return this.sha256(this.state.serverSeed); }
 
     // Synchronous SHA-256 (crypto.subtle is async and unavailable on file://)
     sha256(text) {
@@ -60,52 +34,6 @@ class FairnessEngine {
             [a, b, c, d, e, f, g, hh].forEach((v, i) => { h[i] = (h[i] + v) | 0; });
         }
         return h.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
-    }
-
-    roundHash(serverSeed, clientSeed, nonce, game, index = 0) {
-        return this.sha256(`${serverSeed}:${clientSeed}:${nonce}:${game}:${index}`);
-    }
-
-    hashToFloat(hash) {
-        return parseInt(hash.slice(0, 8), 16) / 0x100000000;
-    }
-
-    // Starts a round: uses one nonce and returns a function producing floats in [0, 1)
-    round(game) {
-        const { serverSeed, clientSeed, nonce } = this.state;
-        this.lastRoundHash = this.roundHash(serverSeed, clientSeed, nonce, game);
-        this.state.rounds.unshift({ nonce, game, hash: this.lastRoundHash });
-        this.state.rounds.length = Math.min(this.state.rounds.length, 6);
-        this.state.nonce++;
-        this.saveState();
-        let index = 0;
-        return () => this.hashToFloat(this.roundHash(serverSeed, clientSeed, nonce, game, index++));
-    }
-
-    nextFloat(game = 'game') {
-        return this.round(game)();
-    }
-
-    shuffle(list, game) {
-        const rng = this.round(game);
-        for (let i = list.length - 1; i > 0; i--) {
-            const j = Math.floor(rng() * (i + 1));
-            [list[i], list[j]] = [list[j], list[i]];
-        }
-        return list;
-    }
-
-    // Reveals the current server seed and starts a new pair
-    rotateSeeds() {
-        const s = this.state;
-        this.state = {
-            serverSeed: this.randomHex(32),
-            clientSeed: this.randomHex(8),
-            nonce: 1,
-            previous: { serverSeed: s.serverSeed, serverHash: this.sha256(s.serverSeed), clientSeed: s.clientSeed, rounds: s.rounds },
-            rounds: []
-        };
-        this.saveState();
     }
 
     // ---------- Bet history ----------

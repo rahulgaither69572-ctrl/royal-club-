@@ -15,6 +15,7 @@ const { INSTANT_GAMES } = require('../games/instantRules');
 const { createStepGames } = require('./stepGames');
 const { GAMES, createSettings } = require('./settings');
 const { createAdmin } = require('./admin');
+const { addRewards } = require('./rewards');
 const { ApiError, createLimiter, text, isUuid } = require('./http');
 const { COOKIE, hashToken, readToken, findUser } = require('./sessions');
 
@@ -22,7 +23,6 @@ const ROOT = path.join(__dirname, '..');
 const SESSION_DAYS = 30;
 const START_CHIPS = 10000;
 const REFERRAL_CHIPS = 2000;
-const MAX_CHANGE = 1e9;
 
 // Email in lower case, or mobile as +<digits>. Returns null when it is neither.
 function parseContact(value) {
@@ -337,33 +337,7 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
         }));
     });
 
-    // TEST CHIPS ONLY. The games marked false in settings.js still run in the browser, so the server has to believe the
-    // amounts it is sent. Remove this route when the games run on the server.
-    api.post('/wallet/changes', requireUser, async (req, res) => {
-        const { id, playerId, amount, win } = req.body || {};
-        if (!isUuid(id) || !Number.isInteger(amount) || Math.abs(amount) > MAX_CHANGE) {
-            throw new ApiError(400, 'Galat wallet request.');
-        }
-        // Another tab may have switched accounts since this change was made
-        if (playerId !== req.user.player_id) throw new ApiError(409, 'Account badal gaya hai. Page refresh karein.');
-
-        const user = await db.tx(async tx => {
-            // The row lock makes changes to one wallet happen one at a time
-            const current = (await tx.query('SELECT * FROM users WHERE id = $1 FOR UPDATE', [req.user.id])).rows[0];
-            const seen = await tx.query('SELECT 1 FROM ledger WHERE user_id = $1 AND request_id = $2', [current.id, id]);
-            if (seen.rows.length) return current;
-            const before = Number(current.balance);
-            const after = Math.max(0, before + amount);
-            const { rows } = await tx.query(
-                'UPDATE users SET balance = $2, total_wins = total_wins + $3 WHERE id = $1 RETURNING *',
-                [current.id, after, win === true && amount > 0 ? amount : 0]);
-            await tx.query(
-                "INSERT INTO ledger (user_id, amount, balance_after, reason, request_id) VALUES ($1, $2, $3, 'browser_game', $4)",
-                [current.id, after - before, after, id]);
-            return rows[0];
-        });
-        res.json({ user: publicUser(user) });
-    });
+    addRewards(api, db, bank, requireUser);
 
     const admin = createAdmin(db, { secureCookies, settings });
     app.locals.openAdminSetup = admin.openSetup;

@@ -1,41 +1,40 @@
 // What admins can set for each game: open or closed, and the largest bet. Kept in memory, because one server runs
 // everything, and in the database.
 
-// server: results come from the server, so closing the game and its limit cannot be got around. The other games still
-// run in the browser: closing them only takes them out of the lobby. bets: smallest and largest possible bet
-const game = (title, server, bets = [10, 5000]) => ({ title, server, bets });
+// bets: smallest and largest possible bet. A free game has none: closing it only takes it out of the lobby
+const game = (title, bets = [10, 5000]) => ({ title, bets });
 const GAMES = {
-    teen_patti: game('3 Patti', true), // the boot
-    rummy: game('Rummy', true, [1, 10]), // chips per point
-    crash: game('Crash', true),
-    limbo: game('Limbo', true),
-    dice: game('Dice', true),
-    coin_flip: game('Coin Flip', true, [50, 5000]),
-    mines: game('Mines', true),
-    sky_builder: game('Sky Builder', true),
-    chicken_road: game('Chicken Road', true),
-    tower_rush: game('Tower Rush', true),
-    balloon: game('Balloon Mania', true),
-    gem_temple: game('Gem Temple', true),
-    dragon_tiger: game('Dragon vs Tiger', true),
-    andar_bahar: game('Andar Bahar', true),
-    aviator: game('Aviator', true),
-    fortune_gems: game('Fortune Gems', true),
-    wheelout: game('Wheel Out', true),
-    scratch: game('Scratch & Win', true),
-    color: game('Win Go', true),
-    k3: game('K3 Lotre', true),
-    '5d': game('5D Lotre', true),
-    trx: game('TRX Win Go', true),
-    tappy_bird: game('Tappy Bird', false),
-    aim_and_win: game('Aim & Win', false)
+    teen_patti: game('3 Patti'), // the boot
+    rummy: game('Rummy', [1, 10]), // chips per point
+    crash: game('Crash'),
+    limbo: game('Limbo'),
+    dice: game('Dice'),
+    coin_flip: game('Coin Flip', [50, 5000]),
+    mines: game('Mines'),
+    sky_builder: game('Sky Builder'),
+    chicken_road: game('Chicken Road'),
+    tower_rush: game('Tower Rush'),
+    balloon: game('Balloon Mania'),
+    gem_temple: game('Gem Temple'),
+    dragon_tiger: game('Dragon vs Tiger'),
+    andar_bahar: game('Andar Bahar'),
+    aviator: game('Aviator'),
+    fortune_gems: game('Fortune Gems'),
+    wheelout: game('Wheel Out'),
+    scratch: game('Scratch & Win'),
+    color: game('Win Go'),
+    k3: game('K3 Lotre'),
+    '5d': game('5D Lotre'),
+    trx: game('TRX Win Go'),
+    tappy_bird: game('Tappy Bird', null),
+    aim_and_win: game('Aim & Win', null)
 };
 
 function createSettings(db) {
     const changed = new Map(); // game -> { open, maxBet }
     let loading = null;
 
-    const get = name => changed.get(name) || { open: true, maxBet: GAMES[name].bets[1] };
+    const get = name => changed.get(name) || { open: true, maxBet: GAMES[name].bets ? GAMES[name].bets[1] : 0 };
     return {
         get,
         load() {
@@ -62,7 +61,7 @@ function createSettings(db) {
             });
             changed.set(name, { open, maxBet });
         },
-        list: () => Object.entries(GAMES).map(([name, g]) => ({ game: name, title: g.title, server: g.server, bets: g.bets, ...get(name) }))
+        list: () => Object.entries(GAMES).map(([name, g]) => ({ game: name, title: g.title, bets: g.bets, ...get(name) }))
     };
 }
 

@@ -61,7 +61,6 @@ class SideBetClient extends LiveClient {
             return;
         }
         window.soundSystem.chip();
-        await window.authSystem.flush(); // results of other games first, so the server knows the balance
         if (!this.closed) this.send({ type: 'bet', side: String(side), amount: this.betAmount });
     }
 

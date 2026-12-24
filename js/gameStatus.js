@@ -16,6 +16,6 @@ window.gameStatus = {
 
     of(view) { return this.games[view.replace('game-', '').replaceAll('-', '_')]; },
     isClosed(view) { return this.of(view)?.open === false; },
-    // Games on the server can still be opened to finish a round; they refuse new bets
-    canEnter(view) { return !this.isClosed(view) || this.of(view).server; }
+    // Games with bets can still be opened to finish a round; they refuse new bets
+    canEnter(view) { return !this.isClosed(view) || !!this.of(view).bets; }
 };

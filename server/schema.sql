@@ -112,3 +112,13 @@ CREATE TABLE IF NOT EXISTS game_settings (
 
 -- Every live game (Win Go: every timer) has its own chain of seeds; the first one was Crash
 ALTER TABLE crash_chains ADD COLUMN IF NOT EXISTS game TEXT NOT NULL DEFAULT 'crash';
+
+-- One spin of the daily wheel per player and day (UTC). id comes from the browser, so a retry is not a second spin.
+CREATE TABLE IF NOT EXISTS daily_spins (
+    user_id BIGINT NOT NULL REFERENCES users (id),
+    day     DATE NOT NULL,
+    id      UUID NOT NULL,
+    slice   INTEGER NOT NULL,
+    prize   BIGINT NOT NULL,
+    PRIMARY KEY (user_id, day)
+);

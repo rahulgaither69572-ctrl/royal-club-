@@ -13,7 +13,7 @@ The pages are plain HTML, CSS and JavaScript with no build step. The server is N
 | Mines and tower | Mines, Sky Builder, Chicken Road, Tower Rush |
 | Slots and wheels | Gem Temple, Fortune Gems, Wheel Out, Scratch & Win |
 | Lotteries | Win Go, K3 Lotre, 5D Lotre, TRX Win Go |
-| Arcade | Tappy Bird, Aim & Win |
+| Arcade (free, no bets) | Tappy Bird, Aim & Win |
 
 ## Run it
 
@@ -64,6 +64,9 @@ games/skyBuilderRules.js Sky Builder floors, chances and prizes; used by the ser
 server/stepGames.js      Rounds of Mines, Chicken Road, Tower Rush and Balloon Mania
 games/stepRules.js       Rules of those four and Dice; used by the server and the browser
 js/stepGame.js           Shared by the screens of those four
+server/rewards.js        Daily spin and free chips
+games/rewardRules.js     Prizes of the daily wheel and the limit of free chips; used by the server and the browser
+js/rewards.js            Daily spin and free chips dialogs
 server/settings.js       Open or closed, and the largest bet, for each game
 js/gameStatus.js         Shows closed games in the lobby
 games/rummyHand.js       Judges Rummy hands; used by the server and the browser
@@ -83,8 +86,11 @@ To add a game: add its screen to `index.html`, its class to `games/`, an entry i
 
 ## Rules worth knowing
 
-- **Results** come from SHA-256 of a server seed, client seed, round number and game name. This covers the games that still run in the browser (see Limits). The "Provably fair" dialog reveals the old seed on rotation and checks recent rounds. With no server, both seeds are in the browser.
-- **Return to player** is about 97% for Aviator, Balloon Mania, Chicken Road, Tower Rush, Sky Builder, Gem Temple, Fortune Gems, Wheel Out, Scratch & Win and Aim & Win (on hits); 98% for Mines and Coin Flip, 98.5% for Dice, 99% for Limbo and Crash.
+- **Results** of every game with bets, and every balance, come from the server. Most games have a "Provably fair" link on their screen with which the player's browser recomputes finished rounds; 3 Patti, Rummy, Coin Flip and the daily spin do not.
+- **Return to player** is about 97% for Aviator, Balloon Mania, Chicken Road, Tower Rush, Sky Builder, Gem Temple, Fortune Gems, Wheel Out and Scratch & Win; 98% for Mines and Coin Flip, 98.5% for Dice, 99% for Limbo and Crash.
+- **Daily spin:** one a day, from 00:00 UTC. The wheel has six equal slices: ₹0 three times, ₹20 twice, ₹30 once. The slices in `games/rewardRules.js` are both what is drawn and what is played, so the wheel never shows a prize that cannot be won.
+- **Free chips:** up to ₹10,000 a day under "Add chips". Remove this before real money is used.
+- **Tappy Bird and Aim & Win** depend on the player's hand and run in the browser, so they have scores only and never touch chips.
 - **Leaving a game** returns bets on rounds that have not started, and settles rounds in progress. Leaving 3 Patti folds the hand, and leaving Rummy drops it.
 - **Rummy** needs all 13 cards in sequences or sets, with one pure and one more sequence. Dropping costs 20 points before your first pick and 40 after it; a wrong declare costs 80. See below for the multiplayer rules.
 - **3 Patti** opens all cards when the pot reaches 60 boots. On equal hands, whoever asked for the show loses. See below for the multiplayer rules.
@@ -168,22 +174,18 @@ Seats, reconnects, refunds and the one-server limit work as in 3 Patti. The diff
 - Passwords are stored as Argon2id hashes. The session cookie is HttpOnly, and only its SHA-256 is stored.
 - Logins are limited to 10 tries per account and 50 per address in 15 minutes.
 - Every balance change is a row in `ledger`, and the rows of a player add up to their balance.
-- Guests play without an account. Their chips stay in the browser.
+- Guests have no chips. Without an account only the two free games can be played.
 
 ## Admin panel
 
 - Open `/admin/`. On the first start the terminal prints a one-time code for creating the first admin. For another admin or a forgotten password, start once with `ADMIN_SETUP=1`; a new code is printed, and an existing username gets the new password.
 - Admins have their own accounts, separate from players. A session lasts 8 hours. There is no second login factor yet, so on a live server also limit `/admin/` and `/api/admin/` to known addresses in the proxy.
 - It shows the live tables, players, their balance changes and finished games. Admins can block a player and add or remove chips, always with a reason. Chips cannot be removed during a hand.
-- "Games" closes a game or lowers its largest bet. New bets stop at once, also at running tables; open rounds can be finished. Games that run in the browser are only closed in the lobby.
+- "Games" closes a game or lowers its largest bet. New bets stop at once, also at running tables; open rounds can be finished. Free games are only closed in the lobby.
 - Every login and change is a row in `admin_log`, written together with the change.
 - "Shak" lists pairs with 5 or more shared table hands in 30 days. It is a hint, not proof: with few players online the same people meet often.
 - Admins cannot see cards or seeds of a running game, and cannot change results.
 
-## Limits
-
-Tappy Bird and Aim & Win still run in the browser (`false` in `server/settings.js`), and the server accepts the win and loss amounts the browser sends (`POST /api/wallet/changes`). A player can therefore fake a balance. This is for test chips only and must not be used with real money until the games run on the server.
-
 ## Deploy
 
-Run it on a host that keeps a Node.js process running, behind HTTPS, with `NODE_ENV=production`, `DATABASE_URL` and `TRUST_PROXY` set (see `.env.example`). A static host such as the current Vercel setup (`vercel.json`) shows the lobby and guest play, but login and all games that run on the server do not work there. A proxy such as nginx must pass on WebSocket upgrades for `/ws/` and the original `Host` header.
+Run it on a host that keeps a Node.js process running, behind HTTPS, with `NODE_ENV=production`, `DATABASE_URL` and `TRUST_PROXY` set (see `.env.example`). A static host such as the current Vercel setup (`vercel.json`) shows the lobby and the two free games, but login and all other games do not work there. A proxy such as nginx must pass on WebSocket upgrades for `/ws/` and the original `Host` header.

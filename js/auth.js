@@ -1,11 +1,7 @@
-// Player accounts. Accounts, sessions and balances live on the server; only the guest wallet stays in this browser.
+// Player accounts. Accounts, sessions and balances live on the server; guests have no chips.
 class AuthSystem {
     constructor() {
-        this.GUEST_WALLET_KEY = 'gp_guest_wallet';
         this.currentUser = null;
-        this.pending = []; // balance changes the server has not confirmed yet
-        this.flushing = null;
-        this.retryTimer = null;
     }
 
     async request(path, body) {
@@ -27,15 +23,10 @@ class AuthSystem {
     async restore() {
         const res = await this.request('me');
         if (!res.ok) return;
-        leaveActiveGame(); // settle a game opened meanwhile on the guest wallet
+        leaveActiveGame(); // a game opened meanwhile belongs to the guest
         this.currentUser = res.user;
         window.appState.loadFromAuth();
         window.fairnessEngine.renderLiveFeed();
-    }
-
-    // Called as the page closes. The server ignores any change it already has.
-    sendAllNow() {
-        this.pending.forEach(change => this.request('wallet/changes', change));
     }
 
     async register(details) {
@@ -53,35 +44,19 @@ class AuthSystem {
     }
 
     async logout() {
-        await this.flush();
         const res = await this.request('logout', {});
         if (res.ok) this.endSession();
         return res;
     }
 
     endSession() {
-        clearTimeout(this.retryTimer);
-        this.pending = [];
         this.currentUser = null;
-    }
-
-    syncWallet(walletAmount, isWin = false) {
-        if (!this.currentUser) {
-            localStorage.setItem(this.GUEST_WALLET_KEY, walletAmount);
-            return;
-        }
-        const amount = walletAmount - this.currentUser.wallet;
-        if (amount === 0) return;
-        this.currentUser.wallet = walletAmount;
-        this.pending.push({ id: this.newId(), playerId: this.currentUser.playerId, amount, win: isWin });
-        this.flush();
     }
 
     // Places a bet in a game the server plays in one step. Returns the answer, or null if the account changed meanwhile.
     async placeBet(path, bet) {
         const { playerId } = this.currentUser;
         const request = { id: this.newId(), ...bet }; // steps of a round bring the id of the round
-        await this.flush(); // results of other games first, so the server knows the balance
         let res;
         // The same id is sent again after a lost connection, so one press can never bet twice
         for (let attempt = 0; attempt < 3; attempt++) {
@@ -92,10 +67,9 @@ class AuthSystem {
         return this.currentUser && this.currentUser.playerId === playerId ? res : null;
     }
 
-    // Balance sent by a game that runs on the server
+    // Every balance comes from the server
     setServerBalance(balance) {
-        // With changes still on their way, the answer to the last one brings the right balance
-        if (!this.currentUser || this.pending.length > 0) return;
+        if (!this.currentUser) return;
         const change = balance - this.currentUser.wallet;
         if (change === 0) return;
         this.currentUser.wallet = balance;
@@ -107,46 +81,6 @@ class AuthSystem {
     newId() {
         const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
         return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
-    }
-
-    // Sends pending changes one by one, in order
-    flush() {
-        if (!this.flushing) this.flushing = this.sendPending().finally(() => { this.flushing = null; });
-        return this.flushing;
-    }
-
-    async sendPending() {
-        clearTimeout(this.retryTimer);
-        while (this.pending.length > 0) {
-            const res = await this.request('wallet/changes', this.pending[0]);
-            if (res.ok) {
-                this.pending.shift();
-                if (this.pending.length === 0) {
-                    this.currentUser = res.user;
-                    window.appState.loadFromAuth();
-                }
-            } else if (res.status === 0 || res.status >= 500) {
-                this.retryTimer = setTimeout(() => this.flush(), 3000);
-                return;
-            } else if (res.status === 401 || res.status === 409) {
-                this.endSession();
-                window.appState.loadFromAuth();
-                window.showToast(res.msg, 'error');
-                return;
-            } else {
-                this.pending.shift(); // refused for good: show the server's balance again
-                const me = await this.request('me');
-                if (me.ok && this.pending.length === 0) {
-                    this.currentUser = me.user;
-                    window.appState.loadFromAuth();
-                }
-            }
-        }
-    }
-
-    getGuestWallet() {
-        const saved = parseInt(localStorage.getItem(this.GUEST_WALLET_KEY));
-        return isNaN(saved) ? 10000 : saved;
     }
 }
 
@@ -187,7 +121,7 @@ async function withBusyForm(form, task) {
 
 async function handleRegisterSubmit(e) {
     e.preventDefault();
-    switchView('dashboard'); // settle any open bet on the current wallet first
+    switchView('dashboard'); // settle any open bet first
     const username = document.getElementById('reg-username').value;
     const mobile = document.getElementById('reg-mobile').value;
     const password = document.getElementById('reg-password').value;
@@ -212,7 +146,7 @@ async function handleRegisterSubmit(e) {
 
 async function handleLoginSubmit(e) {
     e.preventDefault();
-    switchView('dashboard'); // settle any open bet on the current wallet first
+    switchView('dashboard'); // settle any open bet first
     const identifier = document.getElementById('login-identifier').value;
     const password = document.getElementById('login-password').value;
 
@@ -234,7 +168,7 @@ async function handleLoginSubmit(e) {
 
 function handleGuestContinue() {
     closeModal('modal-auth');
-    window.showToast('Playing in Guest Mode. Register anytime to save your Player ID!', 'info');
+    window.showToast('Guest mode: Tappy Bird aur Aim & Win khel sakte hain. Baaki games ke liye login karein.', 'info');
 }
 
 function openProfileModal() {

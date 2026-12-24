@@ -61,8 +61,8 @@
 
         <div class="header-actions">
             <div class="wallet-badge" id="user-balance-wrap">
-                <span class="wallet-balance" id="user-wallet-balance" title="Demo chips">₹10,000</span>
-                <button class="btn-add-chips" onclick="openModal('modal-deposit')">Add chips</button>
+                <span class="wallet-balance" id="user-wallet-balance" title="Demo chips">₹0</span>
+                <button class="btn-add-chips" onclick="rewards.open('modal-deposit')">Add chips</button>
             </div>
             <button class="btn-icon" id="btn-sound-toggle" aria-label="Mute sound" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg></button>
             <button class="user-profile-badge" onclick="openProfileModal()" aria-label="Player profile">
@@ -86,10 +86,10 @@
             <button class="sidebar-nav-item" data-cat="card" onclick="filterGames('card')"><svg class="icon" aria-hidden="true"><use href="#i-cards"/></svg>Card tables<span class="nav-count" data-count="card"></span></button>
             <button class="sidebar-nav-item" data-cat="arcade" onclick="filterGames('arcade')"><svg class="icon" aria-hidden="true"><use href="#i-target"/></svg>Arcade<span class="nav-count" data-count="arcade"></span></button>
             <div class="sidebar-divider"></div>
-            <button class="sidebar-nav-item" onclick="openSpinModal()"><svg class="icon" aria-hidden="true"><use href="#i-wheel"/></svg>Daily spin</button>
+            <button class="sidebar-nav-item" onclick="rewards.open('modal-spin')"><svg class="icon" aria-hidden="true"><use href="#i-wheel"/></svg>Daily spin</button>
             <button class="sidebar-nav-item" onclick="openPromoModal()"><svg class="icon" aria-hidden="true"><use href="#i-gift"/></svg>Invite a friend</button>
             <button class="sidebar-nav-item" onclick="openProfileModal()"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>My player ID</button>
-            <button class="sidebar-nav-item" onclick="openFairModal()"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Provably fair</button>
+            <button class="sidebar-nav-item" onclick="openModal('modal-fair')"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Provably fair</button>
             <p class="sidebar-note">Demo chips only. They have no cash value and cannot be withdrawn.</p>
         </aside>
 
@@ -102,7 +102,7 @@
                         <p>Twenty-four card, crash, lottery and arcade games, all played with free demo chips.</p>
                         <div class="hero-cta-row">
                             <button class="btn-promo-action" onclick="switchView('game-aviator')">Play Aviator</button>
-                            <button class="btn-secondary" onclick="openSpinModal()">Take today's spin</button>
+                            <button class="btn-secondary" onclick="rewards.open('modal-spin')">Take today's spin</button>
                         </div>
                     </div>
                     <svg class="hero-art" viewBox="0 0 520 260" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
@@ -967,19 +967,17 @@
             <div class="game-view-header">
                 <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
                 <div class="game-view-title">Tappy Bird</div>
-                <div style="color:var(--accent); font-weight:800;" id="tappy-mult-text">1.00x</div>
+                <div class="arcade-score" id="tappy-score"></div>
             </div>
 
             <div class="mines-board-container" style="text-align:center;">
                 <canvas id="tappy-canvas" onpointerdown="if(window.tappyBirdGame) window.tappyBirdGame.flap()"></canvas>
 
                 <div style="display:flex; justify-content:center; gap:12px; margin-top:16px;">
-                    <button class="btn-promo-action" id="tappy-start-btn" onclick="window.tappyBirdGame.startGame()">START BIRD (₹100)</button>
-                    <button class="btn-tp-action btn-tp-see" id="tappy-flap-btn" style="display:none;" onclick="window.tappyBirdGame.flap()">FLAP WINGS </button>
-                    <button class="btn-cashout-glow" id="tappy-cash-btn" style="display:none;" onclick="window.tappyBirdGame.cashOut()">CASH OUT</button>
+                    <button class="btn-promo-action" id="tappy-start-btn" onclick="window.tappyBirdGame.startGame()">Shuru karein</button>
+                    <button class="btn-tp-action btn-tp-see" id="tappy-flap-btn" style="display:none;" onclick="window.tappyBirdGame.flap()">Udaan</button>
                 </div>
-
-                <div class="chip-selector-bar" id="tappy-chips"></div>
+                <p class="paytable-note">Free game: na bet lagti hai, na chips milte hain. Har gate ka 1 point. Space bhi daba sakte hain.</p>
             </div>
         </div>
 
@@ -988,16 +986,15 @@
             <div class="game-view-header">
                 <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
                 <div class="game-view-title">Aim &amp; Win</div>
-                <div>Shot: <strong id="aim-shot-cost" style="color:var(--accent);">₹100</strong></div>
+                <div class="arcade-score" id="aim-score"></div>
             </div>
 
             <div class="aviator-container">
                 <div class="aim-arena" id="aim-targets-arena"></div>
-                <div style="text-align:center; margin-top:14px; font-size:13px; color:var(--muted);">
-                    Tap a moving target. Chance to win: 2x 48%, 5x 19%, 10x 10%, 25x 4%. A shot that misses every target loses.
+                <div class="arcade-end">
+                    <button class="btn-promo-action" onclick="window.aimAndWinGame.restart()">Naya game</button>
                 </div>
-
-                <div class="chip-selector-bar" id="aim-chips"></div>
+                <p class="paytable-note">Free game: na bet lagti hai, na chips milte hain. 10 teer hain. Chhota aur tez target zyada points deta hai.</p>
             </div>
         </div>
 
@@ -1207,39 +1204,31 @@
         <button class="mbn-item active" data-view="dashboard" onclick="filterGames('all')"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Lobby</button>
         <button class="mbn-item" data-view="game-aviator" onclick="switchView('game-aviator')"><svg class="icon" aria-hidden="true"><use href="#i-trend"/></svg>Aviator</button>
         <button class="mbn-item" data-view="game-teen-patti" onclick="switchView('game-teen-patti')"><svg class="icon" aria-hidden="true"><use href="#i-cards"/></svg>3 Patti</button>
-        <button class="mbn-item" onclick="openSpinModal()"><svg class="icon" aria-hidden="true"><use href="#i-wheel"/></svg>Spin</button>
+        <button class="mbn-item" onclick="rewards.open('modal-spin')"><svg class="icon" aria-hidden="true"><use href="#i-wheel"/></svg>Spin</button>
         <button class="mbn-item" onclick="openProfileModal()"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Profile</button>
     </nav>
 
     <!-- ================= MODALS ================= -->
     <div class="app-modal-overlay" id="modal-deposit">
-        <div class="modal-card " role="dialog" aria-modal="true" aria-label="Add demo chips">
+        <div class="modal-card " role="dialog" aria-modal="true" aria-label="Free test chips">
             <button class="modal-close-btn" aria-label="Close" onclick="closeModal('modal-deposit')"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-            <h2 class="modal-title">Add demo chips</h2>
-            <p class="modal-text">Free, instant, and only for playing here. No payment involved.</p>
-            <div class="deposit-options-grid">
-                <button class="deposit-option-btn" onclick="addDemoCash(1000)">₹1,000</button>
-                <button class="deposit-option-btn" onclick="addDemoCash(5000)">₹5,000</button>
-                <button class="deposit-option-btn" onclick="addDemoCash(10000)">₹10,000</button>
-                <button class="deposit-option-btn" onclick="addDemoCash(25000)">₹25,000</button>
-                <button class="deposit-option-btn" onclick="addDemoCash(50000)">₹50,000</button>
-                <button class="deposit-option-btn" onclick="addDemoCash(100000)">₹1,00,000</button>
-            </div>
+            <h2 class="modal-title">Free test chips</h2>
+            <p class="modal-text">Sirf yahan khelne ke liye, koi payment nahi. <span id="free-chips-left"></span></p>
+            <div class="deposit-options-grid" id="free-chips"></div>
         </div>
     </div>
-
     <div class="app-modal-overlay" id="modal-spin">
         <div class="modal-card center" role="dialog" aria-modal="true" aria-label="Daily spin">
             <button class="modal-close-btn" aria-label="Close" onclick="closeModal('modal-spin')"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
             <h2 class="modal-title">Daily spin</h2>
-            <p class="modal-text">One free spin a day, worth ₹200 to ₹10,000 in demo chips.</p>
+            <p class="modal-text" id="spin-text"></p>
             <div class="spin-wheel-container">
                 <div class="wheel-frame">
                     <div class="wheel-pointer"></div>
                     <div class="wheel-disc" id="spin-disc"></div>
                 </div>
                 <div id="daily-spin-result" class="spin-result" aria-live="polite"></div>
-                <button class="btn-spin-now" id="daily-spin-btn" onclick="spinWheel()">Spin now</button>
+                <button class="btn-spin-now" id="daily-spin-btn" onclick="rewards.spin()">Spin karein</button>
             </div>
         </div>
     </div>
@@ -1297,7 +1286,7 @@
                 <div><dt>Member since</dt><dd id="prof-joined">-</dd></div>
             </dl>
             <div class="modal-actions">
-                <button class="btn-promo-action" onclick="closeModal('modal-profile'); openModal('modal-deposit');">Add chips</button>
+                <button class="btn-promo-action" onclick="closeModal('modal-profile'); rewards.open('modal-deposit');">Add chips</button>
                 <button class="btn-secondary" onclick="handleLogout()">Log out</button>
             </div>
         </div>
@@ -1356,15 +1345,9 @@
         <div class="modal-card wide" role="dialog" aria-modal="true" aria-label="Provably fair">
             <button class="modal-close-btn" aria-label="Close" onclick="closeModal('modal-fair')"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
             <h2 class="modal-title">Provably fair</h2>
-            <p class="modal-text">Each result comes from SHA-256 of the server seed, client seed, round number and game. You see the server seed's hash before you play and the seed itself after you rotate, so finished rounds can be checked. This covers the games that still run in this browser, so both seeds are kept here too. Games that run on the server have their own check on their game page.</p>
-            <dl class="fair-list">
-                <div><dt>Server seed hash (active)</dt><dd class="mono" id="fair-server-hash"></dd></div>
-                <div><dt>Client seed</dt><dd class="mono" id="fair-client-seed"></dd></div>
-                <div><dt>Next round number</dt><dd class="mono" id="fair-nonce"></dd></div>
-                <div><dt>Previous server seed (revealed)</dt><dd class="mono" id="fair-prev-seed"></dd></div>
-            </dl>
-            <table class="record-table"><thead><tr><th>Game</th><th>Round hash</th><th>Check</th></tr></thead><tbody id="fair-rounds"></tbody></table>
-            <button class="btn-promo-action btn-block" onclick="rotateFairSeed()">Rotate seeds and verify</button>
+            <p class="modal-text">Bet wale games ke result server banata hai. Limbo, Crash, Mines, Win Go jaise games mein aap khud jaanch sakte hain ki result bet ke baad badla nahi gaya: game kholein aur neeche <strong>"Provably fair: rounds jaanchein"</strong> dabayein.</p>
+            <p class="modal-text">Server apne seed ka hash khelne se pehle dikhata hai aur seed baad mein. Aapka browser usse har round dobara ginkar milata hai.</p>
+            <p class="modal-text">3 Patti, Rummy, Coin Flip aur Daily spin mein ye jaanch abhi nahi hai.</p>
         </div>
     </div>
 
@@ -1374,6 +1357,8 @@
     <script src="js/sound.js"></script>
     <script src="js/fairness.js"></script>
     <script src="js/auth.js"></script>
+    <script src="games/rewardRules.js"></script>
+    <script src="js/rewards.js"></script>
     <script src="js/tableClient.js"></script>
     <script src="games/stepRules.js"></script>
     <script src="js/stepGame.js"></script>

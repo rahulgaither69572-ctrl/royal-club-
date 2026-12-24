@@ -233,11 +233,12 @@ function createAdmin(db, { secureCookies, settings }) {
     });
     router.post('/games/:game', async (req, res) => {
         const body = req.body || {};
-        const { open, maxBet } = body;
         const { game } = req.params;
         if (!Object.hasOwn(GAMES, game)) throw new ApiError(404, 'Yeh game nahi mila.');
         const reason = readReason(body);
-        const [least, most] = GAMES[game].bets;
+        const { open } = body;
+        const maxBet = GAMES[game].bets ? body.maxBet : 0;
+        const [least, most] = GAMES[game].bets || [0, 0];
         if (typeof open !== 'boolean' || !Number.isInteger(maxBet) || maxBet < least || maxBet > most) {
             throw new ApiError(400, `Sabse badi bet ₹${least} se ₹${most.toLocaleString('en-IN')} ke beech rakhein.`);
         }

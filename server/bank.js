@@ -28,6 +28,8 @@ function createBank(db) {
     }
 
     return {
+        move,
+
         async getBalance(userId) {
             const { rows } = await db.query("SELECT balance FROM users WHERE id = $1 AND status = 'active'", [userId]);
             return rows[0] ? Number(rows[0].balance) : null;

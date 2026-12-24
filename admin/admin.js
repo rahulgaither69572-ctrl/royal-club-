@@ -4,7 +4,7 @@ const view = $('view');
 const dialog = $('dialog');
 
 const GAMES = { teen_patti: '3 Patti', rummy: 'Rummy', coin_flip: 'Coin Flip', limbo: 'Limbo', gem_temple: 'Gem Temple', sky_builder: 'Sky Builder', dice: 'Dice', mines: 'Mines', chicken_road: 'Chicken Road', tower_rush: 'Tower Rush', balloon: 'Balloon Mania', dragon_tiger: 'Dragon vs Tiger', andar_bahar: 'Andar Bahar', aviator: 'Aviator', fortune_gems: 'Fortune Gems', wheelout: 'Wheel Out', scratch: 'Scratch & Win', color: 'Win Go', k3: 'K3 Lotre', '5d': '5D Lotre', trx: 'TRX Win Go', crash: 'Crash' };
-const REASONS = { signup: 'Signup bonus', browser_game: 'Browser game', admin: 'Admin ne badla' };
+const REASONS = { signup: 'Signup bonus', browser_game: 'Browser game (purana)', daily_spin: 'Daily spin', free_chips: 'Free chips', admin: 'Admin ne badla' };
 const STEPS = { boot: 'boot', bet: 'bet', win: 'jeet', return: 'wapas', refund: 'refund' };
 const ACTIONS = { setup: 'Admin banaya / password badla', login: 'Login', login_failed: 'Galat password', block: 'Block', unblock: 'Unblock', chips: 'Chips badle', game: 'Game setting' };
 const PHASES = { waiting: 'Intezaar', starting: 'Shuru ho raha hai', betting: 'Khel rahe hain', playing: 'Khel rahe hain', show: 'Hand khatam' };
@@ -144,18 +144,18 @@ const PAGES = {
 
     async games() {
         const { games } = await api('games');
-        const list = server => table([
+        const list = withBets => table([
             ['Game', g => g.title], ['Status', g => el('span', { class: `a-tag ${g.open ? '' : 'blocked'}` }, g.open ? 'Chalu' : 'Band')],
-            ...(server ? [['Sabse badi bet', g => chips(g.maxBet), 'num']] : []),
+            ...(withBets ? [['Sabse badi bet', g => chips(g.maxBet), 'num']] : []),
             ['', g => el('button', { class: 'btn-secondary', onclick: () => changeGame(g) }, 'Badlein')]
-        ], games.filter(g => g.server === server));
+        ], games.filter(g => !!g.bets === withBets));
         return [
             el('h1', {}, 'Games'),
-            el('h2', {}, 'Server wale games'),
+            el('h2', {}, 'Bet wale games'),
             el('p', { class: 'a-note' }, 'Band karne par nayi bet turant ruk jaati hai. Chalu round aur hands poore ho sakte hain.'),
             list(true),
-            el('h2', {}, 'Browser wale games'),
-            el('p', { class: 'a-note' }, 'Inke result abhi player ke browser mein bante hain. Band karne par ye sirf lobby se band dikhte hain, aur bet limit nahi lagti.'),
+            el('h2', {}, 'Free games'),
+            el('p', { class: 'a-note' }, 'Inme na bet lagti hai, na chips milte hain. Band karne par ye lobby mein band dikhte hain.'),
             list(false)
         ];
     },
@@ -243,12 +243,12 @@ function changeChips(user) {
 }
 
 function changeGame(game) {
-    const [least, most] = game.bets;
+    const [least, most] = game.bets || [0, 0];
     const open = el('select', { class: 'field-input', id: 'd-open' }, el('option', { value: '1', selected: game.open }, 'Chalu'), el('option', { value: '', selected: !game.open }, 'Band'));
     const max = el('input', { class: 'field-input', id: 'd-max', type: 'number', min: least, max: most, step: 1, value: game.maxBet, required: true, inputmode: 'numeric' });
-    reasonForm(game.title, game.server ? 'Players par turant laagu hoga.' : 'Ye game abhi browser mein chalta hai: sirf lobby mein band hoga.', [
+    reasonForm(game.title, 'Players par turant laagu hoga.', [
         el('div', {}, el('label', { for: 'd-open' }, 'Status'), open),
-        ...(game.server ? [el('div', {}, el('label', { for: 'd-max' }, `Sabse badi bet (${chips(least)} se ${chips(most)})`), max)] : [])
+        ...(game.bets ? [el('div', {}, el('label', { for: 'd-max' }, `Sabse badi bet (${chips(least)} se ${chips(most)})`), max)] : [])
     ], 'Save karein', reason => api(`games/${game.game}`, { open: !!open.value, maxBet: Number(max.value), reason }));
 }
 

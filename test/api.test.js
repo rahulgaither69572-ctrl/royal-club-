@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const crypto = require('crypto');
 const { openDb } = require('../server/db');
 const { createApp } = require('../server/app');
+const { drawSlice } = require('../server/rewards');
+const { REWARDS } = require('../games/rewardRules');
 
 let db, server, base;
 
@@ -94,27 +96,66 @@ test('blocked players lose access', async () => {
     assert.equal((await call('/api/login', { identifier: reg.body.user.playerId, password: 'correct horse' })).status, 403);
 });
 
-test('wallet changes are counted once and match the ledger', async () => {
-    const reg = await newPlayer();
-    const { playerId } = reg.body.user;
-    const send = (amount, win = false, id = crypto.randomUUID(), pid = playerId) =>
-        call('/api/wallet/changes', { id, playerId: pid, amount, win }, reg.cookie);
-
-    const id = crypto.randomUUID();
-    await send(-500, false, id);
-    assert.equal((await send(-500, false, id)).body.user.wallet, 9500);
-    const won = await send(6000, true);
-    assert.equal(won.body.user.wallet, 15500);
-    assert.equal(won.body.user.vipLevel, 'VIP 2');
-    await Promise.all(Array.from({ length: 20 }, () => send(-100)));
-    assert.equal((await call('/api/me', null, reg.cookie)).body.user.wallet, 13500);
-    assert.equal((await send(-999999)).body.user.wallet, 0);
-    assert.equal((await send(1.5)).status, 400);
-    assert.equal((await send(100, false, crypto.randomUUID(), 'RC-1')).status, 409);
-
+const ledgerMatches = async playerId => {
     const { rows } = await db.query(
         'SELECT u.balance, sum(l.amount) AS total FROM users u JOIN ledger l ON l.user_id = u.id WHERE u.player_id = $1 GROUP BY u.id', [playerId]);
     assert.equal(Number(rows[0].balance), Number(rows[0].total));
+};
+
+test('a browser cannot change its balance', async () => {
+    const reg = await newPlayer();
+    const { playerId } = reg.body.user;
+    assert.equal((await call('/api/wallet/changes', { id: crypto.randomUUID(), playerId, amount: 5000, win: true }, reg.cookie)).status, 404);
+    assert.equal((await call('/api/me', null, reg.cookie)).body.user.wallet, 10000);
+});
+
+test('one daily spin, which pays what the wheel shows', async () => {
+    assert.deepEqual([...new Set(REWARDS.SPIN)].sort((a, b) => a - b), [0, 20, 30]);
+    assert.equal((await call('/api/rewards/spin', { id: crypto.randomUUID() })).status, 401);
+    const reg = await newPlayer();
+    const { playerId } = reg.body.user;
+    const spin = (id = crypto.randomUUID()) => call('/api/rewards/spin', { id }, reg.cookie);
+    assert.equal((await spin('x')).status, 400);
+    assert.equal((await call('/api/rewards', null, reg.cookie)).body.spun, false);
+
+    const ids = Array.from({ length: 5 }, () => crypto.randomUUID());
+    const answers = await Promise.all(ids.map(spin));
+    const first = answers.findIndex(a => a.status === 200);
+    assert.deepEqual(answers.map(a => a.status).sort(), [200, 409, 409, 409, 409]);
+    const { slice, prize, balance } = answers[first].body;
+    assert.equal(prize, REWARDS.SPIN[slice]);
+    assert.equal(balance, 10000 + prize);
+    assert.deepEqual((await spin(ids[first])).body, answers[first].body, 'a retry gets the same answer');
+    assert.equal((await call('/api/rewards', null, reg.cookie)).body.spun, true);
+    assert.equal((await call('/api/me', null, reg.cookie)).body.user.wallet, balance);
+
+    await db.query('UPDATE daily_spins SET day = day - 1');
+    assert.equal((await spin()).status, 200, 'the next day');
+    await ledgerMatches(playerId);
+});
+
+test('every slice of the daily wheel comes up equally often', () => {
+    const counts = REWARDS.SPIN.map(() => 0);
+    const spins = 60000;
+    for (let i = 0; i < spins; i++) counts[drawSlice()]++;
+    const p = 1 / counts.length;
+    counts.forEach(c => assert.ok(Math.abs(c - spins * p) < 5 * Math.sqrt(spins * p * (1 - p)), counts.join()));
+});
+
+test('free chips stop at the daily limit', async () => {
+    const reg = await newPlayer();
+    const take = (amount, id = crypto.randomUUID()) => call('/api/rewards/chips', { id, amount }, reg.cookie);
+    for (const amount of [0, -1000, 999, 100000, '1000', null]) assert.equal((await take(amount)).status, 400, String(amount));
+    const id = crypto.randomUUID();
+    await take(5000, id);
+    assert.deepEqual((await take(5000, id)).body, { balance: 15000, chipsLeft: 5000 });
+    assert.equal((await take(10000)).status, 409);
+    const answers = await Promise.all(Array.from({ length: 8 }, () => take(1000)));
+    assert.equal(answers.filter(a => a.status === 200).length, 5);
+    assert.equal((await call('/api/me', null, reg.cookie)).body.user.wallet, 20000);
+    await db.query("UPDATE ledger SET created_at = created_at - interval '1 day'");
+    assert.equal((await take(10000)).status, 200, 'the next day');
+    await ledgerMatches(reg.body.user.playerId);
 });
 
 test('only public files are served, and only JSON is accepted', async () => {
