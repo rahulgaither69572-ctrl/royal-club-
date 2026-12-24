@@ -18,7 +18,7 @@ async function start(timing) {
     db = await openDb({ memory: true });
     app = createApp(db, { secureCookies: false });
     server = http.createServer(app);
-    realtime = app.locals.realtime = createRealtime(server, db, { timing, decks: { teen_patti: nextDeckOrShuffle, rummy: rummyDeck, crash: () => table.crash } });
+    realtime = app.locals.realtime = createRealtime(server, db, { settings: app.locals.settings, timing, decks: { teen_patti: nextDeckOrShuffle, rummy: rummyDeck, crash: () => table.crash } });
     await new Promise(resolve => server.listen(0, resolve));
     base = `localhost:${server.address().port}`;
 }

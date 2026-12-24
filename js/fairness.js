@@ -2,7 +2,7 @@
 //
 // Every round uses SHA-256(serverSeed:clientSeed:nonce:game:index). The hash of the server
 // seed is shown while it is in use; the seed itself is revealed once the player rotates it,
-// so past rounds can be recomputed. These games run in the browser, so both seeds live here. 3 Patti, Rummy, Coin Flip, Limbo, Gem Temple, Sky Builder and Crash run on the server.
+// so past rounds can be recomputed. These games run in the browser, so both seeds live here. Games on the server use server/fairness.js.
 class FairnessEngine {
     constructor() {
         this.STATE_KEY = 'gp_fair_state';

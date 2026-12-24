@@ -87,6 +87,7 @@ test('cancel, bad bets, and bets after the start', async () => {
     await betting(p);
     for (const [body, message] of [[{ slot: 2, amount: 100 }, /Galat/], [{ slot: 0, amount: 5 }, /₹10/], [{ slot: 0, amount: 5001 }, /5,000/],
         [{ slot: 0, amount: 100.5 }, /₹10/], [{ slot: 0, amount: 100, auto: 100 }, /1.01x/], [{ slot: 0, amount: 200 }, /chips nahi/]]) {
+        await betting(p);
         p.send({ type: 'bet', ...body });
         assert.match(await p.error(), message, JSON.stringify(body));
     }

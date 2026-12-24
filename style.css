@@ -183,6 +183,7 @@ h1, h2, h3, h4 { line-height: 1.2; font-weight: 700; }
 .games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 24px 18px; }
 .game-card { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 8px; text-align: left; border-radius: var(--radius); }
 .game-art { grid-column: 1 / -1; width: 100%; aspect-ratio: 160 / 110; border-radius: var(--radius); margin-bottom: 10px; transition: transform 0.18s ease-out; }
+.game-card.closed { opacity: 0.45; }
 .game-card:hover .game-art { transform: translateY(-4px); }
 .game-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .game-tag { font-size: 13px; color: var(--muted); white-space: nowrap; }
@@ -226,7 +227,6 @@ h1, h2, h3, h4 { line-height: 1.2; font-weight: 700; }
 .chip-btn.active { border-color: var(--accent); color: var(--accent); }
 .dt-table-container .chip-btn, .ab-table-container .chip-btn, .tp-table-container .chip-btn { background: var(--felt-deep); }
 
-.fair-hash-pill { font: 12px Consolas, Menlo, monospace; color: var(--muted); }
 
 /* Cards */
 .game-card-view, .tp-card-view, .mini-card, .rummy-card { background: #fbf8f0; border: 1px solid #cfc8b6; border-radius: 8px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3); user-select: none; }

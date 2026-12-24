@@ -22,9 +22,10 @@ class Table {
     //   static GAME, SEATS           name in the database, number of seats
     //   static entry(stake)          chips a player needs to be dealt in
     //   static ante(stake)           chips taken from each player when a hand starts
-    // send(userId, message) delivers to a player; onLeave(userId) is called when a seat is freed
-    constructor({ stake, bank, send, onLeave = () => {}, timing = {}, deck }) {
-        Object.assign(this, { stake, bank, send, onLeave });
+    // send(userId, message) delivers to a player; onLeave(userId) is called when a seat is freed;
+    // refusal() says why no new hand may start, or null
+    constructor({ stake, bank, send, onLeave = () => {}, refusal = () => null, timing = {}, deck }) {
+        Object.assign(this, { stake, bank, send, onLeave, refusal });
         if (deck) this.deck = deck;
         this.timing = { ...TIMING, ...this.constructor.TIMING, ...timing };
         this.game = this.constructor.GAME;
@@ -125,6 +126,8 @@ class Table {
     }
 
     async deal() {
+        const refusal = this.refusal();
+        if (refusal) this.players.forEach(p => this.removeSeat(p, refusal));
         for (const p of this.players) {
             if (p.offline) this.removeSeat(p, '');
             else if (p.idle) this.removeSeat(p, 'Aapne apni baari nahi kheli, isliye table se hata diya gaya. Dobara join kar sakte hain.');

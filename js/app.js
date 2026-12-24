@@ -197,6 +197,10 @@ function leaveActiveGame() {
 function switchView(viewName, fromHistory = false) {
     const screen = document.getElementById(`view-${viewName}`);
     if (!screen) return;
+    if (!window.gameStatus.canEnter(viewName)) {
+        window.showToast('Yeh game abhi band hai.', 'info');
+        return;
+    }
     window.soundSystem.click();
     leaveActiveGame();
 
@@ -210,7 +214,10 @@ function switchView(viewName, fromHistory = false) {
     document.querySelectorAll('.mbn-item').forEach(b => b.classList.toggle('active', b.dataset.view === viewName));
 
     const config = GAME_VIEWS[viewName];
-    if (!config) return;
+    if (!config) {
+        window.gameStatus.load();
+        return;
+    }
     const game = new window[config.cls]();
     window[config.ref] = game;
     window.appState.activeGame = game;
@@ -426,6 +433,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.appState.loadFromAuth(true);
     const restored = window.authSystem.restore();
     initLobby();
+    window.gameStatus.load();
     window.fairnessEngine.renderLiveFeed();
 
     // An invite link fills in the referral code on the register form

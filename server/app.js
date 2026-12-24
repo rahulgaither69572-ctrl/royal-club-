@@ -10,6 +10,9 @@ const { LIMBO } = require('../games/limboRules');
 const { GEM_TEMPLE } = require('../games/gemTempleRules');
 const { SKY_BUILDER } = require('../games/skyBuilderRules');
 const { createSkyBuilder } = require('./skyBuilder');
+const { STEP_GAMES } = require('../games/stepRules');
+const { createStepGames } = require('./stepGames');
+const { GAMES, createSettings } = require('./settings');
 const { createAdmin } = require('./admin');
 const { ApiError, createLimiter, text, isUuid } = require('./http');
 const { COOKIE, hashToken, readToken, findUser } = require('./sessions');
@@ -168,9 +171,21 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
     api.get('/me', requireUser, (req, res) => res.json({ user: publicUser(req.user) }));
 
     const bank = createBank(db);
+    const settings = app.locals.settings = createSettings(db);
+    api.use('/games', async (req, res, next) => {
+        await settings.load();
+        next();
+    });
+    const checkGame = (game, amount) => {
+        const refusal = settings.refusal(game, amount);
+        if (refusal) throw new ApiError(403, refusal);
+    };
+    api.get('/games', (req, res) => res.json({ games: settings.list() }));
+
     api.post('/games/coin-flip', requireUser, async (req, res) => {
         const { id, side, amount } = req.body || {};
         if (!isUuid(id) || !coinFlip.isValidBet(side, amount)) throw new ApiError(400, 'Galat bet.');
+        checkGame('coin_flip', amount);
         const played = await bank.playInstant(id, 'coin_flip', req.user.id, amount, () => coinFlip.flip(side, amount));
         if (!played) throw new ApiError(400, 'Itne chips nahi hain.');
         const { detail, balance } = played;
@@ -182,6 +197,7 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
         const { id, target, amount } = req.body || {};
         if (!isUuid(id) || !Number.isInteger(amount) || amount < 10 || amount > 5000
             || !Number.isInteger(target) || target < LIMBO.MIN_TARGET || target > LIMBO.MAX_TARGET) throw new ApiError(400, 'Galat bet.');
+        checkGame('limbo', amount);
         // Payouts are whole chips, so a tiny bet on a tiny target could win nothing at all
         if (LIMBO.payout(amount, target) <= amount) throw new ApiError(400, 'Is target par jeet 1 chip se kam hai. Target ya bet badhayein.');
         const played = await bank.playInstant(id, 'limbo', req.user.id, amount, async tx => {
@@ -197,6 +213,7 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
         const { id, amount, extra } = req.body || {};
         if (!isUuid(id) || typeof extra !== 'boolean' || !Number.isInteger(amount) || amount % GEM_TEMPLE.MIN_BET !== 0
             || amount < GEM_TEMPLE.MIN_BET || amount > GEM_TEMPLE.MAX_BET) throw new ApiError(400, 'Galat bet.');
+        checkGame('gem_temple', amount);
         const cost = GEM_TEMPLE.cost(amount, extra);
         const played = await bank.playInstant(id, 'gem_temple', req.user.id, cost, tx => fairness.playRound(tx, req.user.id,
             (...seeds) => ({ amount, extra, cost, ...GEM_TEMPLE.play(...seeds, amount, extra, fairness.sha256) })));
@@ -205,12 +222,60 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
         res.json({ ...spin, balance: played.balance });
     });
 
+    const isAmount = amount => Number.isInteger(amount) && amount >= STEP_GAMES.MIN_BET && amount <= STEP_GAMES.MAX_BET;
+    api.post('/games/dice', requireUser, async (req, res) => {
+        const { id, amount, target, over } = req.body || {};
+        if (!isUuid(id) || !isAmount(amount) || typeof over !== 'boolean' || !Number.isInteger(target) || target < 2 || target > 98) throw new ApiError(400, 'Galat bet.');
+        checkGame('dice', amount);
+        const prize = STEP_GAMES.payout(amount, STEP_GAMES.dice.multiplier(target, over));
+        if (prize <= amount) throw new ApiError(400, 'Itne bade chance par jeet 1 chip se kam hai. Chance kam ya bet zyada karein.');
+        const played = await bank.playInstant(id, 'dice', req.user.id, amount, tx => fairness.playRound(tx, req.user.id, (serverSeed, clientSeed, nonce) => {
+            const result = STEP_GAMES.dice.roll({ serverSeed, clientSeed, nonce }, fairness.sha256);
+            return { amount, target, over, result, payout: STEP_GAMES.dice.wins(result, target, over) ? prize : 0 };
+        }));
+        if (!played) throw new ApiError(400, 'Itne chips nahi hain.');
+        const { seed, player, ...roll } = played.detail;
+        res.json({ ...roll, balance: played.balance });
+    });
+
+    // Mines, Chicken Road, Tower Rush and Balloon Mania
+    const steps = createStepGames(db, bank);
+    api.use('/games/rounds/:game', requireUser, (req, res, next) => {
+        if (!STEP_GAMES.has(req.params.game)) throw new ApiError(404, 'Yeh game nahi mila.');
+        next();
+    });
+    api.get('/games/rounds/:game', async (req, res) => res.json({ round: await steps.open(req.user.id, req.params.game) }));
+    api.post('/games/rounds/:game/start', async (req, res) => {
+        const { game } = req.params;
+        const { id, amount, option, choice } = req.body || {};
+        if (!isUuid(id) || !isAmount(amount) || !STEP_GAMES[game].isOption(option)
+            || (choice !== null && !STEP_GAMES[game].isChoice(choice, [], option))) throw new ApiError(400, 'Galat bet.');
+        checkGame(game, amount);
+        const played = await steps.start(req.user.id, game, { id, amount, option, choice });
+        if (!played) throw new ApiError(400, 'Itne chips nahi hain.');
+        res.json(played);
+    });
+    api.post('/games/rounds/:game/step', async (req, res) => {
+        const { id, steps: seen, choice } = req.body || {};
+        const played = isUuid(id) && Number.isInteger(seen) ? await steps.step(req.user.id, req.params.game, { id, steps: seen, choice }) : null;
+        if (played === undefined) throw new ApiError(400, 'Yeh nahi chun sakte.');
+        if (!played) throw new ApiError(404, 'Yeh round nahi mila.');
+        res.json(played);
+    });
+    api.post('/games/rounds/:game/cash-out', async (req, res) => {
+        const { id } = req.body || {};
+        const played = isUuid(id) && await steps.cashOut(req.user.id, req.params.game, id);
+        if (!played) throw new ApiError(404, 'Yeh round nahi mila.');
+        res.json(played);
+    });
+
     const sky = createSkyBuilder(db, bank);
     api.get('/games/sky-builder', requireUser, async (req, res) => res.json(await sky.overview(req.user.id)));
     api.post('/games/sky-builder/start', requireUser, async (req, res) => {
         const { id, amount, boost, bonus } = req.body || {};
         if (!isUuid(id) || typeof boost !== 'boolean' || typeof bonus !== 'boolean' || !Number.isInteger(amount)
             || amount < SKY_BUILDER.MIN_BET || amount > SKY_BUILDER.MAX_BET) throw new ApiError(400, 'Galat bet.');
+        checkGame('sky_builder', amount);
         const played = await sky.start(req.user.id, { id, amount, boost, bonus });
         if (!played) throw new ApiError(400, 'Itne chips nahi hain.');
         res.json(played);
@@ -229,7 +294,7 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
     });
 
     // Games that use the player's seeds. A pair of seeds is shared by all of them
-    const seedGame = value => (['gem_temple', 'sky_builder'].includes(value) ? value : 'limbo');
+    const seedGame = value => (['gem_temple', 'sky_builder', 'dice'].includes(value) || STEP_GAMES.has(value) ? value : 'limbo');
     const withPlayerLock = (userId, fn) => db.tx(async tx => {
         await tx.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
         return fn(tx);
@@ -241,12 +306,13 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
         const { clientSeed } = req.body || {};
         if (!fairness.isValidClientSeed(clientSeed)) throw new ApiError(400, 'Client seed 1-64 letters, numbers, _ ya - ka ho.');
         res.json(await withPlayerLock(req.user.id, async tx => {
-            if (!await fairness.rotate(tx, req.user.id, clientSeed)) throw new ApiError(409, 'Pehle apna chalu round poora karein, phir seeds badlein.');
+            const open = await fairness.rotate(tx, req.user.id, clientSeed);
+            if (open) throw new ApiError(409, `Pehle apna chalu ${GAMES[open].title} round poora karein, phir seeds badlein.`);
             return fairness.describe(tx, req.user.id, seedGame(req.body.game));
         }));
     });
 
-    // TEST CHIPS ONLY. All games except 3 Patti, Rummy, Coin Flip, Limbo, Gem Temple, Sky Builder and Crash still run in the browser, so the server has to believe the
+    // TEST CHIPS ONLY. The games marked false in settings.js still run in the browser, so the server has to believe the
     // amounts it is sent. Remove this route when the games run on the server.
     api.post('/wallet/changes', requireUser, async (req, res) => {
         const { id, playerId, amount, win } = req.body || {};
@@ -274,7 +340,7 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
         res.json({ user: publicUser(user) });
     });
 
-    const admin = createAdmin(db, { secureCookies });
+    const admin = createAdmin(db, { secureCookies, settings });
     app.locals.openAdminSetup = admin.openSetup;
     api.use('/admin', admin.router);
 

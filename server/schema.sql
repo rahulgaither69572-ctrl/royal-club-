@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS hands (
     game       TEXT NOT NULL,
     boot       BIGINT NOT NULL,
     status     TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done', 'refunded')),
-    detail     JSONB,                         -- cards and moves, written only after the hand ends (Sky Builder: after every floor)
+    detail     JSONB,                         -- cards and moves, written only after the hand ends (games of several steps: after every step, without what is still hidden)
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     ended_at   TIMESTAMPTZ
 );
@@ -65,7 +65,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS fair_seeds_current_idx ON fair_seeds (user_id,
 CREATE INDEX IF NOT EXISTS fair_seeds_user_idx ON fair_seeds (user_id, id);
 DROP INDEX IF EXISTS hands_seed_idx; -- replaced by the next one
 CREATE INDEX IF NOT EXISTS hands_game_idx ON hands (game, ended_at);
-CREATE INDEX IF NOT EXISTS hands_player_idx ON hands ((detail->>'player'), ended_at) WHERE game = 'sky_builder';
+DROP INDEX IF EXISTS hands_player_idx; -- replaced by the next one
+CREATE INDEX IF NOT EXISTS hands_player_game_idx ON hands ((detail->>'player'), game, ended_at);
 CREATE INDEX IF NOT EXISTS hands_fair_idx ON hands ((detail->>'seed'), game);
 
 -- Crash seeds. A chain is made backwards: the seed of each round is the SHA-256 of the seed of the round after it.
@@ -101,3 +102,10 @@ CREATE TABLE IF NOT EXISTS admin_log (
 );
 CREATE INDEX IF NOT EXISTS admin_log_user_idx ON admin_log (user_id, id);
 CREATE INDEX IF NOT EXISTS hands_created_idx ON hands (created_at);
+
+-- Games an admin has changed; all others are open with their usual limit
+CREATE TABLE IF NOT EXISTS game_settings (
+    game    TEXT PRIMARY KEY,
+    open    BOOLEAN NOT NULL,
+    max_bet BIGINT NOT NULL
+);

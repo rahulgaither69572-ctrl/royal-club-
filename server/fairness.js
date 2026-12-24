@@ -24,16 +24,16 @@ async function playRound(tx, userId, decide) {
 }
 
 // Reveals the active server seed. The announced next one takes over, together with the player's own seed
-// Returns false while a round is open: its seed also decides the steps that are still to come
+// While a round is open nothing is changed, because its seed also decides the steps still to come. Returns that round's game
 async function rotate(tx, userId, clientSeed) {
     await ensureSeeds(tx, userId);
     const open = await tx.query(
-        `SELECT 1 FROM hands h JOIN fair_seeds s ON h.detail->>'seed' = s.id::text WHERE h.status = 'open' AND s.user_id = $1 AND s.status = 'active'`, [userId]);
-    if (open.rows.length) return false;
+        `SELECT h.game FROM hands h JOIN fair_seeds s ON h.detail->>'seed' = s.id::text WHERE h.status = 'open' AND s.user_id = $1 AND s.status = 'active'`, [userId]);
+    if (open.rows.length) return open.rows[0].game;
     await tx.query("UPDATE fair_seeds SET status = 'revealed' WHERE user_id = $1 AND status = 'active'", [userId]);
     await tx.query("UPDATE fair_seeds SET status = 'active', client_seed = $2 WHERE user_id = $1 AND status = 'next'", [userId, clientSeed]);
     await addSeed(tx, userId, 'next');
-    return true;
+    return null;
 }
 
 // What the player may know: hashes of unused and active seeds, and the last revealed seed with its latest rounds of one game

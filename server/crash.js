@@ -22,8 +22,8 @@ function buildChain(terminalSeed, length) {
 
 class CrashGame {
     // send(userId, message) delivers to a player. result(seed) can replace the crash point in tests
-    constructor({ db, bank, send, timing = {}, result, chainLength = CHAIN_LENGTH }) {
-        Object.assign(this, { db, bank, send, chainLength });
+    constructor({ db, bank, send, timing = {}, result, refusal = () => null, chainLength = CHAIN_LENGTH }) {
+        Object.assign(this, { db, bank, send, refusal, chainLength });
         this.timing = { ...TIMING, ...timing };
         this.result = seed => (result && result(seed)) || CRASH.resultFromSeed(seed, sha256);
         this.watchers = new Map(); // user id -> { name, balance }
@@ -83,6 +83,8 @@ class CrashGame {
             throw new GameError(`Bet ₹${CRASH.MIN_BET} se ₹${CRASH.MAX_BET.toLocaleString('en-IN')} ke beech rakhein.`);
         }
         if (auto !== null && (!Number.isInteger(auto) || auto < CRASH.MIN_AUTO || auto > CRASH.MAX)) throw new GameError('Auto cash out 1.01x se 1000x ke beech rakhein.');
+        const refusal = this.refusal(amount);
+        if (refusal) throw new GameError(refusal);
         const key = `${user.id}:${slot}`;
         if (round.bets.has(key)) throw new GameError('Is panel par bet lag chuki hai.');
 

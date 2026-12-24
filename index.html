@@ -177,7 +177,6 @@
                         <div class="bet-odds">1 : 1 (2x)</div>
                         <div class="bet-amounts-info">
                             <div id="dt-mybet-dragon" class="my-bet-amt">My: ₹0</div>
-                            <div id="dt-totalbet-dragon">Total: ₹0</div>
                         </div>
                     </div>
 
@@ -186,7 +185,6 @@
                         <div class="bet-odds">1 : 8 (9x)</div>
                         <div class="bet-amounts-info">
                             <div id="dt-mybet-tie" class="my-bet-amt">My: ₹0</div>
-                            <div id="dt-totalbet-tie">Total: ₹0</div>
                         </div>
                     </div>
 
@@ -195,7 +193,6 @@
                         <div class="bet-odds">1 : 1 (2x)</div>
                         <div class="bet-amounts-info">
                             <div id="dt-mybet-tiger" class="my-bet-amt">My: ₹0</div>
-                            <div id="dt-totalbet-tiger">Total: ₹0</div>
                         </div>
                     </div>
                 </div>
@@ -522,15 +519,12 @@
                 <div class="mines-grid-5x5" id="mines-grid-board"></div>
 
                 <div style="display:flex; justify-content:center; gap:12px; margin-top:16px; flex-wrap:wrap;">
-                    <button class="btn-promo-action" id="mines-start-btn" onclick="window.minesGame.startGame()">START GAME (₹100)</button>
+                    <button class="btn-promo-action" id="mines-start-btn" onclick="window.minesGame.start()">START GAME (₹100)</button>
                     <button class="btn-secondary" id="mines-random-btn" style="display:none;" onclick="window.minesGame.pickRandomTile()">Random Tile</button>
                     <button class="btn-cashout-glow" id="mines-cashout-btn" style="display:none;" onclick="window.minesGame.cashOut()">CASH OUT</button>
                 </div>
-                <div style="text-align:center; margin-top:10px;">
-                    <span id="mines-fair-hash" class="fair-hash-pill">Provably Fair</span>
-                </div>
-
                 <div class="chip-selector-bar" id="mines-chips"></div>
+                <button class="btn-guest-link limbo-fair-link" onclick="window.minesGame.openFair()">Provably fair: rounds jaanchein</button>
             </div>
         </div>
 
@@ -556,11 +550,12 @@
                             onmouseleave="window.balloonManiaGame.stopHold()"
                             ontouchstart="event.preventDefault(); window.balloonManiaGame.startHold()"
                             ontouchend="window.balloonManiaGame.stopHold()" ontouchcancel="window.balloonManiaGame.stopHold()"
-                            onkeydown="if((event.key==='Enter'||event.key===' ')&&!event.repeat){event.preventDefault();window.balloonManiaGame.startPump()}">PUMP BALLOON (₹100)</button>
+                            onkeydown="if((event.key==='Enter'||event.key===' ')&&!event.repeat){event.preventDefault();window.balloonManiaGame.pump()}">PUMP BALLOON (₹100)</button>
                     <button class="btn-cashout-glow" id="bm-cash-btn" disabled onclick="window.balloonManiaGame.cashOut()">CASH OUT</button>
                 </div>
 
                 <div class="chip-selector-bar" id="bm-chips"></div>
+                <button class="btn-guest-link limbo-fair-link" onclick="window.balloonManiaGame.openFair()">Provably fair: rounds jaanchein</button>
             </div>
         </div>
 
@@ -587,12 +582,13 @@
                 <div id="chicken-road-lanes" class="road-lanes-container"></div>
 
                 <div style="display:flex; justify-content:center; gap:14px; margin-top:16px; flex-wrap:wrap;">
-                    <button class="btn-promo-action" id="chicken-start-btn" onclick="window.chickenRoadGame.startGame()">START RUN (₹100)</button>
-                    <button class="btn-tp-action btn-tp-see" id="chicken-hop-btn" style="display:none;" onclick="window.chickenRoadGame.hopNextLane()">HOP LANE ➔</button>
+                    <button class="btn-promo-action" id="chicken-start-btn" onclick="window.chickenRoadGame.start()">START RUN (₹100)</button>
+                    <button class="btn-tp-action btn-tp-see" id="chicken-hop-btn" style="display:none;" onclick="window.chickenRoadGame.step()">HOP LANE ➔</button>
                     <button class="btn-cashout-glow" id="chicken-cashout-btn" style="display:none;" onclick="window.chickenRoadGame.cashOut()">CASH OUT</button>
                 </div>
 
                 <div class="chip-selector-bar" id="chicken-chips"></div>
+                <button class="btn-guest-link limbo-fair-link" onclick="window.chickenRoadGame.openFair()">Provably fair: rounds jaanchein</button>
             </div>
         </div>
 
@@ -749,11 +745,12 @@
                 <div class="tower-floors-list" id="tower-floors-list"></div>
 
                 <div style="display:flex; justify-content:center; gap:14px; margin-top:16px;">
-                    <button class="btn-promo-action" id="tower-start-btn" onclick="window.towerRushGame.startGame()">START CLIMB (₹100)</button>
+                    <button class="btn-promo-action" id="tower-start-btn" onclick="window.towerRushGame.start()">START CLIMB (₹100)</button>
                     <button class="btn-cashout-glow" id="tower-cashout-btn" style="display:none;" onclick="window.towerRushGame.cashOut()">CASH OUT</button>
                 </div>
 
                 <div class="chip-selector-bar" id="tower-chips"></div>
+                <button class="btn-guest-link limbo-fair-link" onclick="window.towerRushGame.openFair()">Provably fair: rounds jaanchein</button>
             </div>
         </div>
 
@@ -864,6 +861,7 @@
                 <button class="btn-promo-action" id="dice-roll-btn" style="width:100%; padding:14px; font-size:16px;" onclick="window.diceGame.roll()">ROLL DICE (₹100)</button>
 
                 <div class="chip-selector-bar" id="dice-chips"></div>
+                <button class="btn-guest-link limbo-fair-link" onclick="window.diceGame.openFair()">Provably fair: rounds jaanchein</button>
             </div>
         </div>
 
@@ -1328,7 +1326,7 @@
         <div class="modal-card wide" role="dialog" aria-modal="true" aria-label="Provably fair">
             <button class="modal-close-btn" aria-label="Close" onclick="closeModal('modal-fair')"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
             <h2 class="modal-title">Provably fair</h2>
-            <p class="modal-text">Each result comes from SHA-256 of the server seed, client seed, round number and game. You see the server seed's hash before you play and the seed itself after you rotate, so finished rounds can be checked. These games still run in this browser, so both seeds are kept here too. 3 Patti, Rummy, Coin Flip, Limbo, Gem Temple, Sky Builder and Crash are different: the server decides those results, and Limbo, Gem Temple, Sky Builder and Crash have their own check on their game pages.</p>
+            <p class="modal-text">Each result comes from SHA-256 of the server seed, client seed, round number and game. You see the server seed's hash before you play and the seed itself after you rotate, so finished rounds can be checked. This covers the games that still run in this browser, so both seeds are kept here too. Games that run on the server have their own check on their game page.</p>
             <dl class="fair-list">
                 <div><dt>Server seed hash (active)</dt><dd class="mono" id="fair-server-hash"></dd></div>
                 <div><dt>Client seed</dt><dd class="mono" id="fair-client-seed"></dd></div>
@@ -1351,6 +1349,8 @@
     <script src="games/royalLotteries.js"></script>
     <script src="games/andarBahar.js"></script>
     <script src="js/tableClient.js"></script>
+    <script src="games/stepRules.js"></script>
+    <script src="js/stepGame.js"></script>
     <script src="games/teenPatti.js"></script>
     <script src="games/rummyHand.js"></script>
     <script src="games/rummy.js"></script>
@@ -1374,6 +1374,7 @@
     <script src="games/scratchAndWheels.js"></script>
     <script src="games/arcadeGames.js"></script>
     <script src="js/lobby.js"></script>
+    <script src="js/gameStatus.js"></script>
     <script src="js/app.js"></script>
 </body>
 </html>

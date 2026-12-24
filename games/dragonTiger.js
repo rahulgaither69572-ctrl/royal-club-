@@ -5,7 +5,6 @@ class DragonTigerGame {
         this.state = 'BETTING'; // 'BETTING', 'DEALING', 'RESULT'
         this.selectedChip = 50;
         this.myBets = { dragon: 0, tie: 0, tiger: 0 };
-        this.botBets = { dragon: 18500, tie: 1200, tiger: 19200 };
         this.history = Array.from({ length: 10 }, () => Math.random() < 1 / 13 ? 'TIE' : (Math.random() < 0.5 ? 'D' : 'T'));
         this.interval = null;
         this.timeouts = [];
@@ -25,11 +24,6 @@ class DragonTigerGame {
         this.timer = 12;
         this.state = 'BETTING';
         this.myBets = { dragon: 0, tie: 0, tiger: 0 };
-        this.botBets = {
-            dragon: Math.floor(Math.random() * 8000 + 12000),
-            tie: Math.floor(Math.random() * 1200 + 800),
-            tiger: Math.floor(Math.random() * 8000 + 12000)
-        };
         this.updateUI();
         const clock = document.getElementById('dt-timer');
         if (clock) {
@@ -48,13 +42,6 @@ class DragonTigerGame {
                 } else {
                     timerEl.style.color = '#dcb15c';
                 }
-            }
-
-            if (this.state === 'BETTING' && this.timer > 2) {
-                this.botBets.dragon += Math.floor(Math.random() * 800 + 200);
-                this.botBets.tiger += Math.floor(Math.random() * 800 + 200);
-                if (Math.random() > 0.65) this.botBets.tie += Math.floor(Math.random() * 200 + 50);
-                this.updateBetLabels();
             }
 
             if (this.timer <= 0) {
@@ -223,9 +210,7 @@ class DragonTigerGame {
     updateBetLabels() {
         ['dragon', 'tie', 'tiger'].forEach(side => {
             const myEl = document.getElementById(`dt-mybet-${side}`);
-            const totalEl = document.getElementById(`dt-totalbet-${side}`);
             if (myEl) myEl.textContent = 'My: ₹' + this.myBets[side];
-            if (totalEl) totalEl.textContent = 'Total: ₹' + (this.botBets[side] + this.myBets[side]).toLocaleString();
         });
     }
 

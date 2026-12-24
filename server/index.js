@@ -9,7 +9,8 @@ async function main() {
     const db = await openDb();
     const app = createApp(db);
     const server = http.createServer(app);
-    const realtime = app.locals.realtime = createRealtime(server, db); // the admin panel uses it
+    const realtime = app.locals.realtime = createRealtime(server, db, { settings: app.locals.settings }); // the admin panel uses it
+    await app.locals.settings.load();
     const refunded = await realtime.recover();
     if (refunded) console.log(`Refunded ${refunded} unfinished hand(s) from the last run.`);
 

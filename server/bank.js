@@ -1,7 +1,7 @@
 // Moves chips between players and hands. Every move is one transaction and one ledger row.
 
 // Rounds of these games are kept in the database, not in memory, so a restart does not end them
-const RESUMABLE = ['sky_builder'];
+const RESUMABLE = ['sky_builder', 'mines', 'chicken_road', 'tower_rush', 'balloon'];
 
 function createBank(db) {
     // Adds (or takes, when negative) chips. Returns the new balance, or null if the player cannot pay.

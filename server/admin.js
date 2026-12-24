@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const express = require('express');
 const { hashPassword, verifyPassword } = require('./passwords');
 const { hashToken } = require('./sessions');
+const { GAMES } = require('./settings');
 const { ApiError, createLimiter, text, isUuid } = require('./http');
 
 const COOKIE = 'rc_admin';
@@ -12,7 +13,7 @@ const MAX_CHIPS = 10000000; // per adjustment
 const PAGE = 50;
 const TABLE_GAMES = "('teen_patti', 'rummy')";
 
-function createAdmin(db, { secureCookies }) {
+function createAdmin(db, { secureCookies, settings }) {
     const router = express.Router();
     const loginByIp = createLimiter(10, 15 * 60000);
     const loginByAccount = createLimiter(30, 15 * 60000);
@@ -225,6 +226,25 @@ function createAdmin(db, { secureCookies }) {
         if (reason.length < 3 || reason.length > 200) throw new ApiError(400, 'Reason likhein (3 se 200 characters).');
         return reason;
     }
+
+    router.get('/games', async (req, res) => {
+        await settings.load();
+        res.json({ games: settings.list() });
+    });
+    router.post('/games/:game', async (req, res) => {
+        const body = req.body || {};
+        const { open, maxBet } = body;
+        const { game } = req.params;
+        if (!Object.hasOwn(GAMES, game)) throw new ApiError(404, 'Yeh game nahi mila.');
+        const reason = readReason(body);
+        const [least, most] = GAMES[game].bets;
+        if (typeof open !== 'boolean' || !Number.isInteger(maxBet) || maxBet < least || maxBet > most) {
+            throw new ApiError(400, `Sabse badi bet ₹${least} se ₹${most.toLocaleString('en-IN')} ke beech rakhein.`);
+        }
+        await settings.load();
+        await settings.set(game, { open, maxBet }, tx => log(tx, req.admin.id, 'game', null, { game: GAMES[game].title, open, maxBet, reason }));
+        res.json({ games: settings.list() });
+    });
 
     router.post('/users/:playerId/status', async (req, res) => {
         const body = req.body || {};

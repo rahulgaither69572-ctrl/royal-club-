@@ -6,6 +6,7 @@ const { GameError, chips } = require('./table');
 const { TeenPattiTable } = require('./teenPatti');
 const { RummyTable } = require('./rummy');
 const { CrashGame } = require('./crash');
+const { createSettings } = require('./settings');
 
 // stakes: the boot in 3 Patti, chips per point in Rummy
 const GAMES = {
@@ -14,7 +15,7 @@ const GAMES = {
 };
 const MAX_MESSAGES = 30; // per connection in 5 seconds
 
-function createRealtime(server, db, { timing, decks = {} } = {}) {
+function createRealtime(server, db, { timing, decks = {}, settings = createSettings(db) } = {}) {
     const bank = createBank(db);
     const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
     const clients = new Map();  // user id -> socket
@@ -27,11 +28,13 @@ function createRealtime(server, db, { timing, decks = {} } = {}) {
         if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(message));
     };
 
-    const crash = new CrashGame({ db, bank, send, timing: timing && timing.crash, result: decks.crash });
+    const crash = new CrashGame({ db, bank, send, timing: timing && timing.crash, result: decks.crash, refusal: amount => settings.refusal('crash', amount) });
 
     async function join(user, game, stake) {
         const { Table, stakes } = GAMES[game];
         if (!stakes.includes(stake)) throw new GameError('Galat amount.');
+        const refusal = settings.refusal(game, stake);
+        if (refusal) throw new GameError(refusal);
         const balance = await bank.getBalance(user.id);
         if (balance === null) throw new GameError('Yeh account block hai.');
         if (balance < Table.entry(stake)) throw new GameError(`Is table ke liye kam se kam ${chips(Table.entry(stake))} chips chahiye.`);
@@ -42,7 +45,7 @@ function createRealtime(server, db, { timing, decks = {} } = {}) {
             .sort((a, b) => b.players.length - a.players.length)[0];
         if (!table) {
             table = new Table({
-                stake, bank, send, timing, deck: decks[game],
+                stake, bank, send, timing, deck: decks[game], refusal: () => settings.refusal(game, stake),
                 onLeave: id => {
                     seatedAt.delete(id);
                     // An empty table may still be finishing a hand; it stops by itself

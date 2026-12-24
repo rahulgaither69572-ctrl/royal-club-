@@ -1,11 +1,11 @@
-// Dice: roll 0-99 over or under a chosen number
+// Dice screen: roll 0-99 over or under a chosen number. The server rolls (server/app.js, games/stepRules.js)
 class DiceGame {
     constructor() {
         this.betAmount = 100;
         this.sliderValue = 50;
         this.isRollOver = false;
         this.isRolling = false;
-        this.animInterval = null;
+        this.pendingBalance = null; // shown once the number has stopped
         this.history = [];
     }
 
@@ -45,7 +45,7 @@ class DiceGame {
         const rollBtn = document.getElementById('dice-roll-btn');
         if (rollBtn) {
             rollBtn.disabled = this.isRolling;
-            rollBtn.textContent = `ROLL DICE (₹${this.betAmount})`;
+            rollBtn.textContent = window.authSystem.currentUser ? `ROLL DICE (₹${this.betAmount.toLocaleString()})` : 'LOG IN TO PLAY';
         }
         ['dice-slider', 'dice-mode-btn'].forEach(id => {
             const el = document.getElementById(id);
@@ -54,8 +54,8 @@ class DiceGame {
     }
 
     updateStats() {
-        const winChance = this.isRollOver ? (100 - this.sliderValue) : this.sliderValue;
-        const multiplier = +(98.5 / winChance).toFixed(2);
+        const winChance = STEP_GAMES.dice.chance(this.sliderValue, this.isRollOver);
+        const multiplier = STEP_GAMES.dice.multiplier(this.sliderValue, this.isRollOver) / 100;
 
         const chanceEl = document.getElementById('dice-win-chance');
         const multEl = document.getElementById('dice-multiplier');
@@ -68,72 +68,67 @@ class DiceGame {
         if (targetLabel) targetLabel.textContent = this.isRollOver ? `Win on ${this.sliderValue} - 99` : `Win on 0 - ${this.sliderValue - 1}`;
     }
 
-    roll() {
+    async roll() {
         if (this.isRolling) return;
-        if (window.appState.wallet < this.betAmount) {
-            window.showToast("Insufficient Balance! Recharge chips.", "error");
+        const auth = window.authSystem;
+        if (!auth.currentUser) {
+            switchAuthTab('login');
+            openModal('modal-auth');
             return;
         }
-
-        window.appState.deductWallet(this.betAmount);
-        window.soundSystem.chip();
         this.isRolling = true;
         this.updateButtons();
-
-        const diceValEl = document.getElementById('dice-result-value');
-        if (diceValEl) diceValEl.className = 'dice-result';
-
-        let spins = 0;
-        this.animInterval = setInterval(() => {
-            spins++;
-            const randVal = Math.floor(Math.random() * 100);
-            if (diceValEl) diceValEl.textContent = randVal;
-            window.soundSystem.tick();
-
-            if (spins > 10) {
-                clearInterval(this.animInterval);
-                this.animInterval = null;
-                this.finalizeDiceRoll();
+        window.soundSystem.chip();
+        const el = document.getElementById('dice-result-value');
+        el.className = 'dice-result';
+        const res = await auth.placeBet('games/dice', { target: this.sliderValue, over: this.isRollOver, amount: this.betAmount });
+        if (!res) return; // logged out or changed account meanwhile
+        if (res.ok) {
+            window.fairnessEngine.recordBet('Dice', res.amount, res.payout / res.amount, res.payout);
+            this.pendingBalance = res.balance;
+        }
+        if (this.closed) return this.showBalance();
+        if (res.ok) {
+            for (let i = 0; i < 8 && !this.closed; i++) {
+                el.textContent = Math.floor(Math.random() * 100);
+                window.soundSystem.tick();
+                await new Promise(resolve => setTimeout(resolve, 45));
             }
-        }, 45);
-    }
-
-    finalizeDiceRoll() {
+            if (this.closed) return; // destroy() has shown the balance
+        }
         this.isRolling = false;
         this.updateButtons();
-
-        // 0..99 (100 outcomes): Under => 0..(slider-1) [slider outcomes], Over => slider..99 [100-slider outcomes]
-        const raw = window.fairnessEngine.nextFloat('dice');
-        const resultVal = Math.floor(raw * 100);
-        const diceValEl = document.getElementById('dice-result-value');
-        if (diceValEl) diceValEl.textContent = resultVal;
-
-        const won = this.isRollOver ? (resultVal >= this.sliderValue) : (resultVal < this.sliderValue);
-        const winChance = this.isRollOver ? (100 - this.sliderValue) : this.sliderValue;
-        const multiplier = +(98.5 / winChance).toFixed(2);
-
-        this.history.unshift({ val: resultVal, won });
-        if (this.history.length > 12) this.history.pop();
-        this.renderHistory();
-
-        if (won) {
-            const winAmount = Math.floor(this.betAmount * multiplier);
-            window.appState.addWallet(winAmount);
-            window.soundSystem.win();
-            if (window.fairnessEngine) window.fairnessEngine.recordBet('Dice', this.betAmount, multiplier, winAmount);
-            if (diceValEl) diceValEl.className = 'dice-result win-glow';
-            window.showToast(`🎲 WIN! Rolled ${resultVal}. Won ₹${winAmount.toLocaleString()}!`, 'success');
-        } else {
-            window.soundSystem.lose();
-            if (window.fairnessEngine) window.fairnessEngine.recordBet('Dice', this.betAmount, 0, 0);
-            if (diceValEl) diceValEl.className = 'dice-result lose-glow';
-            window.showToast(`Rolled ${resultVal}. Try next roll!`, 'info');
+        if (!res.ok) {
+            window.showToast(res.msg, 'error');
+            return;
         }
+        this.showBalance();
+        const won = res.payout > 0;
+        el.textContent = res.result;
+        el.className = `dice-result ${won ? 'win-glow' : 'lose-glow'}`;
+        this.history.unshift({ val: res.result, won });
+        this.history.length = Math.min(this.history.length, 12);
+        this.renderHistory();
+        window.soundSystem[won ? 'win' : 'lose']();
+        window.showToast(won ? `${res.result} aaya. ₹${res.payout.toLocaleString()} mile!` : `${res.result} aaya. Is baar nahi.`, won ? 'success' : 'info');
+    }
+
+    showBalance() {
+        if (this.pendingBalance !== null) window.authSystem.setServerBalance(this.pendingBalance);
+        this.pendingBalance = null;
+    }
+
+    openFair() {
+        window.seedPanel.open({
+            game: 'dice', title: 'Dice', columns: ['Bet', 'Jeet', 'Aaya'],
+            cells: r => [`₹${r.amount.toLocaleString()}`, r.over ? `${r.target}-99` : `0-${r.target - 1}`, r.result],
+            verify: (seeds, r, sha256) => STEP_GAMES.dice.roll({ ...seeds, nonce: r.nonce }, sha256) === r.result
+        });
     }
 
     destroy() {
-        if (this.animInterval) clearInterval(this.animInterval);
-        if (this.isRolling) this.finalizeDiceRoll();
+        this.closed = true;
+        this.showBalance();
     }
 }
 
