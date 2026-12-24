@@ -44,6 +44,7 @@ test('a closed game and a lower limit stop new bets at once, open rounds can be 
     const p = await t.player();
     const bets = {
         coin_flip: ['games/coin-flip', { side: 'heads' }], limbo: ['games/limbo', { target: 200 }], dice: ['games/dice', { target: 50, over: true }],
+        fortune_gems: ['games/play/fortune_gems', {}], wheelout: ['games/play/wheelout', {}], scratch: ['games/play/scratch', {}],
         gem_temple: ['games/gem-temple', { extra: false }], sky_builder: ['games/sky-builder/start', { boost: false, bonus: false }],
         chicken_road: ['games/rounds/chicken_road/start', { option: 'easy', choice: null }], tower_rush: ['games/rounds/tower_rush/start', { option: 'easy', choice: null }],
         balloon: ['games/rounds/balloon/start', { option: 0, choice: null }], mines: ['games/rounds/mines/start', { option: 1, choice: null }]

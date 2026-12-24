@@ -109,3 +109,6 @@ CREATE TABLE IF NOT EXISTS game_settings (
     open    BOOLEAN NOT NULL,
     max_bet BIGINT NOT NULL
 );
+
+-- Every live game has its own chain of seeds; the first one was Crash
+ALTER TABLE crash_chains ADD COLUMN IF NOT EXISTS game TEXT NOT NULL DEFAULT 'crash';

@@ -158,7 +158,7 @@ const GAME_VIEWS = {
     'game-andar-bahar': { cls: 'AndarBaharGame', ref: 'andarBaharGame', chips: 'ab', bet: 50 },
     'game-teen-patti': { cls: 'TeenPattiGame', ref: 'teenPattiGame', chips: 'tp', bet: 50 },
     'game-rummy': { cls: 'RummyGame', ref: 'rummyGame', chips: 'rummy', chipValues: [1, 2, 5, 10], bet: 2 },
-    'game-aviator': { cls: 'AviatorGame', ref: 'aviatorGame', chips: 'aviator', bet: 100, sync: g => readInput('aviator-auto-cashout', v => g.setAutoCashout(v)) },
+    'game-aviator': { cls: 'AviatorGame', ref: 'aviatorGame' },
     'game-mines': { cls: 'MinesGame', ref: 'minesGame', chips: 'mines', bet: 100, sync: g => readInput('mines-count-select', v => g.setMineCount(v)) },
     'game-balloon': { cls: 'BalloonManiaGame', ref: 'balloonManiaGame', chips: 'bm', bet: 100 },
     'game-chicken-road': { cls: 'ChickenRoadGame', ref: 'chickenRoadGame', chips: 'chicken', bet: 100, sync: g => readInput('chicken-diff-select', v => g.setDifficulty(v)) },

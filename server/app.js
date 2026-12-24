@@ -11,6 +11,7 @@ const { GEM_TEMPLE } = require('../games/gemTempleRules');
 const { SKY_BUILDER } = require('../games/skyBuilderRules');
 const { createSkyBuilder } = require('./skyBuilder');
 const { STEP_GAMES } = require('../games/stepRules');
+const { INSTANT_GAMES } = require('../games/instantRules');
 const { createStepGames } = require('./stepGames');
 const { GAMES, createSettings } = require('./settings');
 const { createAdmin } = require('./admin');
@@ -238,6 +239,30 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
         res.json({ ...roll, balance: played.balance });
     });
 
+    // Andar Bahar, Fortune Gems, Wheel Out and Scratch & Win
+    api.post('/games/play/:game', requireUser, async (req, res) => {
+        const { game } = req.params;
+        if (!INSTANT_GAMES.has(game)) throw new ApiError(404, 'Yeh game nahi mila.');
+        const { id } = req.body || {};
+        const bet = isUuid(id) && INSTANT_GAMES[game].parse(req.body);
+        if (!bet) throw new ApiError(400, 'Galat bet.');
+        checkGame(game, bet.amount);
+        const played = await bank.playInstant(id, game, req.user.id, bet.amount, tx => fairness.playRound(tx, req.user.id, (serverSeed, clientSeed, nonce) => {
+            const result = INSTANT_GAMES.play(game, { serverSeed, clientSeed, nonce }, bet, fairness.sha256);
+            // In Andar Bahar the bet belongs to the joker that was shown. Throwing here undoes everything
+            if (bet.joker !== undefined && bet.joker !== result.joker) throw new ApiError(409, 'Joker badal gaya hai. Naya joker dekhkar dobara Deal karein.');
+            return { ...bet, ...result };
+        }));
+        if (!played) throw new ApiError(400, 'Itne chips nahi hain.');
+        const { seed, player, ...round } = played.detail;
+        res.json({ ...round, balance: played.balance });
+    });
+    // The joker of the player's next round. It says nothing about the cards after it
+    api.get('/games/andar-bahar', requireUser, async (req, res) => {
+        res.json(await withPlayerLock(req.user.id, tx => fairness.peek(tx, req.user.id, (serverSeed, clientSeed, nonce) => (
+            { joker: INSTANT_GAMES.andar_bahar.joker(INSTANT_GAMES.random('andar_bahar', { serverSeed, clientSeed, nonce }, fairness.sha256)) }))));
+    });
+
     // Mines, Chicken Road, Tower Rush and Balloon Mania
     const steps = createStepGames(db, bank);
     api.use('/games/rounds/:game', requireUser, (req, res, next) => {
@@ -294,7 +319,7 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
     });
 
     // Games that use the player's seeds. A pair of seeds is shared by all of them
-    const seedGame = value => (['gem_temple', 'sky_builder', 'dice'].includes(value) || STEP_GAMES.has(value) ? value : 'limbo');
+    const seedGame = value => (['gem_temple', 'sky_builder', 'dice'].includes(value) || STEP_GAMES.has(value) || INSTANT_GAMES.has(value) ? value : 'limbo');
     const withPlayerLock = (userId, fn) => db.tx(async tx => {
         await tx.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
         return fn(tx);

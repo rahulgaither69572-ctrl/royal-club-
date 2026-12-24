@@ -45,8 +45,14 @@ server/realtime.js       WebSocket connections and finding a table
 server/table.js          Shared by all tables: seats, timers, starting hands, payouts
 server/teenPatti.js      3 Patti rules, cards and turns
 server/rummy.js          Rummy rules, cards and turns
-server/crash.js          Crash rounds, bets and seeds
-games/crashRules.js      Crash curve and odds; used by the server and the browser
+server/liveRounds.js     Shared by the live rounds: clock, seeds, payments, what players see
+server/crash.js          Crash and Aviator bets and cash outs
+games/crashRules.js      Curve and odds of both; used by the server and the browser
+server/dragonTiger.js    Dragon vs Tiger bets
+games/dragonTigerRules.js  Its cards and prizes; used by the server and the browser
+js/liveClient.js         Shared by the screens of the live rounds
+games/instantRules.js    Rules of Andar Bahar, Fortune Gems, Wheel Out and Scratch & Win; used by the server and the browser
+js/instantGame.js        Shared by the screens of those four
 server/coinFlip.js       Coin Flip bets and results
 server/fairness.js       Provably fair seeds of Limbo, Gem Temple and Sky Builder
 games/limboRules.js      Limbo odds; used by the server and the browser
@@ -129,6 +135,18 @@ Seats, reconnects, refunds and the one-server limit work as in 3 Patti. The diff
 - What is hidden (mines, cars, bombs, the bursting point) never leaves the server before the round is over, and is not stored before that either.
 - Rounds are saved after every step, like in Sky Builder. A round ends by itself at 10,000x.
 
+## Andar Bahar, Fortune Gems, Wheel Out and Scratch & Win
+
+- Decided on the server with the player's seeds, with the same numbers as in the section above.
+- The joker of Andar Bahar is the first number of the player's next round, so it can be shown before the bet. If another round is played or the seeds are changed in between, the joker changes and the server refuses the bet for the old one.
+- A scratch ticket is settled when it is bought; scratching only uncovers it.
+
+## Aviator and Dragon vs Tiger
+
+- Live rounds for everyone on the page, with seeds in a chain as described under Crash. Each game has its own chain (`crash_chains`).
+- Aviator is played like Crash with 5 seconds to bet, a faster curve, 97% return and at most 100x.
+- Dragon vs Tiger: 12 seconds to bet, at most ₹5,000 per player and round. Dragon and Tiger pay 2x and return 96.2%; a tie pays 9x and returns 69.2%, as before. The totals show only bets of real players.
+
 ## Crash
 
 - One live round for everyone: 7 seconds to bet, then the multiplier rises until it crashes. A player can place two bets per round, each with its own automatic cash out.
@@ -156,7 +174,7 @@ Seats, reconnects, refunds and the one-server limit work as in 3 Patti. The diff
 
 ## Limits
 
-Dragon vs Tiger, Andar Bahar, Aviator, Fortune Gems, Wheel Out, Scratch & Win, the four lotteries, Tappy Bird and Aim & Win still run in the browser (`false` in `server/settings.js`), and the server accepts the win and loss amounts the browser sends (`POST /api/wallet/changes`). A player can therefore fake a balance. This is for test chips only and must not be used with real money until the games run on the server.
+The four lotteries, Tappy Bird and Aim & Win still run in the browser (`false` in `server/settings.js`), and the server accepts the win and loss amounts the browser sends (`POST /api/wallet/changes`). A player can therefore fake a balance. This is for test chips only and must not be used with real money until the games run on the server.
 
 ## Deploy
 

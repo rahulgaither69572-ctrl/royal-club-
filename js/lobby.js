@@ -2,7 +2,7 @@
 // art: SVG drawn on a 160x110 canvas over the tile colour
 const LOBBY_GAMES = [
     {
-        view: 'game-aviator', title: 'Aviator', tag: '97% RTP', cats: 'crash', words: 'crash plane', color: '#7c2f3a',
+        view: 'game-aviator', title: 'Aviator', tag: 'Live rounds', cats: 'crash', words: 'crash plane', color: '#7c2f3a',
         art: '<path d="M0 98C60 96 98 80 126 34V110H0Z" fill="#5f222c"/><path d="M0 98C60 96 98 80 126 34" fill="none" stroke="#f2d9a6" stroke-width="3"/><g transform="translate(126 34) rotate(-32)"><path d="M-22 0Q0-8 22 0Q0 8-22 0Z" fill="#f6efe0"/><path d="M-4 0L-14-20H-6L8 0L-6 20H-14Z" fill="#dcb15c"/><path d="M-20 0L-26-9H-20L-13 0Z" fill="#dcb15c"/></g>'
     },
     {
@@ -26,7 +26,7 @@ const LOBBY_GAMES = [
         art: '<ellipse cx="80" cy="96" rx="34" ry="5" fill="#1f3645"/><g fill="none" stroke="#8db0c4" stroke-width="2.5" stroke-linecap="round"><path d="M30 74q-8-22 4-42"/><path d="M130 74q8-22-4-42"/></g><circle cx="84" cy="50" r="34" fill="#a87f33"/><circle cx="80" cy="50" r="34" fill="#dcb15c"/><circle cx="80" cy="50" r="27" fill="none" stroke="#a87f33" stroke-width="2.5"/><text x="80" y="61" text-anchor="middle" font-size="31" font-weight="800" fill="#5a3b0c">H</text>'
     },
     {
-        view: 'game-dragon-tiger', title: 'Dragon vs Tiger', tag: '12s rounds', cats: 'card', words: 'dragon tiger', color: '#472a3f',
+        view: 'game-dragon-tiger', title: 'Dragon vs Tiger', tag: 'Live rounds', cats: 'card', words: 'dragon tiger', color: '#472a3f',
         art: '<path d="M0 0H92L68 110H0Z" fill="#8a3535"/><path d="M92 0H160V110H68Z" fill="#2f4a75"/><rect x="24" y="26" width="40" height="57" rx="5" fill="#fbf8f0"/><rect x="96" y="26" width="40" height="57" rx="5" fill="#fbf8f0"/><text x="44" y="64" text-anchor="middle" font-size="28" font-weight="800" fill="#8a3535">K</text><text x="116" y="64" text-anchor="middle" font-size="28" font-weight="800" fill="#2f4a75">Q</text>'
     },
     {

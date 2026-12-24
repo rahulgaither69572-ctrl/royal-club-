@@ -268,6 +268,8 @@ h1, h2, h3, h4 { line-height: 1.2; font-weight: 700; }
 .dt-fighter-title { font-weight: 700; }
 .title-dragon, .ab-title-andar { color: var(--dragon); }
 .title-tiger, .ab-title-bahar { color: var(--tiger); }
+.dt-clear { margin-top: 12px; text-align: center; }
+#wheelout-result { min-height: 24px; margin-bottom: 14px; font-weight: 600; }
 .dt-vs-icon { color: #a9c2b7; font-weight: 600; }
 .dt-bet-areas-grid { display: grid; grid-template-columns: 2fr 1.2fr 2fr; gap: 10px; }
 .dt-bet-box { position: relative; padding: 18px 8px; text-align: center; background: var(--felt-deep); border: 2px solid transparent; border-radius: var(--radius); cursor: pointer; }
@@ -403,19 +405,11 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
 @keyframes resultPop { from { transform: rotate(-160deg) scale(0.4); } 70% { transform: rotate(10deg) scale(1.15); } }
 
 /* Aviator */
-.aviator-canvas-wrap { position: relative; height: 280px; background: var(--bg); border-radius: var(--radius); overflow: hidden; }
-#aviator-canvas { display: block; width: 100%; height: 280px; }
-.aviator-overlay-info { position: absolute; inset: 26px 0 auto; text-align: center; pointer-events: none; }
-#aviator-bet-btn, #aviator-cashout-btn { min-width: 210px; min-height: 58px; }
-#aviator-bet-btn.btn-cancel-bet { background: #a83f3c; color: #fff; }
-#aviator-multiplier-text, .limbo-result, .dice-result { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.limbo-result, .dice-result { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .aviator-badge { padding: 3px 8px; border-radius: 5px; background: var(--surface-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; border: 1px solid transparent; }
 .badge-low { color: var(--muted); }
 .badge-high { color: #9fc3f0; }
 .badge-super { color: var(--accent); }
-.auto-cashout-box { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
-.auto-cashout-box input:disabled { opacity: 0.5; }
-.auto-cashout-box input { width: 124px; height: 44px; padding: 0 10px; background: var(--bg); color: var(--text); border: 1px solid #454d54; border-radius: var(--radius-sm); }
 
 /* Mines */
 .mines-grid-5x5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 16px 0; }
@@ -687,7 +681,7 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
 
 /* ================= RESPONSIVE ================= */
 .mobile-bottom-nav { display: none; }
-#aviator-history, .history-badges-wrap, .rummy-cards-tray { scrollbar-width: none; }
+.history-badges-wrap, .rummy-cards-tray { scrollbar-width: none; }
 
 @media (min-width: 901px) {
     .category-filter { display: none; } /* the sidebar has the same categories */
@@ -748,7 +742,7 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
     body:not(:has(#view-dashboard.active-view)) .header-search-wrap { display: none; }
     .fived-balls-row { gap: 6px; }
     .fived-ball { width: 40px; height: 40px; }
-    #aviator-multiplier-text, .limbo-result, .dice-result, .crash-multiplier { font-size: 52px; }
+    .limbo-result, .dice-result, .crash-multiplier { font-size: 52px; }
     .crash-graph { height: 220px; }
     .sb-layout { grid-template-columns: minmax(0, 1fr); }
     .sb-scene { --sb-w: 88px; height: 350px; }

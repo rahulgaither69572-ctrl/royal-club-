@@ -1,249 +1,161 @@
-// Dragon vs Tiger Game Logic (with 50% Tie Refund Rule & Clean Timer Cleanup)
-class DragonTigerGame {
+// Dragon vs Tiger screen. Everyone plays the same round, run by the server (server/dragonTiger.js).
+class DragonTigerGame extends LiveClient {
     constructor() {
-        this.timer = 12;
-        this.state = 'BETTING'; // 'BETTING', 'DEALING', 'RESULT'
-        this.selectedChip = 50;
-        this.myBets = { dragon: 0, tie: 0, tiger: 0 };
-        this.history = Array.from({ length: 10 }, () => Math.random() < 1 / 13 ? 'TIE' : (Math.random() < 0.5 ? 'D' : 'T'));
-        this.interval = null;
-        this.timeouts = [];
-        this.dragonCard = null;
-        this.tigerCard = null;
+        super(DRAGON_TIGER, 'Dragon vs Tiger');
+        this.hintId = 'dt-timer';
+        this.betAmount = 50; // the chip added by one press
+        this.open = 0;       // cards turned over: 0, 1 or 2
+        this.timers = [];
     }
 
-    init() {
-        this.renderHistory();
-        this.startLoop();
-    }
+    setBet(amount) { this.betAmount = amount; }
 
-    startLoop() {
-        if (this.interval) clearInterval(this.interval);
-        this.clearTimeouts();
-
-        this.timer = 12;
-        this.state = 'BETTING';
-        this.myBets = { dragon: 0, tie: 0, tiger: 0 };
-        this.updateUI();
-        const clock = document.getElementById('dt-timer');
-        if (clock) {
-            clock.textContent = `${this.timer}s`;
-            clock.style.color = '';
-        }
-        this.interval = setInterval(() => {
-            if (this.state === 'DEALING') return;
-            this.timer--;
-            const timerEl = document.getElementById('dt-timer');
-            if (timerEl && this.state === 'BETTING') {
-                timerEl.textContent = Math.max(0, this.timer) + 's';
-                if (this.timer <= 3 && this.timer > 0) {
-                    window.soundSystem.tick();
-                    timerEl.style.color = '#ef6a6a';
-                } else {
-                    timerEl.style.color = '#dcb15c';
-                }
-            }
-
-            if (this.timer <= 0) {
-                if (this.state === 'BETTING') {
-                    this.resolveRound();
-                } else if (this.state === 'RESULT') {
-                    this.startLoop();
-                }
-            }
-        }, 1000);
-    }
-
-    clearTimeouts() {
-        this.timeouts.forEach(t => clearTimeout(t));
-        this.timeouts = [];
-    }
-
-    placeBet(side) {
-        if (this.state !== 'BETTING') {
-            window.showToast("Wait for next round to bet!", "warning");
+    // ---------- Bets ----------
+    async placeBet(side) {
+        if (!this.loggedIn) {
+            switchAuthTab('login');
+            openModal('modal-auth');
             return;
         }
-        if (this.timer <= 2) {
-            window.showToast("Betting closed for this round!", "warning");
+        if (!this.table) return;
+        if (this.table.phase !== 'betting') {
+            window.showToast('Agle round ka intezaar karein.', 'warning');
             return;
         }
-        if (window.appState.wallet < this.selectedChip) {
-            window.showToast("Insufficient Balance! Recharge chips.", "error");
-            return;
-        }
-
-        window.appState.deductWallet(this.selectedChip);
-        this.myBets[side] += this.selectedChip;
         window.soundSystem.chip();
-        this.updateBetLabels();
-        this.animateChipToArea(side);
+        await window.authSystem.flush(); // results of other games first, so the server knows the balance
+        if (!this.closed) this.send({ type: 'bet', side, amount: this.betAmount });
     }
 
-    animateChipToArea(side) {
-        const area = document.getElementById(`dt-area-${side}`);
-        if (!area) return;
+    clearBets() {
+        if (this.table && this.table.mine && this.table.phase === 'betting') this.send({ type: 'clear' });
+    }
+
+    // ---------- Rounds ----------
+    receive(message) {
+        // The balance already contains the prize, so it waits until the cards are open
+        if (message.type === 'state' && message.phase === 'result' && this.table && this.table.phase !== 'result') this.holding = true;
+        super.receive(message);
+    }
+
+    showBalance(balance) {
+        if (this.holding) this.heldBalance = balance;
+        else super.showBalance(balance);
+    }
+
+    showState(before, state) {
+        if (state.phase !== 'result') {
+            if (this.open || this.holding) this.stopReveal();
+            this.open = 0;
+        } else if (!before) this.open = 2; // came in after the cards were opened
+        else if (before.phase !== 'result') this.reveal(state);
+        // Shows the chip that was just added
+        if (before && before.round === state.round && state.mine) {
+            DRAGON_TIGER.SIDES.forEach(side => {
+                const added = state.mine[side] - (before.mine ? before.mine[side] : 0);
+                if (added > 0) this.dropChip(side, added);
+            });
+        }
+    }
+
+    reveal(state) {
+        const { mine } = state;
+        const total = mine ? mine.dragon + mine.tie + mine.tiger : 0;
+        if (mine) window.fairnessEngine.recordBet(this.title, total, mine.payout / total, mine.payout);
+        const turn = (count, ms) => this.timers.push(setTimeout(() => {
+            this.open = count;
+            window.soundSystem.cardFlip();
+            if (count === 2) {
+                this.stopReveal();
+                if (mine) this.announce(mine, DRAGON_TIGER.winner(state.result));
+            }
+            this.render();
+        }, ms));
+        turn(1, 550);
+        turn(2, 1300);
+    }
+
+    // Ends the animation and shows the balance that was held back
+    stopReveal() {
+        this.timers.forEach(clearTimeout);
+        this.timers = [];
+        this.holding = false;
+        if (this.heldBalance !== undefined) super.showBalance(this.heldBalance);
+        this.heldBalance = undefined;
+    }
+
+    announce(mine, winner) {
+        const won = mine[winner] > 0;
+        window.soundSystem[won ? 'win' : 'lose']();
+        const text = won ? `Aapko ₹${mine.payout.toLocaleString()} mile!`
+            : mine.payout > 0 ? `Tie. Aadhi bet wapas: ₹${mine.payout.toLocaleString()}` : 'Is baar nahi.';
+        window.showToast(text, won ? 'success' : 'info');
+    }
+
+    dropChip(side, amount) {
         const chip = document.createElement('div');
         chip.className = 'floating-chip';
-        chip.textContent = '₹' + this.selectedChip;
-        area.appendChild(chip);
+        chip.textContent = `₹${amount.toLocaleString()}`;
+        document.getElementById(`dt-area-${side}`).appendChild(chip);
         setTimeout(() => chip.remove(), 1200);
     }
 
-    resolveRound() {
-        this.state = 'DEALING';
-        const timerEl = document.getElementById('dt-timer');
-        if (timerEl) timerEl.textContent = 'DEALING...';
+    // ---------- Screen ----------
+    cardName(card) { return `${'A 2 3 4 5 6 7 8 9 10 J Q K'.split(' ')[card % 13]}${'♠♥♣♦'[Math.floor(card / 13)]}`; }
+    resultText({ dragon, tiger }) { return `${this.cardName(dragon)} – ${this.cardName(tiger)}`; }
 
-        const suits = ['♠', '♥', '♣', '♦'];
-        const values = [
-            { name: 'A', rank: 1 }, { name: '2', rank: 2 }, { name: '3', rank: 3 },
-            { name: '4', rank: 4 }, { name: '5', rank: 5 }, { name: '6', rank: 6 },
-            { name: '7', rank: 7 }, { name: '8', rank: 8 }, { name: '9', rank: 9 },
-            { name: '10', rank: 10 }, { name: 'J', rank: 11 }, { name: 'Q', rank: 12 },
-            { name: 'K', rank: 13 }
-        ];
-
-        const rng = window.fairnessEngine.round('dragon-tiger');
-        const draw = () => ({
-            suit: suits[Math.floor(rng() * suits.length)],
-            val: values[Math.floor(rng() * values.length)]
-        });
-        const dCard = draw();
-        const tCard = draw();
-
-        this.dragonCard = dCard;
-        this.tigerCard = tCard;
-
-        const dCardEl = document.getElementById('dt-card-dragon');
-        const tCardEl = document.getElementById('dt-card-tiger');
-
-        if (dCardEl) dCardEl.className = 'game-card-view card-back dealing-anim';
-        if (tCardEl) tCardEl.className = 'game-card-view card-back dealing-anim';
-
-        const t1 = setTimeout(() => {
-            window.soundSystem.cardFlip();
-            this.renderCard('dt-card-dragon', dCard);
-
-            const t2 = setTimeout(() => {
-                window.soundSystem.cardFlip();
-                this.renderCard('dt-card-tiger', tCard);
-
-                this.settleRound();
-            }, 750);
-            this.timeouts.push(t2);
-        }, 550);
-        this.timeouts.push(t1);
+    hintText(secs) {
+        const t = this.table;
+        if (!t) return 'Jud rahe hain...';
+        if (t.phase === 'betting') return `Bet: ${secs}s`;
+        if (t.phase === 'closing' || this.open < 2) return 'Cards khul rahe hain';
+        return { dragon: 'Dragon jeeta', tiger: 'Tiger jeeta', tie: 'Tie' }[DRAGON_TIGER.winner(t.result)];
     }
 
-    settleRound() {
-        const diff = this.dragonCard.val.rank - this.tigerCard.val.rank;
-        const winner = diff > 0 ? 'dragon' : (diff < 0 ? 'tiger' : 'tie');
-        this.history.push({ dragon: 'D', tiger: 'T', tie: 'TIE' }[winner]);
-        if (this.history.length > 20) this.history.shift();
-        this.renderHistory();
-        this.highlightWinner(winner);
-
-        this.state = 'RESULT';
-        this.timer = 4;
-        const timerEl = document.getElementById('dt-timer');
-        if (timerEl) {
-            timerEl.textContent = winner === 'tie' ? 'Tie' : `${winner[0].toUpperCase()}${winner.slice(1)} wins`;
-            timerEl.style.color = '';
+    renderCard(side, card, visible) {
+        const el = document.getElementById(`dt-card-${side}`);
+        const key = visible ? this.cardName(card) : 'back';
+        if (el.dataset.card === key) return; // do not play the flip again
+        el.dataset.card = key;
+        if (!visible) {
+            el.className = 'game-card-view card-back';
+            el.innerHTML = `<div class="card-pattern">${side === 'dragon' ? '🐉' : '🐅'}</div>`;
+            return;
         }
-
-        const { dragon, tiger, tie } = this.myBets;
-        const totalBet = dragon + tiger + tie;
-        if (totalBet === 0) return;
-
-        const winAmount = winner === 'tie' ? tie * 9 : this.myBets[winner] * 2;
-        // Standard casino rule: half of Dragon/Tiger bets come back on a tie
-        const tieRefund = winner === 'tie' ? Math.floor((dragon + tiger) * 0.5) : 0;
-        const totalPayout = winAmount + tieRefund;
-        window.appState.addWallet(winAmount);
-        window.appState.creditWallet(tieRefund);
-        window.fairnessEngine.recordBet('Dragon vs Tiger', totalBet, totalPayout / totalBet, totalPayout);
-
-        if (winAmount > 0) {
-            window.soundSystem.win();
-            window.showToast(`You won ₹${totalPayout.toLocaleString()} on ${winner.toUpperCase()}!`, 'success');
-        } else if (tieRefund > 0) {
-            window.showToast(`Tie. Half your stake is back (₹${tieRefund.toLocaleString()}).`, 'info');
-        } else {
-            window.soundSystem.lose();
-            window.showToast(`${winner.toUpperCase()} won this round.`, 'info');
-        }
+        const corner = `<span>${key.slice(0, -1)}</span><span>${key.slice(-1)}</span>`;
+        el.className = `game-card-view card-front ${Math.floor(card / 13) % 2 ? 'card-red' : 'card-black'} card-flipped`;
+        el.innerHTML = `<div class="card-corner top-left">${corner}</div><div class="card-center">${key.slice(-1)}</div><div class="card-corner bottom-right">${corner}</div>`;
     }
 
-    renderCard(elemId, card) {
-        const el = document.getElementById(elemId);
-        if (!el) return;
-        const isRed = card.suit === '♥' || card.suit === '♦';
-        el.className = `game-card-view card-front ${isRed ? 'card-red' : 'card-black'} card-flipped`;
-        el.innerHTML = `
-            <div class="card-corner top-left"><span>${card.val.name}</span><span>${card.suit}</span></div>
-            <div class="card-center">${card.suit}</div>
-            <div class="card-corner bottom-right"><span>${card.val.name}</span><span>${card.suit}</span></div>
-        `;
-    }
-
-    highlightWinner(winner) {
-        ['dragon', 'tie', 'tiger'].forEach(w => {
-            const area = document.getElementById(`dt-area-${w}`);
-            if (area) {
-                if (w === winner) area.classList.add('winner-glow');
-                else area.classList.remove('winner-glow');
-            }
+    render(notice = '') {
+        const t = this.table;
+        const result = t && t.result;
+        this.renderCard('dragon', result && result.dragon, !!result && this.open >= 1);
+        this.renderCard('tiger', result && result.tiger, !!result && this.open >= 2);
+        const winner = result && this.open >= 2 ? DRAGON_TIGER.winner(result) : null;
+        DRAGON_TIGER.SIDES.forEach(side => {
+            document.getElementById(`dt-area-${side}`).classList.toggle('winner-glow', side === winner);
+            document.getElementById(`dt-mybet-${side}`).textContent = `My: ₹${(t && t.mine ? t.mine[side] : 0).toLocaleString()}`;
+            document.getElementById(`dt-totalbet-${side}`).textContent = `Total: ₹${(t ? t.totals[side] : 0).toLocaleString()}`;
         });
-    }
-
-    renderHistory() {
-        const container = document.getElementById('dt-history');
-        if (!container) return;
-        container.innerHTML = this.history.slice(-12).map(item => {
-            let cls = item === 'D' ? 'badge-dragon' : (item === 'T' ? 'badge-tiger' : 'badge-tie');
-            return `<span class="hist-badge ${cls}">${item}</span>`;
+        // The newest result stays off the road until its cards are open
+        const past = t ? t.history.slice(result && this.open < 2 ? 1 : 0).slice(0, 12).reverse() : [];
+        document.getElementById('dt-history').innerHTML = past.map(r => {
+            const [cls, text] = { dragon: ['badge-dragon', 'D'], tiger: ['badge-tiger', 'T'], tie: ['badge-tie', 'TIE'] }[DRAGON_TIGER.winner(r.result)];
+            return `<span class="hist-badge ${cls}">${text}</span>`;
         }).join('');
-        container.scrollLeft = container.scrollWidth;
+        super.render(notice);
     }
 
-    updateBetLabels() {
-        ['dragon', 'tie', 'tiger'].forEach(side => {
-            const myEl = document.getElementById(`dt-mybet-${side}`);
-            if (myEl) myEl.textContent = 'My: ₹' + this.myBets[side];
-        });
-    }
-
-    updateUI() {
-        const dCardEl = document.getElementById('dt-card-dragon');
-        const tCardEl = document.getElementById('dt-card-tiger');
-        if (dCardEl) {
-            dCardEl.className = 'game-card-view card-back';
-            dCardEl.innerHTML = '<div class="card-pattern">🐉</div>';
-        }
-        if (tCardEl) {
-            tCardEl.className = 'game-card-view card-back';
-            tCardEl.innerHTML = '<div class="card-pattern">🐅</div>';
-        }
-
-        ['dragon', 'tie', 'tiger'].forEach(w => {
-            const area = document.getElementById(`dt-area-${w}`);
-            if (area) area.classList.remove('winner-glow');
-        });
-
-        this.updateBetLabels();
+    renderButtons() {
+        const t = this.table;
+        document.getElementById('dt-clear-btn').disabled = this.waiting || !t || !t.mine || t.phase !== 'betting';
     }
 
     destroy() {
-        if (this.interval) clearInterval(this.interval);
-        this.clearTimeouts();
-        const stake = this.myBets.dragon + this.myBets.tie + this.myBets.tiger;
-        if (this.state === 'BETTING' && stake > 0) {
-            this.myBets = { dragon: 0, tie: 0, tiger: 0 };
-            window.appState.refundWallet(stake);
-        } else if (this.state === 'DEALING') {
-            this.settleRound(); // cards are already drawn
-        }
+        if (this.table && this.table.mine && this.table.phase === 'betting') window.showToast('Aap bahar aaye, isliye bet wapas ho rahi hai.', 'info');
+        this.stopReveal();
+        super.destroy();
     }
 }
 

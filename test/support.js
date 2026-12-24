@@ -12,13 +12,13 @@ const cards = text => text.split(' ').map(c => ({ suit: c.slice(-1), name: c.sli
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 let db, app, server, realtime, base;
-const table = { nextDeck: null, crash: null }; // hands in dealing order, or null for a random shuffle
+const table = { nextDeck: null, crash: null, aviator: null, cards: null }; // hands in dealing order, or null for a random shuffle
 
 async function start(timing) {
     db = await openDb({ memory: true });
     app = createApp(db, { secureCookies: false });
     server = http.createServer(app);
-    realtime = app.locals.realtime = createRealtime(server, db, { settings: app.locals.settings, timing, decks: { teen_patti: nextDeckOrShuffle, rummy: rummyDeck, crash: () => table.crash } });
+    realtime = app.locals.realtime = createRealtime(server, db, { settings: app.locals.settings, timing, decks: { teen_patti: nextDeckOrShuffle, rummy: rummyDeck, crash: () => table.crash, aviator: () => table.aviator, dragon_tiger: () => table.cards } });
     await new Promise(resolve => server.listen(0, resolve));
     base = `localhost:${server.address().port}`;
 }

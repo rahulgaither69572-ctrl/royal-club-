@@ -87,6 +87,7 @@ const STEP_GAMES = (() => {
     return {
         ...games,
         MAX,
+        randomFor,
         MIN_BET: 10,
         MAX_BET: 5000,
         has: game => Object.hasOwn(games, game),

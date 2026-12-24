@@ -83,7 +83,7 @@ class TableClient {
             const before = this.table;
             this.table = message;
             this.deadline = Date.now() + message.msLeft;
-            window.authSystem.setServerBalance(message.balance);
+            this.showBalance(message.balance);
             this.showState(before, message);
             this.recordHand(false);
             this.render();
@@ -97,6 +97,8 @@ class TableClient {
             this.render(message.type === 'ready' && wasSeated ? 'Connection tootne ki wajah se seat chali gayi.' : '');
         }
     }
+
+    showBalance(balance) { window.authSystem.setServerBalance(balance); }
 
     // ---------- Choices ----------
     async join() {

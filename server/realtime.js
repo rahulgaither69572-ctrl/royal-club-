@@ -6,6 +6,8 @@ const { GameError, chips } = require('./table');
 const { TeenPattiTable } = require('./teenPatti');
 const { RummyTable } = require('./rummy');
 const { CrashGame } = require('./crash');
+const { DragonTigerGame } = require('./dragonTiger');
+const { AVIATOR } = require('../games/crashRules');
 const { createSettings } = require('./settings');
 
 // stakes: the boot in 3 Patti, chips per point in Rummy
@@ -28,7 +30,14 @@ function createRealtime(server, db, { timing, decks = {}, settings = createSetti
         if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(message));
     };
 
-    const crash = new CrashGame({ db, bank, send, timing: timing && timing.crash, result: decks.crash, refusal: amount => settings.refusal('crash', amount) });
+    // Games with one live round for everybody (liveRounds.js)
+    const options = game => ({ db, bank, send, timing: timing && timing[game], result: decks[game], refusal: amount => settings.refusal(game, amount) });
+    const live = {
+        crash: new CrashGame(options('crash')),
+        aviator: new CrashGame({ ...options('aviator'), rules: AVIATOR }),
+        dragon_tiger: new DragonTigerGame(options('dragon_tiger'))
+    };
+    const stopWatching = userId => Object.values(live).forEach(game => game.disconnect(userId));
 
     async function join(user, game, stake) {
         const { Table, stakes } = GAMES[game];
@@ -59,7 +68,7 @@ function createRealtime(server, db, { timing, decks = {}, settings = createSetti
     }
 
     async function handle(user, game, message) {
-        if (game === 'crash') return crash.handle(user, message);
+        if (live[game]) return live[game].handle(user, message);
         const table = seatedAt.get(user.id);
         if (message.type === 'join') {
             if (!table) await join(user, game, message.boot);
@@ -75,7 +84,7 @@ function createRealtime(server, db, { timing, decks = {}, settings = createSetti
         const previous = clients.get(user.id);
         clients.set(user.id, ws);
         if (previous) previous.close(4001, 'opened elsewhere');
-        crash.disconnect(user.id); // stop sending Crash to a player who opened another game
+        stopWatching(user.id); // the player may have opened another game
 
         ws.alive = true;
         ws.on('pong', () => { ws.alive = true; });
@@ -102,7 +111,7 @@ function createRealtime(server, db, { timing, decks = {}, settings = createSetti
         ws.on('close', () => {
             if (clients.get(user.id) !== ws) return; // replaced by a newer connection
             clients.delete(user.id);
-            crash.disconnect(user.id);
+            stopWatching(user.id);
             const seated = seatedAt.get(user.id);
             if (seated) seated.setOnline(user.id, false).catch(() => {});
         });
@@ -113,7 +122,7 @@ function createRealtime(server, db, { timing, decks = {}, settings = createSetti
             await (table.game === ws.game ? table.setOnline(user.id, true) : table.leave(user.id)).catch(() => {});
         }
         if (clients.get(user.id) !== ws || seatedAt.has(user.id)) return;
-        if (ws.game === 'crash') crash.connect(user).catch(err => console.error('Crash connection failed:', err));
+        if (live[ws.game]) live[ws.game].connect(user).catch(err => console.error('Live connection failed:', err));
         else send(user.id, { type: 'ready' });
     });
 
@@ -121,7 +130,7 @@ function createRealtime(server, db, { timing, decks = {}, settings = createSetti
     server.on('upgrade', async (req, socket, head) => {
         socket.on('error', () => {});
         try {
-            const game = [...Object.keys(GAMES), 'crash'].find(g => req.url === `/ws/${g}`);
+            const game = [...Object.keys(GAMES), ...Object.keys(live)].find(g => req.url === `/ws/${g}`);
             if (closing || !game) return refuse(socket, '404 Not Found');
             // Browsers always send Origin: another website must not play with this player's cookie
             const origin = URL.parse(req.headers.origin);
@@ -148,20 +157,21 @@ function createRealtime(server, db, { timing, decks = {}, settings = createSetti
     }, 15000);
 
     return {
-        tableCount: () => tables.size,
+        // Tables, and live games with a round still running
+        tableCount: () => tables.size + Object.values(live).filter(game => game.looping).length,
         // For the admin panel. No cards: an admin must not know more about a running hand than the players
         overview: () => ({
             online: clients.size,
             tables: [...tables].filter(t => t.players.length > 0).map(t => ({ game: t.game, stake: t.stake, phase: t.phase, players: t.players.map(p => p.name) }))
         }),
-        // Disconnects a blocked player. Their hand is folded, and running Crash bets are cashed out
+        // Disconnects a blocked player. Their hand is folded, and open bets in live rounds are settled
         async kick(userId) {
             const ws = clients.get(userId);
             clients.delete(userId);
             if (ws) ws.close(4003, 'blocked');
             const table = seatedAt.get(userId);
             if (table) await table.leave(userId).catch(err => console.error('Could not remove a blocked player:', err));
-            if (ws && ws.game === 'crash') await crash.leave({ id: userId }).catch(err => console.error('Could not remove a blocked player:', err));
+            if (ws && live[ws.game]) await live[ws.game].leave({ id: userId }).catch(err => console.error('Could not remove a blocked player:', err));
         },
         // Call once before players connect
         recover: () => bank.refundOpenHands(),
@@ -169,7 +179,7 @@ function createRealtime(server, db, { timing, decks = {}, settings = createSetti
         async close() {
             closing = true;
             clearInterval(heartbeat);
-            const running = [crash.close(), ...[...tables].map(t => t.close())];
+            const running = [...Object.values(live).map(game => game.close()), ...[...tables].map(t => t.close())];
             wss.clients.forEach(ws => ws.close(1001, 'server stopping'));
             await Promise.all(running);
             tables.clear();

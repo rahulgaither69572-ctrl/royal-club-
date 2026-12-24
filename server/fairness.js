@@ -23,6 +23,13 @@ async function playRound(tx, userId, decide) {
     return { seed: String(seed.id), nonce: seed.nonce, ...decide(seed.server_seed, seed.client_seed, seed.nonce) };
 }
 
+// What the next round of the player would be. Show only the part that is public before the bet
+async function peek(tx, userId, look) {
+    await ensureSeeds(tx, userId);
+    const seed = (await tx.query("SELECT * FROM fair_seeds WHERE user_id = $1 AND status = 'active'", [userId])).rows[0];
+    return look(seed.server_seed, seed.client_seed, seed.nonce + 1);
+}
+
 // Reveals the active server seed. The announced next one takes over, together with the player's own seed
 // While a round is open nothing is changed, because its seed also decides the steps still to come. Returns that round's game
 async function rotate(tx, userId, clientSeed) {
@@ -57,4 +64,4 @@ async function describe(tx, userId, game) {
     };
 }
 
-module.exports = { sha256, playRound, rotate, describe, isValidClientSeed };
+module.exports = { sha256, playRound, peek, rotate, describe, isValidClientSeed };

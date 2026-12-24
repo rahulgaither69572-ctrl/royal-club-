@@ -1,9 +1,10 @@
-// Crash screen. The server runs the rounds (server/crash.js); this file draws the curve and sends bets.
-class CrashGame extends TableClient {
-    constructor() {
-        super(0);
-        this.path = 'crash';
-        this.hintId = 'crash-status';
+// Crash screen, also the base of Aviator. The server runs the rounds (server/crash.js); this file draws the curve and sends bets.
+class CrashGame extends LiveClient {
+    // id: prefix of the element ids on the screen
+    constructor(rules = CRASH, title = 'Crash', id = 'crash') {
+        super(rules, title);
+        this.id = id;
+        this.hintId = `${id}-status`;
         this.panels = [0, 1].map(() => ({ queued: false, busy: false }));
         this.recorded = new Set(); // bets already in "My bets"
         this.startedAt = 0;        // on this browser's clock
@@ -11,12 +12,11 @@ class CrashGame extends TableClient {
         this.drawFrame = this.drawFrame.bind(this);
     }
 
-    get me() { return null; } // there are no seats
     get running() { return !!this.table && this.table.phase === 'running'; }
     get multiplier() {
         const t = this.table;
         if (!t || t.phase === 'betting' || t.phase === 'closing') return 100;
-        return t.phase === 'crashed' ? t.crash : CRASH.multiplierAt(performance.now() - this.startedAt);
+        return t.phase === 'crashed' ? t.crash : this.rules.multiplierAt(performance.now() - this.startedAt);
     }
 
     init() {
@@ -36,7 +36,7 @@ class CrashGame extends TableClient {
         this.panels.forEach(p => { p.busy = false; });
         if (message.type === 'error') {
             // Do not repeat a bet the server refused
-            [0, 1].forEach(i => { document.getElementById(`crash-repeat-${i}`).checked = false; });
+            [0, 1].forEach(i => { document.getElementById(`${this.id}-repeat-${i}`).checked = false; });
         }
         super.receive(message);
     }
@@ -60,7 +60,7 @@ class CrashGame extends TableClient {
         if (state.phase === 'betting' && this.lastRound !== roundKey) {
             this.lastRound = roundKey;
             this.panels.forEach((panel, slot) => {
-                if (!state.mine[slot] && (panel.queued || document.getElementById(`crash-repeat-${slot}`).checked)) this.placeBet(slot);
+                if (!state.mine[slot] && (panel.queued || document.getElementById(`${this.id}-repeat-${slot}`).checked)) this.placeBet(slot);
                 panel.queued = false;
             });
         }
@@ -70,31 +70,29 @@ class CrashGame extends TableClient {
         const key = `${roundKey}:${slot}`;
         if (this.recorded.has(key)) return;
         this.recorded.add(key);
-        window.fairnessEngine.recordBet('Crash', bet.amount, bet.payout / bet.amount, bet.payout);
+        window.fairnessEngine.recordBet(this.title, bet.amount, bet.payout / bet.amount, bet.payout);
     }
-
-    recordHand() { /* single bets are recorded in showState */ }
 
     // ---------- Panels ----------
     readPanel(slot) {
-        const amount = Math.round(Number(document.getElementById(`crash-amount-${slot}`).value)) || CRASH.MIN_BET;
-        const auto = Math.round(parseFloat(document.getElementById(`crash-auto-${slot}`).value) * 100);
+        const amount = Math.round(Number(document.getElementById(`${this.id}-amount-${slot}`).value)) || this.rules.MIN_BET;
+        const auto = Math.round(parseFloat(document.getElementById(`${this.id}-auto-${slot}`).value) * 100);
         return {
-            amount: Math.min(CRASH.MAX_BET, Math.max(CRASH.MIN_BET, amount)),
-            auto: auto ? Math.min(CRASH.MAX, Math.max(CRASH.MIN_AUTO, auto)) : null
+            amount: Math.min(this.rules.MAX_BET, Math.max(this.rules.MIN_BET, amount)),
+            auto: auto ? Math.min(this.rules.MAX, Math.max(this.rules.MIN_AUTO, auto)) : null
         };
     }
 
     // Shows the values that will really be used
     fixInputs(slot) {
         const { amount, auto } = this.readPanel(slot);
-        document.getElementById(`crash-amount-${slot}`).value = amount;
-        document.getElementById(`crash-auto-${slot}`).value = auto ? (auto / 100).toFixed(2) : '';
+        document.getElementById(`${this.id}-amount-${slot}`).value = amount;
+        document.getElementById(`${this.id}-auto-${slot}`).value = auto ? (auto / 100).toFixed(2) : '';
         this.renderButtons();
     }
 
     scale(slot, factor) {
-        document.getElementById(`crash-amount-${slot}`).value = this.readPanel(slot).amount * factor;
+        document.getElementById(`${this.id}-amount-${slot}`).value = this.readPanel(slot).amount * factor;
         window.soundSystem.click();
         this.fixInputs(slot);
     }
@@ -139,10 +137,10 @@ class CrashGame extends TableClient {
 
     render(notice = '') {
         const t = this.table;
-        document.getElementById('crash-history').innerHTML = t ? t.history.map(h =>
+        document.getElementById(`${this.id}-history`).innerHTML = t ? t.history.map(h =>
             `<span class="aviator-badge ${h.result >= 200 ? 'badge-high' : 'badge-low'}">${(h.result / 100).toFixed(2)}x</span>`).join('') : '';
-        document.getElementById('crash-bets-title').textContent = `Is round ki bets${t ? ` (${t.betCount})` : ''}`;
-        document.getElementById('crash-bets').replaceChildren(...(t ? t.bets : []).map(b => {
+        document.getElementById(`${this.id}-bets-title`).textContent = `Is round ki bets${t ? ` (${t.betCount})` : ''}`;
+        document.getElementById(`${this.id}-bets`).replaceChildren(...(t ? t.bets : []).map(b => {
             const row = document.createElement('tr');
             const cell = (text, cls = '') => {
                 const td = document.createElement('td');
@@ -171,7 +169,7 @@ class CrashGame extends TableClient {
             let look = '';
             if (!this.loggedIn) text = 'Log in to play';
             else if (live) {
-                text = `Cash out ₹${CRASH.payout(bet.amount, this.multiplier).toLocaleString()}`;
+                text = `Cash out ₹${this.rules.payout(bet.amount, this.multiplier).toLocaleString()}`;
                 look = 'cash';
             } else if (t && t.phase === 'betting' && bet) {
                 text = `₹${bet.amount.toLocaleString()} lagi hai · Cancel`;
@@ -185,13 +183,13 @@ class CrashGame extends TableClient {
                 look = 'quiet';
             } else text = `Agle round mein bet ₹${amount.toLocaleString()}`;
 
-            const btn = document.getElementById(`crash-action-${slot}`);
+            const btn = document.getElementById(`${this.id}-action-${slot}`);
             if (btn.textContent !== text) btn.textContent = text;
             btn.className = `btn-promo-action btn-block crash-action ${look}`;
             btn.disabled = this.loggedIn && (!this.connected || panel.busy || (!!bet && t.phase === 'closing'));
             // A placed bet cannot be changed any more
             const locked = !!bet && t.phase !== 'crashed' && !bet.cashed;
-            [`crash-amount-${slot}`, `crash-auto-${slot}`].forEach(id => { document.getElementById(id).disabled = locked; });
+            [`${this.id}-amount-${slot}`, `${this.id}-auto-${slot}`].forEach(id => { document.getElementById(id).disabled = locked; });
         });
     }
 
@@ -199,7 +197,7 @@ class CrashGame extends TableClient {
         if (this.closed) return;
         this.frame = requestAnimationFrame(this.drawFrame);
         const crashed = !!this.table && this.table.phase === 'crashed';
-        const el = document.getElementById('crash-multiplier');
+        const el = document.getElementById(`${this.id}-multiplier`);
         el.textContent = `${(this.multiplier / 100).toFixed(2)}x`;
         el.classList.toggle('crashed', crashed);
         if (this.running && this.table.mine.some(b => b && !b.cashed)) this.renderButtons();
@@ -207,7 +205,7 @@ class CrashGame extends TableClient {
     }
 
     drawCurve(crashed) {
-        const canvas = document.getElementById('crash-canvas');
+        const canvas = document.getElementById(`${this.id}-canvas`);
         const ratio = window.devicePixelRatio || 1;
         const w = canvas.clientWidth;
         const h = canvas.clientHeight;
@@ -219,8 +217,8 @@ class CrashGame extends TableClient {
         g.setTransform(ratio, 0, 0, ratio, 0, 0);
         g.clearRect(0, 0, w, h);
 
-        const ms = this.running ? performance.now() - this.startedAt : crashed ? CRASH.msUntil(this.table.crash) : 0;
-        const value = at => Math.exp(CRASH.GROWTH * at);
+        const ms = this.running ? performance.now() - this.startedAt : crashed ? this.rules.msUntil(this.table.crash) : 0;
+        const value = at => Math.exp(this.rules.GROWTH * at);
         const [left, right, top, bottom] = [44, w - 24, 20, h - 28];
         const spanMs = Math.max(8000, ms);
         const spanValue = Math.max(1, (value(ms) - 1) * 1.15);
@@ -262,30 +260,17 @@ class CrashGame extends TableClient {
         g.fillStyle = color;
         g.fill();
         g.globalAlpha = 1;
+        const slope = this.rules.GROWTH * value(ms) * (bottom - top) / spanValue / ((right - left) / spanMs);
+        this.drawTip(g, x(ms), y(value(ms)), ms, { slope, w, h, crashed });
+    }
+
+    drawTip(g, x, y) {
         g.beginPath();
-        g.arc(x(ms), y(value(ms)), 7, 0, Math.PI * 2);
+        g.arc(x, y, 7, 0, Math.PI * 2);
         g.fill();
     }
 
-    // ---------- Provably fair ----------
-    openFair() {
-        const t = this.table;
-        if (!t) {
-            window.showToast('Pehle login karke round se judein.', 'info');
-            return;
-        }
-        document.getElementById('cf-commit').textContent = t.commit;
-        document.getElementById('cf-rounds').innerHTML = t.history.length === 0 ? '<tr><td colspan="4">Abhi koi round poora nahi hua.</td></tr>'
-            : t.history.map((r, i) => `<tr><td>${r.round}</td><td>${(r.result / 100).toFixed(2)}x</td><td class="mono">${r.seed}</td><td>${this.verify(r, i + 1 < t.history.length ? t.history[i + 1].seed : t.historyBase)
-                ? '<span class="payout-win">Sahi</span>' : '<span class="payout-loss">Galat</span>'}</td></tr>`).join('');
-        openModal('modal-crash-fair');
-    }
-
-    // The seed must hash to the seed of the round before, and give the crash point that was shown
-    verify(round, seedBefore) {
-        const sha256 = text => window.fairnessEngine.sha256(text);
-        return sha256(round.seed) === seedBefore && CRASH.resultFromSeed(round.seed, sha256) === round.result;
-    }
+    resultText(result) { return `${(result / 100).toFixed(2)}x`; }
 
     // ---------- Closing ----------
     destroy() {
@@ -293,7 +278,7 @@ class CrashGame extends TableClient {
         const t = this.table;
         this.leftRound = t && `${t.chain}:${t.round}`;
         const open = t && t.mine.some(b => b && !b.cashed) && t.phase !== 'crashed';
-        if (open) window.showToast(this.running ? 'Aap Crash se bahar aaye, isliye bet cash out ho rahi hai.' : 'Aap Crash se bahar aaye, isliye bet cancel ho rahi hai.', 'info');
+        if (open) window.showToast(this.running ? `Aap ${this.title} se bahar aaye, isliye bet cash out ho rahi hai.` : `Aap ${this.title} se bahar aaye, isliye bet cancel ho rahi hai.`, 'info');
         super.destroy();
     }
 
