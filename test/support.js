@@ -1,4 +1,4 @@
-// Shared by the 3 Patti tests: a server with an in-memory database, and players that connect to it
+// Shared by the table tests: a server with an in-memory database, and players that connect to it
 const assert = require('node:assert/strict');
 const crypto = require('crypto');
 const http = require('http');
@@ -12,12 +12,12 @@ const cards = text => text.split(' ').map(c => ({ suit: c.slice(-1), name: c.sli
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 let db, server, realtime, base;
-const table = { nextDeck: null }; // hands in dealing order, or null for a random shuffle
+const table = { nextDeck: null, crash: null }; // hands in dealing order, or null for a random shuffle
 
 async function start(timing) {
     db = await openDb({ memory: true });
     server = http.createServer(createApp(db, { secureCookies: false }));
-    realtime = createRealtime(server, db, { timing, deck: nextDeckOrShuffle });
+    realtime = createRealtime(server, db, { timing, decks: { teen_patti: nextDeckOrShuffle, rummy: rummyDeck, crash: () => table.crash } });
     await new Promise(resolve => server.listen(0, resolve));
     base = `localhost:${server.address().port}`;
 }
@@ -33,8 +33,30 @@ function nextDeckOrShuffle() {
     return deck;
 }
 
+// Two decks for Rummy. nextDeck lists the hands in dealing order, then the joker, the open card and the closed deck
+function rummyDeck() {
+    const deck = [];
+    for (let d = 0; d < 2; d++) for (const suit of '♠♥♣♦') {
+        for (const name of 'A 2 3 4 5 6 7 8 9 10 J Q K'.split(' ')) {
+            const rank = { A: 1, J: 11, Q: 12, K: 13 }[name] || Number(name);
+            deck.push({ id: `${d}${suit}${name}`, suit, name, rank, points: rank === 1 || rank > 9 ? 10 : rank });
+        }
+    }
+    for (let i = deck.length - 1; i > 0; i--) {
+        const j = crypto.randomInt(i + 1);
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    const wanted = (table.nextDeck || []).flatMap(text => text.split(' ')).map(text => {
+        const at = deck.findIndex(c => c.name + c.suit === text);
+        assert.ok(at >= 0, `no ${text} left`);
+        return deck.splice(at, 1)[0];
+    });
+    return [...deck, ...wanted.reverse()];
+}
+
 let n = 0;
-async function player(balance = 100000) {
+const everyone = [];
+async function player(balance = 100000, game = 'teen_patti') {
     n++;
     const { rows } = await db.query(
         "INSERT INTO users (player_id, username, contact, password_hash, balance) VALUES ($1, $2, $3, 'x', $4) RETURNING id",
@@ -44,8 +66,8 @@ async function player(balance = 100000) {
     const token = crypto.randomBytes(16).toString('hex');
     await db.query("INSERT INTO sessions VALUES ($1, $2, now() + interval '1 hour')", [crypto.createHash('sha256').update(token).digest('hex'), id]);
     const p = { id, name: `player_${n}`, cookie: `rc_session=${token}`, state: null, messages: [] };
-    p.connect = () => new Promise((resolve, reject) => {
-        p.ws = new WebSocket(`ws://${base}/ws`, { headers: { Cookie: p.cookie }, origin: `http://${base}` });
+    p.connect = (at = game) => new Promise((resolve, reject) => {
+        p.ws = new WebSocket(`ws://${base}/ws/${at}`, { headers: { Cookie: p.cookie }, origin: `http://${base}` });
         p.ws.on('message', data => {
             const m = JSON.parse(data);
             p.messages.push(m);
@@ -76,6 +98,7 @@ async function player(balance = 100000) {
     };
     p.balance = async () => Number((await db.query('SELECT balance FROM users WHERE id = $1', [id])).rows[0].balance);
     await p.connect();
+    everyone.push(p);
     return p;
 }
 
@@ -85,20 +108,25 @@ async function seat(boot, ...players) {
         p.send({ type: 'join', boot });
         await p.until(() => true);
     }
-    for (const p of players) await p.until(s => s.phase === 'betting');
+    for (const p of players) await p.until(s => ['betting', 'playing'].includes(s.phase));
+    assert.ok(players.every(p => p.state.players.find(x => x.you).inHand), 'the hand started before everyone sat down');
 }
 const quit = (...players) => players.forEach(p => {
     if (p.ws.readyState === WebSocket.OPEN) p.send({ type: 'leave' });
     p.ws.close();
 });
-const checkBooks = async () => {
+const checkLedger = async () => {
     const { rows } = await db.query('SELECT u.id FROM users u JOIN ledger l ON l.user_id = u.id GROUP BY u.id HAVING sum(l.amount) <> u.balance');
     assert.equal(rows.length, 0, 'balances match the ledger');
+};
+const checkBooks = async () => {
+    await checkLedger();
     const open = await db.query("SELECT h.id FROM hands h JOIN ledger l ON l.hand_id = h.id WHERE h.status <> 'open' GROUP BY h.id HAVING sum(l.amount) <> 0");
     assert.equal(open.rows.length, 0, 'every finished hand pays out exactly its pot');
 };
 
 async function tablesEmpty() {
+    quit(...everyone.splice(0)); // a failed test may have left players behind
     for (let i = 0; realtime.tableCount() > 0; i++) {
         if (i > 1000) throw new Error('a table never emptied');
         await wait(5);
@@ -112,6 +140,6 @@ async function stop() {
 }
 
 module.exports = {
-    start, stop, tablesEmpty, player, seat, quit, checkBooks, cards, wait, table,
+    start, stop, tablesEmpty, player, seat, quit, checkBooks, checkLedger, cards, wait, table,
     get db() { return db; }, get base() { return base; }, get realtime() { return realtime; }
 };

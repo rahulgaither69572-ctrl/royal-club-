@@ -3,6 +3,10 @@ const crypto = require('crypto');
 const path = require('path');
 const express = require('express');
 const { hashPassword, verifyPassword } = require('./passwords');
+const { createBank } = require('./bank');
+const coinFlip = require('./coinFlip');
+const fairness = require('./fairness');
+const { LIMBO } = require('../games/limboRules');
 const { COOKIE, hashToken, readToken, findUser } = require('./sessions');
 
 const ROOT = path.join(__dirname, '..');
@@ -36,6 +40,7 @@ function createLimiter(max, windowMs) {
     };
 }
 
+const isUuid = value => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(text(value));
 const text = value => (typeof value === 'string' ? value : '');
 
 // Email in lower case, or mobile as +<digits>. Returns null when it is neither.
@@ -185,11 +190,53 @@ function createApp(db, { secureCookies = process.env.NODE_ENV === 'production', 
 
     api.get('/me', requireUser, (req, res) => res.json({ user: publicUser(req.user) }));
 
-    // TEST CHIPS ONLY. All games except 3 Patti still run in the browser, so the server has to believe the
+    const bank = createBank(db);
+    api.post('/games/coin-flip', requireUser, async (req, res) => {
+        const { id, side, amount } = req.body || {};
+        if (!isUuid(id) || !coinFlip.isValidBet(side, amount)) throw new ApiError(400, 'Galat bet.');
+        const played = await bank.playInstant(id, 'coin_flip', req.user.id, amount, () => coinFlip.flip(side, amount));
+        if (!played) throw new ApiError(400, 'Itne chips nahi hain.');
+        const { detail, balance } = played;
+        res.json({ side: detail.side, amount: detail.amount, result: detail.result, payout: detail.payout, balance });
+    });
+
+    // target is in hundredths: 200 means 2.00x
+    api.post('/games/limbo', requireUser, async (req, res) => {
+        const { id, target, amount } = req.body || {};
+        if (!isUuid(id) || !Number.isInteger(amount) || amount < 10 || amount > 5000
+            || !Number.isInteger(target) || target < LIMBO.MIN_TARGET || target > LIMBO.MAX_TARGET) throw new ApiError(400, 'Galat bet.');
+        // Payouts are whole chips, so a tiny bet on a tiny target could win nothing at all
+        if (LIMBO.payout(amount, target) <= amount) throw new ApiError(400, 'Is target par jeet 1 chip se kam hai. Target ya bet badhayein.');
+        const played = await bank.playInstant(id, 'limbo', req.user.id, amount, async tx => {
+            const round = await fairness.limboRound(tx, req.user.id);
+            return { ...round, target, amount, payout: round.result >= target ? LIMBO.payout(amount, target) : 0 };
+        });
+        if (!played) throw new ApiError(400, 'Itne chips nahi hain.');
+        const { detail, balance } = played;
+        res.json({ target: detail.target, amount: detail.amount, result: detail.result, payout: detail.payout, nonce: detail.nonce, balance });
+    });
+
+    const withPlayerLock = (userId, fn) => db.tx(async tx => {
+        await tx.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
+        return fn(tx);
+    });
+    api.get('/fair', requireUser, async (req, res) => {
+        res.json(await withPlayerLock(req.user.id, tx => fairness.describe(tx, req.user.id)));
+    });
+    api.post('/fair/rotate', requireUser, async (req, res) => {
+        const { clientSeed } = req.body || {};
+        if (!fairness.isValidClientSeed(clientSeed)) throw new ApiError(400, 'Client seed 1-64 letters, numbers, _ ya - ka ho.');
+        res.json(await withPlayerLock(req.user.id, async tx => {
+            await fairness.rotate(tx, req.user.id, clientSeed);
+            return fairness.describe(tx, req.user.id);
+        }));
+    });
+
+    // TEST CHIPS ONLY. All games except 3 Patti, Rummy, Coin Flip, Limbo and Crash still run in the browser, so the server has to believe the
     // amounts it is sent. Remove this route when the games run on the server.
     api.post('/wallet/changes', requireUser, async (req, res) => {
         const { id, playerId, amount, win } = req.body || {};
-        if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(text(id)) || !Number.isInteger(amount) || Math.abs(amount) > MAX_CHANGE) {
+        if (!isUuid(id) || !Number.isInteger(amount) || Math.abs(amount) > MAX_CHANGE) {
             throw new ApiError(400, 'Galat wallet request.');
         }
         // Another tab may have switched accounts since this change was made

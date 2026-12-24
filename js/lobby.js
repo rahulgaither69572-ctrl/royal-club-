@@ -18,8 +18,12 @@ const LOBBY_GAMES = [
         art: '<g stroke="#d9d2c2"><g transform="rotate(-16 80 120)"><rect x="59" y="24" width="42" height="60" rx="5" fill="#fbf8f0"/><text x="66" y="42" font-size="15" font-weight="800" fill="#1c1f22" stroke="none">A</text></g><rect x="59" y="22" width="42" height="60" rx="5" fill="#fbf8f0"/><g transform="rotate(16 80 120)"><rect x="59" y="24" width="42" height="60" rx="5" fill="#fbf8f0"/><path d="M80 66c-14-10-13-22-6-22 4 0 6 4 6 6 0-2 2-6 6-6 7 0 8 12-6 22Z" fill="#c5423f" stroke="none"/><text x="66" y="41" font-size="15" font-weight="800" fill="#c5423f" stroke="none">A</text></g></g>'
     },
     {
-        view: 'game-rummy', title: 'Indian Rummy', tag: '13 cards', cats: 'card', words: 'rummy 13 cards sequence', color: '#23506b',
+        view: 'game-rummy', title: 'Indian Rummy', tag: '2-6 real players', cats: 'card', words: 'rummy 13 cards sequence', color: '#23506b',
         art: '<g font-size="14" font-weight="800"><g fill="#fbf8f0" stroke="#c8d3d9"><rect x="22" y="28" width="40" height="56" rx="5"/><rect x="42" y="28" width="40" height="56" rx="5"/><rect x="62" y="28" width="40" height="56" rx="5"/></g><g fill="#c5423f"><text x="28" y="45">5</text><text x="48" y="45">6</text><text x="68" y="45">7</text><path d="M84 72c-11-8-10-17-5-17 3 0 5 3 5 5 0-2 2-5 5-5 5 0 6 9-5 17Z"/></g><rect x="108" y="28" width="40" height="56" rx="5" fill="#dcb15c"/><path d="M128 44l3.6 8 8.4 1-6 6 1.5 8.5-7.5-4-7.5 4L122 59l-6-6 8.4-1Z" fill="#6d4d12"/></g>'
+    },
+    {
+        view: 'game-coin-flip', title: 'Coin Flip', tag: '1.96x', cats: 'crash', words: 'coin flip toss heads tails sikka', color: '#2b4a5e',
+        art: '<ellipse cx="80" cy="96" rx="34" ry="5" fill="#1f3645"/><g fill="none" stroke="#8db0c4" stroke-width="2.5" stroke-linecap="round"><path d="M30 74q-8-22 4-42"/><path d="M130 74q8-22-4-42"/></g><circle cx="84" cy="50" r="34" fill="#a87f33"/><circle cx="80" cy="50" r="34" fill="#dcb15c"/><circle cx="80" cy="50" r="27" fill="none" stroke="#a87f33" stroke-width="2.5"/><text x="80" y="61" text-anchor="middle" font-size="31" font-weight="800" fill="#5a3b0c">H</text>'
     },
     {
         view: 'game-dragon-tiger', title: 'Dragon vs Tiger', tag: '12s rounds', cats: 'card', words: 'dragon tiger', color: '#472a3f',
@@ -40,6 +44,10 @@ const LOBBY_GAMES = [
     {
         view: 'game-tower-rush', title: 'Tower Rush', tag: 'Max 6,364x', cats: 'mines arcade', words: 'tower x climb doors', color: '#4b3b6b',
         art: '<g fill="#37294f"><rect x="50" y="76" width="60" height="22" rx="3"/><rect x="54" y="52" width="52" height="22" rx="3"/><rect x="58" y="28" width="44" height="22" rx="3"/></g><g fill="#dcb15c"><rect x="74" y="80" width="12" height="18" rx="2"/><rect x="74" y="56" width="12" height="18" rx="2"/><rect x="74" y="32" width="12" height="18" rx="2"/></g><path d="M80 28V8" stroke="#e9dff7" stroke-width="2.5"/><path d="M81 8l18 6-18 6Z" fill="#c5524f"/>'
+    },
+    {
+        view: 'game-crash', title: 'Crash', tag: 'Live rounds', cats: 'crash', words: 'crash graph multiplier cash out live', color: '#3b3468',
+        art: '<g stroke="#574e8c" stroke-width="1.5"><path d="M24 30H144M24 56H144M24 82H144"/></g><path d="M24 14V96H146" fill="none" stroke="#8d84c4" stroke-width="2.5"/><path d="M24 94C70 92 100 78 122 30V96H24Z" fill="#45c486" opacity=".25"/><path d="M24 94C70 92 100 78 122 30" fill="none" stroke="#45c486" stroke-width="4" stroke-linecap="round"/><circle cx="122" cy="30" r="7" fill="#f6f1e6"/><text x="36" y="48" font-size="22" font-weight="800" fill="#f6f1e6">2.4x</text>'
     },
     {
         view: 'game-limbo', title: 'Limbo', tag: '99% RTP', cats: 'crash', words: 'limbo rocket multiplier', color: '#24476e',

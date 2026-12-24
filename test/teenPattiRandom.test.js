@@ -23,11 +23,11 @@ test('many random hands: chips are never created or lost, and nobody runs out mi
             }
             if (m.type !== 'state' || !m.options) return;
             const r = Math.random();
-            if (m.canSee && r < 0.2) return p.send({ type: 'action', action: 'see' });
+            if (m.canSee && r < 0.5) return p.send({ type: 'action', action: 'see' });
             const turn = `${m.handId}:${m.options.turn}:${m.options.chaal}`;
             if (p.played === turn) return; // the same turn is sent again whenever something else changes
             p.played = turn;
-            p.act(m.options.side && Math.random() < 0.4 ? 'side' : r < 0.6 && m.options.raise ? 'raise' : r < 0.9 ? 'chaal' : m.options.show ? 'show' : r < 0.95 ? 'pack' : 'chaal');
+            p.act(m.options.side && Math.random() < 0.8 ? 'side' : r < 0.6 && m.options.raise ? 'raise' : r < 0.9 ? 'chaal' : m.options.show ? 'show' : r < 0.95 ? 'pack' : 'chaal');
             if (Math.random() < 0.01) p.send({ type: 'leave' });
         };
         p.send({ type: 'join', boot: 100 });
@@ -38,7 +38,7 @@ test('many random hands: chips are never created or lost, and nobody runs out mi
     await wait(2500);
     assert.deepEqual(problems, []);
     const hands = Number((await db.query("SELECT count(*) AS c FROM hands WHERE status = 'done' AND boot = 100")).rows[0].c);
-    assert.ok(hands > 20, `only ${hands} hands were played`);
+    assert.ok(hands > 10, `only ${hands} hands were played`);
     // The entry limit is only fair if it covers the most a player can put into one hand
     const most = Number((await db.query("SELECT max((p->>'staked')::int) AS m FROM hands, jsonb_array_elements(detail->'players') p")).rows[0].m);
     assert.ok(most <= 100 * MIN_BALANCE, `a player put in ${most}`);

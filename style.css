@@ -316,13 +316,17 @@ h1, h2, h3, h4 { line-height: 1.2; font-weight: 700; }
 .tp-cards-row.folded { opacity: 0.4; }
 
 /* Rummy */
-.rummy-bot-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; margin-top: 14px; }
-.rummy-bot-hand p { flex-basis: 100%; text-align: center; font-size: 13px; color: #a9c2b7; }
-.rummy-bot-hand .mini-card { width: 34px; height: 48px; padding: 3px 4px; font-size: 13px; }
+.rummy-results { margin-top: 14px; }
+.rummy-results[hidden] { display: none; }
+.rummy-result-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; margin-bottom: 14px; }
+.rummy-results p { flex-basis: 100%; text-align: center; font-size: 13px; color: #a9c2b7; }
+.rummy-results .mini-card { width: 34px; height: 48px; padding: 3px 4px; font-size: 13px; }
 .bot-meld { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
 .rummy-decks-row { display: flex; justify-content: center; align-items: flex-start; gap: 36px; }
 .rummy-deck-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.rummy-deck-slot[onclick] { cursor: pointer; }
+.rummy-deck-slot small { color: var(--muted); font-size: 13px; }
+button.rummy-deck-slot:disabled { opacity: 0.75; }
+.rummy-deck-slot.can-pick .card-back, .rummy-deck-slot.can-pick .mini-card { outline: 3px solid var(--accent); }
 .deck-slot-title { font-size: 13px; font-weight: 600; }
 .meld-info { display: flex; justify-content: center; gap: 8px 16px; flex-wrap: wrap; font-size: 13px; color: #a9c2b7; }
 .meld-info strong { color: var(--text); }
@@ -468,9 +472,50 @@ h1, h2, h3, h4 { line-height: 1.2; font-weight: 700; }
 .tower-door-btn:disabled { opacity: 0.8; }
 
 /* Limbo & Dice */
-.limbo-result-box { text-align: center; margin: 32px 0; }
+.limbo-result-box { text-align: center; margin: 32px 0 24px; }
+.limbo-result.won { color: var(--win); }
+.limbo-result.lost { color: var(--loss); }
+.limbo-outcome { min-height: 24px; margin-top: 10px; font-weight: 600; color: var(--muted); }
+.limbo-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.limbo-presets button { flex: 1; min-height: 38px; padding: 0 8px; border-radius: var(--radius-sm); background: var(--surface-3); font-size: 14px; font-weight: 600; }
+.limbo-presets button.active { outline: 2px solid var(--accent); color: var(--accent); }
+.limbo-odds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+.limbo-odds dt { font-size: 13px; color: var(--muted); }
+.limbo-odds dd { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.limbo-fair-link { display: block; margin: 10px auto 0; }
+#lf-new-client { width: 100%; margin-top: 6px; }
+.crash-graph { position: relative; height: 320px; margin: 12px 0 16px; border-radius: var(--radius); background: var(--bg); overflow: hidden; }
+.crash-graph canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.crash-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; text-align: center; pointer-events: none; }
+.crash-multiplier { font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.crash-multiplier.crashed { color: var(--loss); }
+.crash-status { min-height: 24px; font-weight: 600; color: var(--muted); }
+.crash-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.crash-panel { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: var(--radius); background: var(--surface-2); }
+.crash-panel .field-input { width: 100%; min-width: 0; }
+.crash-amount-row { display: grid; grid-template-columns: 48px 1fr 48px; gap: 8px; }
+.crash-amount-row .btn-secondary { padding: 0; }
+.crash-repeat { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.crash-repeat input { width: 18px; height: 18px; accent-color: var(--accent); }
+.crash-action { font-variant-numeric: tabular-nums; }
+.crash-action.cash, .crash-action.cash:hover:not(:disabled) { background: var(--win); color: #06281a; }
+.crash-action.quiet, .crash-action.quiet:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
+.crash-bets { margin-top: 18px; }
+.crash-bets h3 { margin-bottom: 8px; font-size: 15px; }
+#cf-rounds .mono { font-size: 11px; }
+.lf-rotate { margin: 12px 0 18px; }
 .win-glow { color: var(--win); }
 .lose-glow { color: var(--loss); }
+.coin-flip-history { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; min-height: 28px; }
+.coin-flip-stage { display: flex; justify-content: center; margin: 20px 0; perspective: 800px; }
+.coin-flip-coin { position: relative; width: 150px; height: 150px; transform-style: preserve-3d; transition: transform 1.6s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.coin-face { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; border: 6px solid #a87f33; background: var(--accent); color: #5a3b0c; font-size: 64px; font-weight: 800; backface-visibility: hidden; }
+.coin-face.coin-tails { background: #c9ced2; border-color: #878f95; color: #343a3f; transform: rotateY(180deg); }
+.coin-flip-result { min-height: 28px; margin-bottom: 16px; text-align: center; font-size: 17px; font-weight: 700; }
+.coin-flip-result.won { color: var(--win); }
+.coin-flip-result.lost { color: var(--loss); }
+.coin-pick-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.coin-pick.active { outline: 2px solid var(--accent); color: var(--accent); }
 .dice-slider-input { width: 100%; height: 32px; margin: 8px 0 16px; accent-color: var(--accent); }
 
 /* Scratch */
@@ -606,7 +651,12 @@ h1, h2, h3, h4 { line-height: 1.2; font-weight: 700; }
     body:not(:has(#view-dashboard.active-view)) .header-search-wrap { display: none; }
     .fived-balls-row { gap: 6px; }
     .fived-ball { width: 40px; height: 40px; }
-    #aviator-multiplier-text, .limbo-result, .dice-result { font-size: 52px; }
+    #aviator-multiplier-text, .limbo-result, .dice-result, .crash-multiplier { font-size: 52px; }
+    .crash-graph { height: 220px; }
+    .crash-panels { gap: 8px; }
+    .crash-panel { padding: 10px; }
+    .crash-amount-row { grid-template-columns: 34px 1fr 34px; gap: 4px; }
+    .crash-history { flex-wrap: nowrap; justify-content: flex-start; overflow: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {

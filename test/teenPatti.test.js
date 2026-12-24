@@ -5,7 +5,7 @@ const { evaluateHand } = require('../server/teenPatti');
 const t = require('./support');
 const { player, seat, quit, checkBooks, cards, wait, table } = t;
 
-test.before(() => t.start({ start: 60, turn: 1500, side: 400, show: 60 }));
+test.before(() => t.start({ start: 250, turn: 1500, side: 400, show: 60 }));
 test.after(() => t.stop());
 test.afterEach(() => t.tablesEmpty()); // so no test joins a table left over from another
 
@@ -186,7 +186,7 @@ test('joining needs enough chips, one seat per player, and different boots stay 
 test('connections without a login or from another site are refused', async () => {
     const p = await player();
     const attempt = options => new Promise(resolve => {
-        const ws = new WebSocket(`ws://${t.base}/ws`, options);
+        const ws = new WebSocket(`ws://${t.base}/ws/teen_patti`, options);
         ws.on('open', () => { ws.close(); resolve('open'); });
         ws.on('error', err => resolve(err.message));
     });

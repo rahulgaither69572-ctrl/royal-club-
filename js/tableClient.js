@@ -1,0 +1,188 @@
+// What the screens of all multiplayer tables share: the connection, joining, leaving and the countdown.
+// The server decides everything (server/table.js); a screen only shows the state and sends choices.
+class TableClient {
+    // A screen defines: path, title, hintId, showState(before, state), render(notice), renderButtons(),
+    // hintText(secondsLeft) and recordHand(leaving)
+    constructor(boot) {
+        this.boot = boot;       // boot, or chips per point: what the player chose for the next table
+        this.socket = null;
+        this.table = null;      // last state from the server, null while not seated
+        this.connected = false;
+        this.waiting = false;   // a choice was sent and the server has not answered yet
+        this.closed = false;
+        this.recordedHand = null;
+        this.notice = '';
+        this.deadline = 0;
+        this.retryDelay = 1000;
+        this.clock = setInterval(() => this.renderClock(), 250);
+    }
+
+    get entry() { return this.boot * 80; } // chips needed to join, see entry() on the server
+    get loggedIn() { return !!window.authSystem.currentUser; }
+    get me() { return this.table && this.table.players.find(p => p.you); }
+
+    setBoot(val) {
+        if (this.table) {
+            window.showToast('Table badalne ke liye pehle yeh table chhodein.', 'info');
+            return;
+        }
+        this.boot = val;
+        this.render();
+    }
+
+    init() {
+        this.render();
+        if (this.loggedIn) this.connect();
+    }
+
+    // ---------- Connection ----------
+    connect() {
+        const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/${this.path}`);
+        this.socket = socket;
+        const { playerId } = window.authSystem.currentUser;
+        socket.onmessage = e => {
+            const message = JSON.parse(e.data);
+            if (this.closed) return this.finishLeaving(message, playerId);
+            this.connected = true;
+            this.retryDelay = 1000;
+            this.receive(message);
+        };
+        socket.onclose = e => {
+            this.connected = false;
+            this.waiting = false;
+            if (this.closed) return;
+            if (e.code === 4001) {
+                this.table = null;
+                this.render('Game doosri window mein khul gaya hai. Yahan khelne ke liye page refresh karein.');
+                return;
+            }
+            this.render('Server se connection toot gaya. Dobara jod rahe hain...');
+            this.retry = setTimeout(() => this.connect(), this.retryDelay);
+            this.retryDelay = Math.min(this.retryDelay * 2, 10000);
+        };
+    }
+
+    send(message) {
+        if (!this.connected || this.waiting) return;
+        this.waiting = true;
+        this.socket.send(JSON.stringify(message));
+        this.renderButtons();
+    }
+
+    receive(message) {
+        this.waiting = false;
+        if (message.type === 'error') {
+            window.showToast(message.message, 'error');
+            this.renderButtons();
+        } else if (message.type === 'state') {
+            const before = this.table;
+            this.table = message;
+            this.deadline = Date.now() + message.msLeft;
+            window.authSystem.setServerBalance(message.balance);
+            this.showState(before, message);
+            this.recordHand(false);
+            this.render();
+        } else {
+            // 'left': the seat was given up. 'ready': connected, and no seat is held
+            const wasSeated = !!this.table;
+            this.recordHand(true);
+            this.table = null;
+            if (message.balance !== undefined) window.authSystem.setServerBalance(message.balance);
+            if (message.message) window.showToast(message.message, 'warning');
+            this.render(message.type === 'ready' && wasSeated ? 'Connection tootne ki wajah se seat chali gayi.' : '');
+        }
+    }
+
+    // ---------- Choices ----------
+    async join() {
+        if (!this.loggedIn) {
+            switchAuthTab('login');
+            openModal('modal-auth');
+            return;
+        }
+        await window.authSystem.flush(); // results of other games first, so the server knows the balance
+        this.send({ type: 'join', boot: this.boot });
+    }
+
+    leave() {
+        this.send({ type: 'leave' });
+    }
+
+    // ---------- Screen ----------
+    render(notice = '') {
+        this.notice = notice;
+        this.renderClock();
+        this.renderButtons();
+    }
+
+    // The status line, including the countdown
+    renderClock() {
+        const el = document.getElementById(this.hintId);
+        if (!el || this.closed) return;
+        const t = this.table;
+        const secs = Math.max(0, Math.ceil((this.deadline - Date.now()) / 1000));
+        let text;
+        if (this.notice) text = this.notice;
+        else if (!this.loggedIn) text = 'Real players ke saath khelne ke liye login karein.';
+        else if (t && t.phase === 'waiting') text = 'Doosre player ka intezaar hai...';
+        else if (t && t.phase === 'starting') text = `Hand ${secs}s mein shuru hoga.`;
+        else if (t && t.phase === 'show') text = `${t.message} Agla hand ${secs}s mein.`;
+        else text = this.hintText(secs);
+        if (el.textContent !== text) el.textContent = text;
+    }
+
+    setButton(id, visible, text) {
+        const btn = document.getElementById(id);
+        btn.style.display = visible ? 'inline-block' : 'none';
+        btn.disabled = this.waiting || (this.loggedIn && !this.connected);
+        if (text) btn.textContent = text;
+        return btn;
+    }
+
+    // The other players, starting from the seat after yours. fill(element, player) updates one seat
+    renderOpponents(rowId, seatHTML, fill) {
+        const row = document.getElementById(rowId);
+        const me = this.me;
+        const from = p => (p.seat - me.seat + 10) % 10;
+        const others = this.table ? this.table.players.filter(p => !p.you).sort((a, b) => from(a) - from(b)) : [];
+        const existing = new Map([...row.children].map(el => [el.dataset.key, el]));
+        row.replaceChildren(...others.map(p => {
+            const key = `${p.seat}:${p.name}`;
+            let el = existing.get(key);
+            if (!el) {
+                el = document.createElement('div');
+                el.className = 'tp-seat';
+                el.dataset.key = key;
+                el.innerHTML = seatHTML;
+            }
+            fill(el, p);
+            return el;
+        }));
+    }
+
+    // ---------- Closing ----------
+    destroy() {
+        this.closed = true;
+        clearInterval(this.clock);
+        clearTimeout(this.retry);
+        const { socket } = this;
+        if (!socket) return;
+        if (!this.table || socket.readyState !== WebSocket.OPEN) {
+            socket.close();
+            return;
+        }
+        this.recordHand(true);
+        // Stay connected until the server confirms, because it may give chips back
+        socket.send('{"type":"leave"}');
+        setTimeout(() => socket.close(), 10000);
+    }
+
+    finishLeaving(message, playerId) {
+        if (message.type !== 'left') return;
+        const user = window.authSystem.currentUser;
+        if (user && user.playerId === playerId) window.authSystem.setServerBalance(message.balance);
+        this.socket.close();
+    }
+}
+
+window.TableClient = TableClient;

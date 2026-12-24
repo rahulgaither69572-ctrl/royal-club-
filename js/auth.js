@@ -77,6 +77,21 @@ class AuthSystem {
         this.flush();
     }
 
+    // Places a bet in a game the server plays in one step. Returns the answer, or null if the account changed meanwhile.
+    async placeBet(path, bet) {
+        const { playerId } = this.currentUser;
+        const request = { ...bet, id: this.newId() };
+        await this.flush(); // results of other games first, so the server knows the balance
+        let res;
+        // The same id is sent again after a lost connection, so one press can never bet twice
+        for (let attempt = 0; attempt < 3; attempt++) {
+            res = await this.request(path, request);
+            if (res.status !== 0 && res.status < 500) break;
+            await new Promise(resolve => setTimeout(resolve, 1000));
+        }
+        return this.currentUser && this.currentUser.playerId === playerId ? res : null;
+    }
+
     // Balance sent by a game that runs on the server
     setServerBalance(balance) {
         // With changes still on their way, the answer to the last one brings the right balance

@@ -157,15 +157,17 @@ const GAME_VIEWS = {
     'game-color': { cls: 'ColorPredictionGame', ref: 'colorGame', chips: 'color', bet: 50, sync: () => activateFirstTab('.wingo-mode-tab') },
     'game-andar-bahar': { cls: 'AndarBaharGame', ref: 'andarBaharGame', chips: 'ab', bet: 50 },
     'game-teen-patti': { cls: 'TeenPattiGame', ref: 'teenPattiGame', chips: 'tp', bet: 50 },
-    'game-rummy': { cls: 'RummyGame', ref: 'rummyGame' },
+    'game-rummy': { cls: 'RummyGame', ref: 'rummyGame', chips: 'rummy', chipValues: [1, 2, 5, 10], bet: 2 },
     'game-aviator': { cls: 'AviatorGame', ref: 'aviatorGame', chips: 'aviator', bet: 100, sync: g => readInput('aviator-auto-cashout', v => g.setAutoCashout(v)) },
     'game-mines': { cls: 'MinesGame', ref: 'minesGame', chips: 'mines', bet: 100, sync: g => readInput('mines-count-select', v => g.setMineCount(v)) },
     'game-balloon': { cls: 'BalloonManiaGame', ref: 'balloonManiaGame', chips: 'bm', bet: 100 },
     'game-chicken-road': { cls: 'ChickenRoadGame', ref: 'chickenRoadGame', chips: 'chicken', bet: 100, sync: g => readInput('chicken-diff-select', v => g.setDifficulty(v)) },
     'game-fortune-gems': { cls: 'FortuneGemsGame', ref: 'fortuneGemsGame', chips: 'fg', bet: 50 },
     'game-tower-rush': { cls: 'TowerRushGame', ref: 'towerRushGame', chips: 'tower', bet: 100, sync: g => readInput('tower-diff-select', v => g.setDifficulty(v)) },
-    'game-limbo': { cls: 'LimboGame', ref: 'limboGame', chips: 'limbo', bet: 100, sync: g => readInput('limbo-target-input', v => g.setTarget(v)) },
+    'game-crash': { cls: 'CrashGame', ref: 'crashGame' },
+    'game-limbo': { cls: 'LimboGame', ref: 'limboGame', chips: 'limbo', bet: 100, sync: g => { readInput('limbo-target-input', v => g.setTarget(v)); g.showTarget(); } },
     'game-dice': { cls: 'DiceGame', ref: 'diceGame', chips: 'dice', bet: 100, sync: g => readInput('dice-slider', v => g.setSlider(v)) },
+    'game-coin-flip': { cls: 'CoinFlipGame', ref: 'coinFlipGame', chips: 'coin', chipValues: [50, 100, 500, 1000, 5000], bet: 100 },
     'game-scratch': { cls: 'ScratchGame', ref: 'scratchGame', chips: 'scratch', bet: 100 },
     'game-wheelout': { cls: 'WheelOutGame', ref: 'wheelOutGame', chips: 'wheelout', bet: 100 },
     'game-tappy-bird': { cls: 'TappyBirdGame', ref: 'tappyBirdGame', chips: 'tappy', bet: 100 },
@@ -228,7 +230,7 @@ window.addEventListener('pageshow', e => { if (e.persisted) switchView('dashboar
 function setupChipButtons(config) {
     const container = document.getElementById(`${config.chips}-chips`);
     if (!container) return;
-    container.innerHTML = [10, 50, 100, 500, 1000, 5000].map(c => `
+    container.innerHTML = (config.chipValues || [10, 50, 100, 500, 1000, 5000]).map(c => `
         <button class="chip-btn ${c === config.bet ? 'active' : ''}" data-val="${c}">₹${c.toLocaleString()}</button>
     `).join('');
 

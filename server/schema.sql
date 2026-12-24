@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS ledger (
 );
 CREATE INDEX IF NOT EXISTS ledger_user_idx ON ledger (user_id, id);
 
--- One row per multiplayer hand. A hand still 'open' when the server starts was cut off, and is refunded.
+-- One row per game the server ran: a multiplayer hand, a coin flip, a Limbo round or a Crash round. A hand still 'open' when the server starts was cut off, and is refunded.
 CREATE TABLE IF NOT EXISTS hands (
     id         UUID PRIMARY KEY,
     game       TEXT NOT NULL,
@@ -49,3 +49,28 @@ CREATE TABLE IF NOT EXISTS hands (
 CREATE INDEX IF NOT EXISTS hands_open_idx ON hands (id) WHERE status = 'open';
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS hand_id UUID REFERENCES hands (id);
 CREATE INDEX IF NOT EXISTS ledger_hand_idx ON ledger (hand_id) WHERE hand_id IS NOT NULL;
+
+-- Provably fair seeds. Every player has one 'active' pair and one 'next' server seed whose hash is already shown,
+-- so the server cannot pick a seed after seeing the player's. A server seed is only sent out once it is 'revealed'.
+CREATE TABLE IF NOT EXISTS fair_seeds (
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id     BIGINT NOT NULL REFERENCES users (id),
+    server_seed TEXT NOT NULL,
+    client_seed TEXT,
+    nonce       INTEGER NOT NULL DEFAULT 0,   -- rounds played with this pair
+    status      TEXT NOT NULL CHECK (status IN ('next', 'active', 'revealed')),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS fair_seeds_current_idx ON fair_seeds (user_id, status) WHERE status <> 'revealed';
+CREATE INDEX IF NOT EXISTS fair_seeds_user_idx ON fair_seeds (user_id, id);
+CREATE INDEX IF NOT EXISTS hands_seed_idx ON hands ((detail->>'seed')) WHERE game = 'limbo';
+
+-- Crash seeds. A chain is made backwards: the seed of each round is the SHA-256 of the seed of the round after it.
+-- So every finished round already fixes all later ones. terminal_seed is secret; `used` rounds have been started.
+CREATE TABLE IF NOT EXISTS crash_chains (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    terminal_seed TEXT NOT NULL,
+    length        INTEGER NOT NULL,
+    used          INTEGER NOT NULL DEFAULT 0,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
