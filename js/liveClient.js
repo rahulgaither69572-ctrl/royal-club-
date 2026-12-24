@@ -2,7 +2,7 @@
 class LiveClient extends TableClient {
     // A screen defines what TableClient asks for, and resultText(result)
     constructor(rules, title) {
-        super(0);
+        super();
         this.rules = rules;
         this.title = title;
         this.path = rules.GAME;

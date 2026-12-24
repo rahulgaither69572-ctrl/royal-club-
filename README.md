@@ -32,11 +32,13 @@ You do not need to install a database on your own computer. Without `DATABASE_UR
 
 ```
 web/                     Website in Next.js and React: lobby, login, daily spin, admin panel
-web/app/                 Its two pages, / and /admin/
+web/app/                 Its pages: /, /admin/ and the games that are in React, /play/<game>
 web/components/          Parts of the lobby; the admin panel is in admin/
+web/components/games/    3 Patti, Rummy, Win Go, TRX Win Go, K3 and 5D
 web/lib/games.ts         Game catalogue and artwork of the lobby
+web/lib/room.ts          Connection of a live game; useRoom.ts gives it to a component
 web/build.mjs            Builds web/out, only when something in web/ changed
-play.html                All game screens, served at /play/<game>. Will move to web/ game by game
+play.html                The other 18 game screens, served at /play/<game>. They move to web/ game by game
 style.css                Styles of the lobby and the game screens
 js/app.js                The page around a game: header, chip bars, opening and leaving
 js/auth.js               The logged-in player and bets of a game screen
@@ -93,7 +95,7 @@ server/passwords.js      Argon2id password hashing
 test/                    API, admin, table, Coin Flip, Limbo, Gem Temple, Sky Builder and Crash tests
 ```
 
-To add a game: add its screen to `play.html`, its class to `games/`, an entry in `GAME_VIEWS` (`js/app.js`) and one in `GAMES` and `GROUPS` (`web/lib/games.ts`).
+To add a game: add a page in `web/app/play/`, its screen in `web/components/games/`, and an entry in `GAMES` and `GROUPS` (`web/lib/games.ts`).
 
 ## Rules worth knowing
 

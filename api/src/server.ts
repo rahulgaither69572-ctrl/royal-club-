@@ -68,10 +68,15 @@ export async function createServer(db: Db, options: ServerOptions) {
         next();
     });
     app.use('/_next/static', express.static(path.join(WEB, '_next', 'static'), { immutable: true, maxAge: '1y' })); // names change with the content
-    app.use(express.static(WEB));
     const pages = app.getHttpAdapter().getInstance() as express.Express;
     pages.get('/style.css', (req, res) => res.sendFile('style.css', { root: ROOT }));
-    pages.get('/play/:game', (req, res) => res.sendFile('play.html', { root: ROOT }));
+    // Games are moving to web/ one by one; the others are still in play.html
+    pages.get('/play/:game', (req, res) => {
+        const built = path.join('play', path.basename(req.params.game), 'index.html');
+        if (existsSync(path.join(WEB, built))) res.sendFile(built, { root: WEB });
+        else res.sendFile('play.html', { root: ROOT });
+    });
+    app.use(express.static(WEB));
 
     await app.init();
     const accounts = app.get(AdminAccounts, { strict: false });

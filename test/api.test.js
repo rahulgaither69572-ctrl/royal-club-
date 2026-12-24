@@ -158,7 +158,7 @@ test('free chips stop at the daily limit', async () => {
 });
 
 test('only public files are served, and only JSON is accepted', async () => {
-    for (const file of ['/', '/style.css', '/js/app.js', '/games/rummy.js']) assert.equal((await fetch(base + file)).status, 200, file);
+    for (const file of ['/', '/style.css', '/js/app.js', '/games/rummyHand.js', '/play/rummy', '/play/mines']) assert.equal((await fetch(base + file)).status, 200, file);
     for (const file of ['/server/app.js', '/.env', '/.data/pg/PG_VERSION', '/package.json', '/js/..%2fpackage.json']) {
         assert.notEqual((await fetch(base + file)).status, 200, file);
     }

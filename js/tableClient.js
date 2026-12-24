@@ -1,12 +1,11 @@
-// What the screens of all multiplayer tables share: the connection, joining, leaving and the countdown.
-// The server decides everything (server/table.js); a screen only shows the state and sends choices.
+// The connection of a live game, leaving it and the countdown, for the screens in play.html. web/lib/room.ts is the same for React.
+// The server decides everything; a screen only shows the state and sends choices.
 class TableClient {
     // A screen defines: path, title, hintId, showState(before, state), render(notice), renderButtons(),
     // hintText(secondsLeft) and recordHand(leaving)
-    constructor(boot) {
-        this.boot = boot;       // boot, or chips per point: what the player chose for the next table
+    constructor() {
         this.socket = null;
-        this.table = null;      // last state from the server, null while not seated
+        this.table = null;      // last state from the server, null before the first
         this.connected = false;
         this.waiting = false;   // a choice was sent and the server has not answered yet
         this.closed = false;
@@ -17,18 +16,7 @@ class TableClient {
         this.clock = setInterval(() => this.renderClock(), 250);
     }
 
-    get entry() { return this.boot * 80; } // chips needed to join, see entry() on the server
     get loggedIn() { return !!window.authSystem.currentUser; }
-    get me() { return this.table && this.table.players.find(p => p.you); }
-
-    setBoot(val) {
-        if (this.table) {
-            window.showToast('Table badalne ke liye pehle yeh table chhodein.', 'info');
-            return;
-        }
-        this.boot = val;
-        this.render();
-    }
 
     init() {
         this.render();
@@ -105,19 +93,6 @@ class TableClient {
 
     showBalance(balance) { window.authSystem.setServerBalance(balance); }
 
-    // ---------- Choices ----------
-    async join() {
-        if (!this.loggedIn) {
-            window.askLogin();
-            return;
-        }
-        this.send({ type: 'join', boot: this.boot });
-    }
-
-    leave() {
-        this.send({ type: 'leave' });
-    }
-
     // ---------- Screen ----------
     render(notice = '') {
         this.notice = notice;
@@ -141,44 +116,7 @@ class TableClient {
         if (el.textContent !== text) el.textContent = text;
     }
 
-    setButton(id, visible, text) {
-        const btn = document.getElementById(id);
-        btn.style.display = visible ? 'inline-block' : 'none';
-        btn.disabled = this.waiting || (this.loggedIn && !this.connected);
-        if (text) btn.textContent = text;
-        return btn;
-    }
-
-    // The other players, starting from the seat after yours. fill(element, player) updates one seat
-    renderOpponents(rowId, seatHTML, fill) {
-        const row = document.getElementById(rowId);
-        const me = this.me;
-        const from = p => (p.seat - me.seat + 10) % 10;
-        const others = this.table ? this.table.players.filter(p => !p.you).sort((a, b) => from(a) - from(b)) : [];
-        const existing = new Map([...row.children].map(el => [el.dataset.key, el]));
-        row.replaceChildren(...others.map(p => {
-            const key = `${p.seat}:${p.name}`;
-            let el = existing.get(key);
-            if (!el) {
-                el = document.createElement('div');
-                el.className = 'tp-seat';
-                el.dataset.key = key;
-                el.innerHTML = seatHTML;
-            }
-            fill(el, p);
-            return el;
-        }));
-    }
-
     // ---------- Closing ----------
-    // Without giving anything up: for changing to another room when no bet is open
-    disconnect() {
-        this.closed = true;
-        clearInterval(this.clock);
-        clearTimeout(this.retry);
-        if (this.socket) this.socket.close();
-    }
-
     destroy() {
         this.closed = true;
         clearInterval(this.clock);

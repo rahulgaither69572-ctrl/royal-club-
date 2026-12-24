@@ -38,17 +38,19 @@ function SoundButton() {
 }
 
 export function Header() {
-    const { user, ready, open, query, setQuery, setCategory } = useClub();
+    const { inGame, user, ready, open, query, setQuery, setCategory } = useClub();
+    const brand = <><Icon name="crown" className="brand-mark" /><span className="brand-name">Royal Club</span></>;
     return (
         <header className="app-header">
-            <button className="brand-wrap" onClick={() => { setCategory('all'); window.scrollTo(0, 0); }} aria-label="Royal Club lobby">
-                <Icon name="crown" className="brand-mark" />
-                <span className="brand-name">Royal Club</span>
-            </button>
-            <label className="header-search-wrap">
-                <Icon name="search" />
-                <input type="search" placeholder="Search games" aria-label="Search games" value={query} onChange={e => setQuery(e.target.value)} />
-            </label>
+            {inGame ? <a className="brand-wrap" href="/" aria-label="Royal Club lobby">{brand}</a> : (
+                <>
+                    <button className="brand-wrap" onClick={() => { setCategory('all'); window.scrollTo(0, 0); }} aria-label="Royal Club lobby">{brand}</button>
+                    <label className="header-search-wrap">
+                        <Icon name="search" />
+                        <input type="search" placeholder="Search games" aria-label="Search games" value={query} onChange={e => setQuery(e.target.value)} />
+                    </label>
+                </>
+            )}
             <div className="header-actions">
                 <Wallet />
                 <SoundButton />

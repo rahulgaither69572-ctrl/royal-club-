@@ -80,18 +80,11 @@ const readInput = (id, apply) => {
     const el = document.getElementById(id);
     if (el) apply(el.value);
 };
-const activateFirstTab = selector => {
-    document.querySelectorAll(selector).forEach((b, i) => b.classList.toggle('active', i === 0));
-};
-
 // ref: global used by inline handlers, chips: id prefix of the chip bar,
 // sync: makes a new game match the controls already on screen
 const GAME_VIEWS = {
     'game-dragon-tiger': { cls: 'DragonTigerGame', ref: 'dragonTigerGame', chips: 'dt', bet: 50 },
-    'game-color': { cls: 'ColorPredictionGame', ref: 'colorGame', chips: 'color', bet: 50, sync: () => activateFirstTab('.wingo-mode-tab') },
     'game-andar-bahar': { cls: 'AndarBaharGame', ref: 'andarBaharGame', chips: 'ab', bet: 50 },
-    'game-teen-patti': { cls: 'TeenPattiGame', ref: 'teenPattiGame', chips: 'tp', bet: 50 },
-    'game-rummy': { cls: 'RummyGame', ref: 'rummyGame', chips: 'rummy', chipValues: [1, 2, 5, 10], bet: 2 },
     'game-aviator': { cls: 'AviatorGame', ref: 'aviatorGame' },
     'game-mines': { cls: 'MinesGame', ref: 'minesGame', chips: 'mines', bet: 100, sync: g => readInput('mines-count-select', v => g.setMineCount(v)) },
     'game-balloon': { cls: 'BalloonManiaGame', ref: 'balloonManiaGame', chips: 'bm', bet: 100 },
@@ -107,10 +100,7 @@ const GAME_VIEWS = {
     'game-scratch': { cls: 'ScratchGame', ref: 'scratchGame', chips: 'scratch', bet: 100 },
     'game-wheelout': { cls: 'WheelOutGame', ref: 'wheelOutGame', chips: 'wheelout', bet: 100 },
     'game-tappy-bird': { cls: 'TappyBirdGame', ref: 'tappyBirdGame' },
-    'game-aim-and-win': { cls: 'AimAndWinGame', ref: 'aimAndWinGame' },
-    'game-k3': { cls: 'K3LotreGame', ref: 'k3Game', chips: 'k3', bet: 50 },
-    'game-5d': { cls: 'FiveDLotreGame', ref: 'fiveDGame', chips: 'fived', bet: 50, sync: g => { activateFirstTab('.fived-pos-tab'); g.setPosition('A', document.querySelector('.fived-pos-tab')); } },
-    'game-trx': { cls: 'TrxWinGoGame', ref: 'trxGame', chips: 'trx', bet: 50 }
+    'game-aim-and-win': { cls: 'AimAndWinGame', ref: 'aimAndWinGame' }
 };
 const remember = (key, value) => sessionStorage.setItem(`rc_${key}`, JSON.stringify(value));
 const recall = key => JSON.parse(sessionStorage.getItem(`rc_${key}`));
@@ -119,7 +109,6 @@ let leaving = false;
 
 function setGameBet(game, amount) {
     if (game.setBet) game.setBet(amount);
-    else if (game.setBoot) game.setBoot(amount);
     else game.selectedChip = amount;
 }
 
@@ -192,7 +181,7 @@ function setupChipButtons(config, chosen) {
         if (!btn || !game) return;
         window.soundSystem.chip();
         setGameBet(game, Number(btn.dataset.val));
-        const actual = game.betAmount ?? game.ticketPrice ?? game.boot ?? game.selectedChip;
+        const actual = game.betAmount ?? game.ticketPrice ?? game.selectedChip;
         remember(`chip_${config.chips}`, actual);
         container.querySelectorAll('.chip-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.val) === actual));
     });

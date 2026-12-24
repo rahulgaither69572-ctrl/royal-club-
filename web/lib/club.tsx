@@ -6,15 +6,17 @@ import { request } from './api';
 import type { Answer, User } from './api';
 import { play } from './browser';
 import { CATEGORIES, GAMES } from './games';
+import { isGoing, NOTICE } from './leave';
 
 export type DialogName = 'login' | 'register' | 'reset' | 'profile' | 'invite' | 'fair' | 'spin' | 'chips';
 const DIALOGS: DialogName[] = ['login', 'register', 'profile', 'invite', 'fair', 'spin', 'chips'];
 const NEEDS_LOGIN: DialogName[] = ['profile', 'invite', 'spin', 'chips'];
-export type ToastType = 'info' | 'success' | 'error';
+export type ToastType = 'info' | 'success' | 'error' | 'warning';
 export interface Toast { id: number; text: string; type: ToastType }
 interface GameState { game: string; open: boolean; bets: [number, number] | null }
 
 interface Club {
+    inGame: boolean;
     user: User | null;
     ready: boolean; // whether it is known who the player is
     signIn(user: User): void;
@@ -36,7 +38,7 @@ interface Club {
 const Context = createContext<Club | null>(null);
 export const useClub = () => useContext(Context)!;
 
-export function ClubProvider({ children }: { children: ReactNode }) {
+export function ClubProvider({ inGame, children }: { inGame: boolean; children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [ready, setReady] = useState(false);
     const [states, setStates] = useState<Record<string, GameState>>({});
@@ -50,6 +52,7 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     const started = useRef(false);
 
     const toast = useCallback((text: string, type: ToastType = 'info') => {
+        if (isGoing()) return sessionStorage.setItem(NOTICE, text); // the next page shows it
         const id = ++toastId.current;
         setToasts(list => [...list.slice(-2), { id, text, type }]);
         setTimeout(() => setToasts(list => list.filter(t => t.id !== id)), 3200);
@@ -67,9 +70,9 @@ export function ClubProvider({ children }: { children: ReactNode }) {
         if (CATEGORIES.some(c => c.id === params.get('cat'))) pickCategory(params.get('cat')!);
         if (GAMES.some(g => g.id === params.get('next'))) setNext(params.get('next'));
         setPrefill({ referral: (params.get('invite') || '').slice(0, 20), playerId: reset?.[1] || '', code: reset?.[2] || '' });
-        const notice = sessionStorage.getItem('rc_notice'); // said by a game while it closed
+        const notice = sessionStorage.getItem(NOTICE); // said by a game while it closed
         if (notice) {
-            sessionStorage.removeItem('rc_notice');
+            sessionStorage.removeItem(NOTICE);
             toast(notice);
         }
 
@@ -80,14 +83,16 @@ export function ClubProvider({ children }: { children: ReactNode }) {
             setReady(true);
             if (reset) return setDialog('reset');
             if (wanted) return setDialog(!player && NEEDS_LOGIN.includes(wanted) ? 'login' : player && wanted === 'login' ? 'profile' : wanted);
-            // Ask a new visitor once per tab
-            if (player || sessionStorage.getItem('gp_auth_prompted')) return;
+            // Ask a new visitor of the lobby once per tab
+            if (player || inGame || sessionStorage.getItem('gp_auth_prompted')) return;
             sessionStorage.setItem('gp_auth_prompted', '1');
             setDialog('register');
         });
         // Coming back with the browser's back button shows the page as it was, with an old balance
         window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-    }, [toast]);
+    }, [toast, inGame]);
+
+    const setWallet = useCallback((playerId: string, wallet: number) => setUser(u => (u && u.playerId === playerId ? { ...u, wallet } : u)), []);
 
     const club = useMemo<Club>(() => {
         const state = (id: string) => states[id.replaceAll('-', '_')];
@@ -96,7 +101,7 @@ export function ClubProvider({ children }: { children: ReactNode }) {
             if (next) location.href = `/play/${next}`;
         };
         return {
-            user, ready, dialog, prefill, category, query, toasts, toast,
+            inGame, setWallet, user, ready, dialog, prefill, category, query, toasts, toast,
             signIn(player) {
                 setUser(player);
                 finish();
@@ -106,7 +111,6 @@ export function ClubProvider({ children }: { children: ReactNode }) {
                 if (res.ok) setUser(null);
                 return res;
             },
-            setWallet: (playerId, wallet) => setUser(u => (u && u.playerId === playerId ? { ...u, wallet } : u)),
             isClosed: id => state(id)?.open === false,
             // Games with bets can still be opened to finish a round; they refuse new bets
             canEnter: id => state(id)?.open !== false || !!state(id).bets,
@@ -135,7 +139,7 @@ export function ClubProvider({ children }: { children: ReactNode }) {
                 if (text.trim()) pickCategory('all');
             }
         };
-    }, [user, ready, states, dialog, next, prefill, category, query, toasts, toast]);
+    }, [inGame, setWallet, user, ready, states, dialog, next, prefill, category, query, toasts, toast]);
 
     return <Context value={club}>{children}</Context>;
 }

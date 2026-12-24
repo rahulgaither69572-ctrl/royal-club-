@@ -315,6 +315,8 @@ a.btn-promo-action, a.btn-secondary { display: inline-flex; align-items: center;
 .tp-seat.tp-turn { border-color: var(--accent); }
 .tp-hint { min-height: 20px; margin-top: 10px; text-align: center; font-size: 14px; font-weight: 600; color: #d5e6de; }
 .tp-player-tag { font-weight: 600; font-size: 14px; }
+.tp-player-tag.you, .deck-slot-title.wild { color: var(--accent); }
+.stake-label { margin: 16px 0 -12px; text-align: center; font-size: 13px; color: #a9c2b7; }
 .player-tag { font-size: 12px; color: #a9c2b7; }
 .player-tag.packed { color: #ffb0ab; }
 .tp-cards-row { display: flex; gap: 6px; }
@@ -344,7 +346,11 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
 .meld-flag.ok::before { background: var(--win); border-color: var(--win); }
 .rummy-hand-area { margin-top: 18px; background: var(--felt-deep); border-radius: var(--radius); padding: 14px; }
 .rummy-cards-tray { display: flex; justify-content: safe center; padding: 18px 2px 6px; overflow-x: auto; }
-.rummy-card-wrapper { flex: 0 1 60px; min-width: 40px; cursor: pointer; }
+.rummy-hand-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; font-weight: 700; color: var(--accent); }
+.rummy-decks-row .mini-card { width: 50px; height: 70px; text-align: left; }
+.rummy-decks-row .card-back { justify-content: center; align-items: center; padding: 0; }
+.rummy-decks-row .card-pattern { font-size: 18px; }
+.rummy-card-wrapper { text-align: left; flex: 0 1 60px; min-width: 40px; cursor: pointer; }
 .rummy-card-wrapper:last-child { flex-shrink: 0; min-width: 60px; }
 .rummy-card-wrapper.group-start { margin-left: 14px; }
 .rummy-card { width: 58px; height: 84px; padding: 5px; display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.12s; }
@@ -362,7 +368,7 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
 .wingo-mode-tab.active, .fived-pos-tab.active { background: var(--surface-3); color: var(--text); }
 .mines-board-container .wingo-mode-tabs { background: var(--bg); }
 .color-game-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.color-game-header h3 { font-size: 13px; font-weight: 500; color: var(--muted); }
+.color-game-header h2 { font-size: 13px; font-weight: 500; color: var(--muted); }
 .period-info span { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .color-countdown { text-align: right; }
 .color-countdown span { font-size: 30px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -398,11 +404,14 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
 .fived-ball { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #fbf8f0; color: #1c1f22; font-size: 18px; font-weight: 800; }
 .fived-ball.sum { background: var(--accent); color: var(--accent-ink); }
 .mybets-list { display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; }
+.mybets-list { margin-top: 14px; align-items: center; }
+.lottery-line { min-height: 20px; margin: 8px 0 12px; text-align: center; font-size: 13px; font-weight: 600; color: var(--accent); }
+.k3-quick-grid ~ .btn-block { margin-bottom: 10px; }
 .empty-bet-hint { color: var(--muted); }
 .bet-chip-row { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; background: var(--surface-2); border-radius: 6px; }
 .bet-label-badge, .tag-color { padding: 3px 8px; border-radius: 4px; color: #fff; font-size: 12px; font-weight: 700; }
 .record-table-wrap { margin-top: 28px; overflow-x: auto; }
-.record-table-wrap h4 { color: var(--text) !important; font-size: 16px !important; }
+.record-table-wrap h2 { margin-bottom: 12px; font-size: 16px; }
 .record-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .record-table th { font-size: 13px; font-weight: 500; color: var(--muted); }
 .record-table th, .record-table td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: center; }
@@ -662,7 +671,7 @@ button.rummy-deck-slot:disabled { opacity: 0.75; }
 .deposit-option-btn:disabled { opacity: 0.4; }
 .deposit-option-btn:hover:enabled { background: var(--accent); color: var(--accent-ink); }
 .crm-number { font-size: 72px; font-weight: 800; line-height: 1.1; }
-#crm-payout { margin-top: 16px; }
+.crm-payout { margin-top: 16px; }
 
 .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 18px; background: var(--bg); border-radius: var(--radius); }
 .auth-tab-btn { min-height: 40px; border-radius: var(--radius-sm); color: var(--muted); font-weight: 600; }
