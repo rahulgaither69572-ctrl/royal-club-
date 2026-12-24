@@ -168,6 +168,14 @@ class TableClient {
     }
 
     // ---------- Closing ----------
+    // Without giving anything up: for changing to another room when no bet is open
+    disconnect() {
+        this.closed = true;
+        clearInterval(this.clock);
+        clearTimeout(this.retry);
+        if (this.socket) this.socket.close();
+    }
+
     destroy() {
         this.closed = true;
         clearInterval(this.clock);

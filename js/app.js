@@ -125,14 +125,6 @@ window.showToast = function(msg, type = 'info') {
     }, 2800);
 };
 
-// Round number for a timed lottery: date + round of the day
-window.makePeriod = function(roundSeconds) {
-    const now = new Date();
-    const date = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
-    const secondOfDay = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-    return date * 10000 + Math.floor(secondOfDay / roundSeconds) + 1;
-};
-
 // ---------- Games ----------
 // Restarts a CSS animation class on an element
 window.replayAnimation = (el, cls) => {

@@ -23,10 +23,10 @@ const GAMES = {
     fortune_gems: game('Fortune Gems', true),
     wheelout: game('Wheel Out', true),
     scratch: game('Scratch & Win', true),
-    color: game('Win Go', false),
-    k3: game('K3 Lotre', false),
-    '5d': game('5D Lotre', false),
-    trx: game('TRX Win Go', false),
+    color: game('Win Go', true),
+    k3: game('K3 Lotre', true),
+    '5d': game('5D Lotre', true),
+    trx: game('TRX Win Go', true),
     tappy_bird: game('Tappy Bird', false),
     aim_and_win: game('Aim & Win', false)
 };

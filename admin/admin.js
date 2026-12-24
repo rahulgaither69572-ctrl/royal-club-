@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const view = $('view');
 const dialog = $('dialog');
 
-const GAMES = { teen_patti: '3 Patti', rummy: 'Rummy', coin_flip: 'Coin Flip', limbo: 'Limbo', gem_temple: 'Gem Temple', sky_builder: 'Sky Builder', dice: 'Dice', mines: 'Mines', chicken_road: 'Chicken Road', tower_rush: 'Tower Rush', balloon: 'Balloon Mania', dragon_tiger: 'Dragon vs Tiger', andar_bahar: 'Andar Bahar', aviator: 'Aviator', fortune_gems: 'Fortune Gems', wheelout: 'Wheel Out', scratch: 'Scratch & Win', crash: 'Crash' };
+const GAMES = { teen_patti: '3 Patti', rummy: 'Rummy', coin_flip: 'Coin Flip', limbo: 'Limbo', gem_temple: 'Gem Temple', sky_builder: 'Sky Builder', dice: 'Dice', mines: 'Mines', chicken_road: 'Chicken Road', tower_rush: 'Tower Rush', balloon: 'Balloon Mania', dragon_tiger: 'Dragon vs Tiger', andar_bahar: 'Andar Bahar', aviator: 'Aviator', fortune_gems: 'Fortune Gems', wheelout: 'Wheel Out', scratch: 'Scratch & Win', color: 'Win Go', k3: 'K3 Lotre', '5d': '5D Lotre', trx: 'TRX Win Go', crash: 'Crash' };
 const REASONS = { signup: 'Signup bonus', browser_game: 'Browser game', admin: 'Admin ne badla' };
 const STEPS = { boot: 'boot', bet: 'bet', win: 'jeet', return: 'wapas', refund: 'refund' };
 const ACTIONS = { setup: 'Admin banaya / password badla', login: 'Login', login_failed: 'Galat password', block: 'Block', unblock: 'Unblock', chips: 'Chips badle', game: 'Game setting' };

@@ -1,34 +1,10 @@
-// Dragon vs Tiger screen. Everyone plays the same round, run by the server (server/dragonTiger.js).
-class DragonTigerGame extends LiveClient {
+// Dragon vs Tiger screen. Everyone plays the same round, run by the server (server/sideBets.js).
+class DragonTigerGame extends SideBetClient {
     constructor() {
         super(DRAGON_TIGER, 'Dragon vs Tiger');
         this.hintId = 'dt-timer';
-        this.betAmount = 50; // the chip added by one press
         this.open = 0;       // cards turned over: 0, 1 or 2
         this.timers = [];
-    }
-
-    setBet(amount) { this.betAmount = amount; }
-
-    // ---------- Bets ----------
-    async placeBet(side) {
-        if (!this.loggedIn) {
-            switchAuthTab('login');
-            openModal('modal-auth');
-            return;
-        }
-        if (!this.table) return;
-        if (this.table.phase !== 'betting') {
-            window.showToast('Agle round ka intezaar karein.', 'warning');
-            return;
-        }
-        window.soundSystem.chip();
-        await window.authSystem.flush(); // results of other games first, so the server knows the balance
-        if (!this.closed) this.send({ type: 'bet', side, amount: this.betAmount });
-    }
-
-    clearBets() {
-        if (this.table && this.table.mine && this.table.phase === 'betting') this.send({ type: 'clear' });
     }
 
     // ---------- Rounds ----------
@@ -52,7 +28,7 @@ class DragonTigerGame extends LiveClient {
         // Shows the chip that was just added
         if (before && before.round === state.round && state.mine) {
             DRAGON_TIGER.SIDES.forEach(side => {
-                const added = state.mine[side] - (before.mine ? before.mine[side] : 0);
+                const added = (state.mine.stakes[side] || 0) - (before.mine && before.mine.stakes[side] || 0);
                 if (added > 0) this.dropChip(side, added);
             });
         }
@@ -60,8 +36,7 @@ class DragonTigerGame extends LiveClient {
 
     reveal(state) {
         const { mine } = state;
-        const total = mine ? mine.dragon + mine.tie + mine.tiger : 0;
-        if (mine) window.fairnessEngine.recordBet(this.title, total, mine.payout / total, mine.payout);
+        this.recordRound(state);
         const turn = (count, ms) => this.timers.push(setTimeout(() => {
             this.open = count;
             window.soundSystem.cardFlip();
@@ -85,7 +60,7 @@ class DragonTigerGame extends LiveClient {
     }
 
     announce(mine, winner) {
-        const won = mine[winner] > 0;
+        const won = mine.stakes[winner] > 0;
         window.soundSystem[won ? 'win' : 'lose']();
         const text = won ? `Aapko ₹${mine.payout.toLocaleString()} mile!`
             : mine.payout > 0 ? `Tie. Aadhi bet wapas: ₹${mine.payout.toLocaleString()}` : 'Is baar nahi.';
@@ -135,8 +110,8 @@ class DragonTigerGame extends LiveClient {
         const winner = result && this.open >= 2 ? DRAGON_TIGER.winner(result) : null;
         DRAGON_TIGER.SIDES.forEach(side => {
             document.getElementById(`dt-area-${side}`).classList.toggle('winner-glow', side === winner);
-            document.getElementById(`dt-mybet-${side}`).textContent = `My: ₹${(t && t.mine ? t.mine[side] : 0).toLocaleString()}`;
-            document.getElementById(`dt-totalbet-${side}`).textContent = `Total: ₹${(t ? t.totals[side] : 0).toLocaleString()}`;
+            document.getElementById(`dt-mybet-${side}`).textContent = `My: ₹${(t && t.mine && t.mine.stakes[side] || 0).toLocaleString()}`;
+            document.getElementById(`dt-totalbet-${side}`).textContent = `Total: ₹${(t && t.totals[side] || 0).toLocaleString()}`;
         });
         // The newest result stays off the road until its cards are open
         const past = t ? t.history.slice(result && this.open < 2 ? 1 : 0).slice(0, 12).reverse() : [];
@@ -153,7 +128,6 @@ class DragonTigerGame extends LiveClient {
     }
 
     destroy() {
-        if (this.table && this.table.mine && this.table.phase === 'betting') window.showToast('Aap bahar aaye, isliye bet wapas ho rahi hai.', 'info');
         this.stopReveal();
         super.destroy();
     }

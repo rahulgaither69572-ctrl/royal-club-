@@ -12,11 +12,11 @@ test.afterEach(() => t.tablesEmpty()); // the next test must not join a round of
 test.after(() => t.stop());
 
 const K = 12; // king of spades
-const betting = p => p.until(s => s.phase === 'betting' && s.msLeft > 350 && !s.mine);
+const betting = p => p.until(s => s.phase === 'betting' && p.timeLeft() > 350 && !s.mine);
 const bet = async (p, side, amount) => {
-    const had = p.state.mine ? p.state.mine[side] : 0;
+    const had = (p.state.mine && p.state.mine.stakes[side]) || 0;
     p.send({ type: 'bet', side, amount });
-    await p.until(s => s.mine && s.mine[side] === had + amount);
+    await p.until(s => s.mine && s.mine.stakes[side] === had + amount);
 };
 
 test('chances and prizes', () => {
@@ -32,8 +32,9 @@ test('chances and prizes', () => {
     assert.ok(Math.abs(count.tie / rounds - 1 / 13) < 0.005, `${count.tie} ties`);
     assert.ok(Math.abs(count.dragon / rounds - 6 / 13) < 0.008 && Math.abs(count.tiger / rounds - 6 / 13) < 0.008, JSON.stringify(count));
     assert.ok(Math.abs(doubled / rounds - 0.485) < 0.008, `${doubled} reach 2x`);
-    const bets = { dragon: 100, tie: 10, tiger: 51 };
-    assert.deepEqual(['dragon', 'tiger', 'tie'].map(w => DT.payout(bets, w)), [200, 102, 165]);
+    for (const [result, prizes] of [[{ dragon: K, tiger: 0 }, [200, 0, 0]], [{ dragon: 0, tiger: K }, [0, 0, 200]], [{ dragon: 5, tiger: 18 }, [50, 900, 50]]]) {
+        assert.deepEqual(DT.SIDES.map(side => DT.multiplier(side, result)), prizes);
+    }
     for (const m of [101, 200, 10000]) assert.equal(AVIATOR.multiplierAt(AVIATOR.msUntil(m) + 0.01), m);
 });
 
@@ -61,7 +62,7 @@ test('Dragon vs Tiger: everyone plays the same round, the cards stay secret unti
     await b.until(s => s.round > round);
     assert.deepEqual([await a.balance(), await b.balance()], [100550, 99000]);
     const { detail } = (await t.db.query("SELECT detail FROM hands WHERE game = 'dragon_tiger' AND (detail->>'round')::int = $1", [round])).rows[0];
-    assert.equal(detail.winner, 'dragon');
+    assert.deepEqual(detail.result, table.cards);
     assert.deepEqual(detail.players.map(p => p.payout).sort(), [0, 1200]);
     quit(a, b);
     await t.checkLedger();
@@ -98,7 +99,7 @@ test('Dragon vs Tiger: bad bets, the limit of a round, and bets that come too la
     await betting(p);
     [1, 2, 3].forEach(() => p.send({ type: 'bet', side: 'tiger', amount: 2000 })); // together above 5000
     assert.match(await p.error(), /5,000/);
-    await p.until(s => s.mine && s.mine.tiger === 4000 && s.balance === 2000);
+    await p.until(s => s.mine && s.mine.stakes.tiger === 4000 && s.balance === 2000);
     await p.until(s => s.phase === 'result');
     p.messages = [];
     p.send({ type: 'bet', side: 'tiger', amount: 100 });

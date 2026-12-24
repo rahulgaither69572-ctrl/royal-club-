@@ -10,7 +10,7 @@ test.afterEach(() => t.tablesEmpty()); // the next test must not join a round of
 test.after(() => t.stop());
 
 const player = balance => t.player(balance, 'crash');
-const betting = p => p.until(s => s.phase === 'betting' && s.msLeft > 200 && !s.mine[0] && !s.mine[1]);
+const betting = p => p.until(s => s.phase === 'betting' && p.timeLeft() > 200 && !s.mine[0] && !s.mine[1]);
 const bet = async (p, slot, amount, auto = null) => {
     p.send({ type: 'bet', slot, amount, auto });
     await p.until(s => s.mine[slot]);

@@ -1,6 +1,6 @@
 // Live rounds that everyone on the page shares: one after another, as long as somebody is watching. The server decides
 // each result with a seed from a chain made in advance, keeps the clock and moves the chips.
-// Used by Crash and Aviator (crash.js) and Dragon vs Tiger (dragonTiger.js).
+// Used by Crash and Aviator (crash.js) and Dragon vs Tiger and the lotteries (sideBets.js).
 const crypto = require('crypto');
 const { GameError } = require('./table');
 
@@ -24,10 +24,11 @@ class LiveRounds {
     // takeBack(user)       settles the open bets of a player who leaves, returns what was settled
     // detail(round)        what is stored with the finished round
     // view(round, userId)  what a player may see of the bets
-    // rules: { GAME, resultFromSeed(seed, sha256) }. result(seed) can replace the result in tests
+    // rules: { GAME, ROOM, resultFromSeed(seed, sha256) }. ROOM is for a game with several rounds side by side. result(seed) can replace the result in tests
     constructor({ db, bank, send, rules, timing, result, refusal = () => null, chainLength = CHAIN_LENGTH }) {
         Object.assign(this, { db, bank, send, rules, refusal, chainLength });
         this.game = rules.GAME;
+        this.room = rules.ROOM || rules.GAME; // has its own chain of seeds
         this.timing = { spread: 150, retry: 1000, ...timing };
         this.result = seed => (result && result(seed)) || rules.resultFromSeed(seed, sha256);
         this.watchers = new Map(); // user id -> { name, balance }
@@ -129,10 +130,10 @@ class LiveRounds {
     async openRound() {
         const id = crypto.randomUUID();
         const row = await this.db.tx(async tx => {
-            let chain = (await tx.query('SELECT * FROM crash_chains WHERE game = $1 ORDER BY id DESC LIMIT 1 FOR UPDATE', [this.game])).rows[0];
+            let chain = (await tx.query('SELECT * FROM crash_chains WHERE game = $1 ORDER BY id DESC LIMIT 1 FOR UPDATE', [this.room])).rows[0];
             if (!chain || chain.used >= chain.length) {
                 chain = (await tx.query('INSERT INTO crash_chains (terminal_seed, length, game) VALUES ($1, $2, $3) RETURNING *',
-                    [crypto.randomBytes(32).toString('hex'), this.chainLength, this.game])).rows[0];
+                    [crypto.randomBytes(32).toString('hex'), this.chainLength, this.room])).rows[0];
             }
             await tx.query('UPDATE crash_chains SET used = used + 1 WHERE id = $1', [chain.id]);
             await tx.query('INSERT INTO hands (id, game, boot) VALUES ($1, $2, 0)', [id, this.game]);
@@ -170,7 +171,7 @@ class LiveRounds {
             console.error(`${this.game} round ${round.id} has a payment that did not go through. It stays open for a check.`);
             return;
         }
-        const detail = { chain: this.chain.id, round: round.number, ...this.detail(round) };
+        const detail = { room: this.room, chain: this.chain.id, round: round.number, ...this.detail(round) };
         await this.db.query("UPDATE hands SET status = 'done', ended_at = now(), detail = $2 WHERE id = $1 AND status = 'open'", [round.id, JSON.stringify(detail)]);
     }
 

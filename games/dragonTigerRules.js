@@ -17,8 +17,13 @@ const DRAGON_TIGER = {
         const diff = dragon % 13 - tiger % 13;
         return diff > 0 ? 'dragon' : diff < 0 ? 'tiger' : 'tie';
     },
-    // bets: { dragon, tie, tiger }
-    payout: (bets, winner) => (winner === 'tie' ? bets.tie * 9 + Math.floor((bets.dragon + bets.tiger) / 2) : bets[winner] * 2)
+    isSide: side => DRAGON_TIGER.SIDES.includes(side),
+    // Prize in hundredths of the bet
+    multiplier(side, result) {
+        const winner = DRAGON_TIGER.winner(result);
+        if (side === winner) return side === 'tie' ? 900 : 200;
+        return winner === 'tie' ? 50 : 0;
+    }
 };
 
 if (typeof module !== 'undefined') module.exports = { DRAGON_TIGER };

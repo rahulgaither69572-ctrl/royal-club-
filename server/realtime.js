@@ -6,8 +6,10 @@ const { GameError, chips } = require('./table');
 const { TeenPattiTable } = require('./teenPatti');
 const { RummyTable } = require('./rummy');
 const { CrashGame } = require('./crash');
-const { DragonTigerGame } = require('./dragonTiger');
-const { AVIATOR } = require('../games/crashRules');
+const { SideBets } = require('./sideBets');
+const { CRASH, AVIATOR } = require('../games/crashRules');
+const { DRAGON_TIGER } = require('../games/dragonTigerRules');
+const { LOTTERIES } = require('../games/lotteryRules');
 const { createSettings } = require('./settings');
 
 // stakes: the boot in 3 Patti, chips per point in Rummy
@@ -31,12 +33,13 @@ function createRealtime(server, db, { timing, decks = {}, settings = createSetti
     };
 
     // Games with one live round for everybody (liveRounds.js)
-    const options = game => ({ db, bank, send, timing: timing && timing[game], result: decks[game], refusal: amount => settings.refusal(game, amount) });
-    const live = {
-        crash: new CrashGame(options('crash')),
-        aviator: new CrashGame({ ...options('aviator'), rules: AVIATOR }),
-        dragon_tiger: new DragonTigerGame(options('dragon_tiger'))
+    const live = {};
+    const open = (Game, rules) => {
+        const room = rules.ROOM || rules.GAME;
+        live[room] = new Game({ db, bank, send, rules, timing: timing && timing[room], result: decks[room], refusal: amount => settings.refusal(rules.GAME, amount) });
     };
+    [CRASH, AVIATOR].forEach(rules => open(CrashGame, rules));
+    [DRAGON_TIGER, ...Object.values(LOTTERIES.rooms)].forEach(rules => open(SideBets, rules));
     const stopWatching = userId => Object.values(live).forEach(game => game.disconnect(userId));
 
     async function join(user, game, stake) {

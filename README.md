@@ -12,7 +12,7 @@ The pages are plain HTML, CSS and JavaScript with no build step. The server is N
 | Crash and dice | Aviator, Crash, Limbo, Dice, Coin Flip, Balloon Mania |
 | Mines and tower | Mines, Sky Builder, Chicken Road, Tower Rush |
 | Slots and wheels | Gem Temple, Fortune Gems, Wheel Out, Scratch & Win |
-| Lotteries | Win Go, K3 Lotre, 5D Lotre, TRX Win Go (simulated blocks) |
+| Lotteries | Win Go, K3 Lotre, 5D Lotre, TRX Win Go |
 | Arcade | Tappy Bird, Aim & Win |
 
 ## Run it
@@ -48,7 +48,8 @@ server/rummy.js          Rummy rules, cards and turns
 server/liveRounds.js     Shared by the live rounds: clock, seeds, payments, what players see
 server/crash.js          Crash and Aviator bets and cash outs
 games/crashRules.js      Curve and odds of both; used by the server and the browser
-server/dragonTiger.js    Dragon vs Tiger bets
+server/sideBets.js       Bets on sides: Dragon vs Tiger and the lotteries
+games/lotteryRules.js    Results and prizes of the four lotteries; used by the server and the browser
 games/dragonTigerRules.js  Its cards and prizes; used by the server and the browser
 js/liveClient.js         Shared by the screens of the live rounds
 games/instantRules.js    Rules of Andar Bahar, Fortune Gems, Wheel Out and Scratch & Win; used by the server and the browser
@@ -147,6 +148,13 @@ Seats, reconnects, refunds and the one-server limit work as in 3 Patti. The diff
 - Aviator is played like Crash with 5 seconds to bet, a faster curve, 97% return and at most 100x.
 - Dragon vs Tiger: 12 seconds to bet, at most ₹5,000 per player and round. Dragon and Tiger pay 2x and return 96.2%; a tie pays 9x and returns 69.2%, as before. The totals show only bets of real players.
 
+## Win Go, K3, 5D and TRX Win Go
+
+- Live rounds like Dragon vs Tiger. Win Go has four rooms (30 seconds, 1, 3 and 5 minutes), the others last a minute. Bets close 5 seconds before the end, when the result is shown. At most ₹5,000 per player and round.
+- Rounds run only while somebody is in the room, so the first player always gets a full betting time.
+- Big, Small, Odd and Even pay 1.9x at a chance of 50%, a return of 95%. The other bets return 90% to 96%.
+- In TRX Win Go the number is the last digit in the hash of the round. It has no connection to the Tron blockchain.
+
 ## Crash
 
 - One live round for everyone: 7 seconds to bet, then the multiplier rises until it crashes. A player can place two bets per round, each with its own automatic cash out.
@@ -174,7 +182,7 @@ Seats, reconnects, refunds and the one-server limit work as in 3 Patti. The diff
 
 ## Limits
 
-The four lotteries, Tappy Bird and Aim & Win still run in the browser (`false` in `server/settings.js`), and the server accepts the win and loss amounts the browser sends (`POST /api/wallet/changes`). A player can therefore fake a balance. This is for test chips only and must not be used with real money until the games run on the server.
+Tappy Bird and Aim & Win still run in the browser (`false` in `server/settings.js`), and the server accepts the win and loss amounts the browser sends (`POST /api/wallet/changes`). A player can therefore fake a balance. This is for test chips only and must not be used with real money until the games run on the server.
 
 ## Deploy
 

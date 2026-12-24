@@ -12,13 +12,13 @@ const cards = text => text.split(' ').map(c => ({ suit: c.slice(-1), name: c.sli
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 let db, app, server, realtime, base;
-const table = { nextDeck: null, crash: null, aviator: null, cards: null }; // hands in dealing order, or null for a random shuffle
+const table = { nextDeck: null, crash: null, aviator: null, cards: null, lottery: null }; // hands in dealing order, or null for a random shuffle
 
 async function start(timing) {
     db = await openDb({ memory: true });
     app = createApp(db, { secureCookies: false });
     server = http.createServer(app);
-    realtime = app.locals.realtime = createRealtime(server, db, { settings: app.locals.settings, timing, decks: { teen_patti: nextDeckOrShuffle, rummy: rummyDeck, crash: () => table.crash, aviator: () => table.aviator, dragon_tiger: () => table.cards } });
+    realtime = app.locals.realtime = createRealtime(server, db, { settings: app.locals.settings, timing, decks: { teen_patti: nextDeckOrShuffle, rummy: rummyDeck, crash: () => table.crash, aviator: () => table.aviator, dragon_tiger: () => table.cards, color_30: () => table.lottery } });
     await new Promise(resolve => server.listen(0, resolve));
     base = `localhost:${server.address().port}`;
 }
@@ -72,13 +72,14 @@ async function player(balance = 100000, game = 'teen_patti') {
         p.ws.on('message', data => {
             const m = JSON.parse(data);
             p.messages.push(m);
-            if (m.type === 'state') p.state = m;
+            if (m.type === 'state') { p.state = m; p.stateAt = Date.now(); }
             if (m.type === 'left') p.state = null;
             if (p.onMessage) p.onMessage(m);
         });
         p.ws.on('open', resolve);
         p.ws.on('error', reject);
     });
+    p.timeLeft = () => p.state.msLeft - (Date.now() - p.stateAt); // msLeft is from when the state was sent
     p.send = m => p.ws.send(JSON.stringify(m));
     p.act = action => p.send({ type: 'action', action, turn: p.state.options?.turn, cost: p.state.options?.[action] });
     p.until = async (check, ms = 5000) => {

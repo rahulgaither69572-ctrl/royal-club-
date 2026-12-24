@@ -110,5 +110,5 @@ CREATE TABLE IF NOT EXISTS game_settings (
     max_bet BIGINT NOT NULL
 );
 
--- Every live game has its own chain of seeds; the first one was Crash
+-- Every live game (Win Go: every timer) has its own chain of seeds; the first one was Crash
 ALTER TABLE crash_chains ADD COLUMN IF NOT EXISTS game TEXT NOT NULL DEFAULT 'crash';

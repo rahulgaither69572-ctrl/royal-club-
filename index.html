@@ -232,25 +232,25 @@
             <div class="color-game-header">
                 <div class="period-info">
                     <h3>Period Number</h3>
-                    <span id="color-period">20261220045</span>
+                    <span id="color-period">–</span>
                 </div>
                 <div class="color-countdown">
                     <h3>Count Down</h3>
-                    <span id="color-timer">00:30</span>
+                    <span id="color-timer">--:--</span>
                 </div>
             </div>
 
             <!-- Color Bet Buttons -->
             <div class="color-action-buttons">
-                <button class="btn-color-bet btn-green" onclick="window.colorGame.placeBet('color', 'green')">
+                <button class="btn-color-bet btn-green" onclick="window.colorGame.placeBet('green')">
                     <span>Green</span>
                     <small>2x Odds</small>
                 </button>
-                <button class="btn-color-bet btn-violet" onclick="window.colorGame.placeBet('color', 'violet')">
+                <button class="btn-color-bet btn-violet" onclick="window.colorGame.placeBet('violet')">
                     <span>Violet</span>
                     <small>4.5x Odds</small>
                 </button>
-                <button class="btn-color-bet btn-red" onclick="window.colorGame.placeBet('color', 'red')">
+                <button class="btn-color-bet btn-red" onclick="window.colorGame.placeBet('red')">
                     <span>Red</span>
                     <small>2x Odds</small>
                 </button>
@@ -258,22 +258,22 @@
 
             <!-- Big / Small Bet Buttons (Royal Win Go) -->
             <div class="wingo-size-buttons">
-                <button class="btn-size-bet btn-big" onclick="window.colorGame.placeBet('size', 'big')">BIG (5–9) • 2x</button>
-                <button class="btn-size-bet btn-small" onclick="window.colorGame.placeBet('size', 'small')">SMALL (0–4) • 2x</button>
+                <button class="btn-size-bet btn-big" onclick="window.colorGame.placeBet('big')">BIG (5–9) • 1.9x</button>
+                <button class="btn-size-bet btn-small" onclick="window.colorGame.placeBet('small')">SMALL (0–4) • 1.9x</button>
             </div>
 
             <!-- Numbers 0-9 Grid -->
             <div class="numbers-grid">
-                <div class="btn-number-bet num-0" onclick="window.colorGame.placeBet('number', 0)">0 (9x)</div>
-                <div class="btn-number-bet num-1" onclick="window.colorGame.placeBet('number', 1)">1 (9x)</div>
-                <div class="btn-number-bet num-2" onclick="window.colorGame.placeBet('number', 2)">2 (9x)</div>
-                <div class="btn-number-bet num-3" onclick="window.colorGame.placeBet('number', 3)">3 (9x)</div>
-                <div class="btn-number-bet num-4" onclick="window.colorGame.placeBet('number', 4)">4 (9x)</div>
-                <div class="btn-number-bet num-5" onclick="window.colorGame.placeBet('number', 5)">5 (9x)</div>
-                <div class="btn-number-bet num-6" onclick="window.colorGame.placeBet('number', 6)">6 (9x)</div>
-                <div class="btn-number-bet num-7" onclick="window.colorGame.placeBet('number', 7)">7 (9x)</div>
-                <div class="btn-number-bet num-8" onclick="window.colorGame.placeBet('number', 8)">8 (9x)</div>
-                <div class="btn-number-bet num-9" onclick="window.colorGame.placeBet('number', 9)">9 (9x)</div>
+                <div class="btn-number-bet num-0" onclick="window.colorGame.placeBet(0)">0 (9x)</div>
+                <div class="btn-number-bet num-1" onclick="window.colorGame.placeBet(1)">1 (9x)</div>
+                <div class="btn-number-bet num-2" onclick="window.colorGame.placeBet(2)">2 (9x)</div>
+                <div class="btn-number-bet num-3" onclick="window.colorGame.placeBet(3)">3 (9x)</div>
+                <div class="btn-number-bet num-4" onclick="window.colorGame.placeBet(4)">4 (9x)</div>
+                <div class="btn-number-bet num-5" onclick="window.colorGame.placeBet(5)">5 (9x)</div>
+                <div class="btn-number-bet num-6" onclick="window.colorGame.placeBet(6)">6 (9x)</div>
+                <div class="btn-number-bet num-7" onclick="window.colorGame.placeBet(7)">7 (9x)</div>
+                <div class="btn-number-bet num-8" onclick="window.colorGame.placeBet(8)">8 (9x)</div>
+                <div class="btn-number-bet num-9" onclick="window.colorGame.placeBet(9)">9 (9x)</div>
             </div>
 
             <!-- Chip Selector -->
@@ -299,6 +299,7 @@
                     </thead>
                     <tbody id="color-history-body"></tbody>
                 </table>
+                <button class="btn-guest-link limbo-fair-link" onclick="window.colorGame.openFair()">Provably fair: rounds jaanchein</button>
             </div>
         </div>
 
@@ -1011,48 +1012,48 @@
             <div class="color-game-header">
                 <div class="period-info">
                     <h3>K3 Period</h3>
-                    <span id="k3-period">20261220101</span>
+                    <span id="k3-period">–</span>
                 </div>
                 <div class="color-countdown">
                     <h3>Count Down</h3>
-                    <span id="k3-timer">01:00</span>
+                    <span id="k3-timer">--:--</span>
                 </div>
             </div>
 
             <div class="mines-board-container">
                 <div class="k3-dice-tray">
-                    <div class="k3-die" id="k3-die-1">⚁</div>
-                    <div class="k3-die" id="k3-die-2">⚄</div>
-                    <div class="k3-die" id="k3-die-3">⚃</div>
+                    <div class="k3-die" id="k3-die-1">⚀</div>
+                    <div class="k3-die" id="k3-die-2">⚀</div>
+                    <div class="k3-die" id="k3-die-3">⚀</div>
                 </div>
-                <div id="k3-last-sum" style="text-align:center;font-size:13px;color:var(--accent);font-weight:700;margin-bottom:14px;">Last Sum: 11 (Big • Odd)</div>
+                <div id="k3-last-sum" style="text-align:center;font-size:13px;color:var(--accent);font-weight:700;margin-bottom:14px;"></div>
 
                 <div class="k3-quick-grid">
-                    <button class="btn-size-bet btn-big" onclick="window.k3Game.placeBet('big', 'BIG', 2)">BIG (11–18) • 2x</button>
-                    <button class="btn-size-bet btn-small" onclick="window.k3Game.placeBet('small', 'SMALL', 2)">SMALL (3–10) • 2x</button>
-                    <button class="btn-color-bet btn-green" style="padding:12px;" onclick="window.k3Game.placeBet('odd', 'ODD', 2)">ODD • 2x</button>
-                    <button class="btn-color-bet btn-violet" style="padding:12px;" onclick="window.k3Game.placeBet('even', 'EVEN', 2)">EVEN • 2x</button>
+                    <button class="btn-size-bet btn-big" onclick="window.k3Game.placeBet('big')">BIG (11–18) • 1.9x</button>
+                    <button class="btn-size-bet btn-small" onclick="window.k3Game.placeBet('small')">SMALL (3–10) • 1.9x</button>
+                    <button class="btn-color-bet btn-green" style="padding:12px;" onclick="window.k3Game.placeBet('odd')">ODD • 1.9x</button>
+                    <button class="btn-color-bet btn-violet" style="padding:12px;" onclick="window.k3Game.placeBet('even')">EVEN • 1.9x</button>
                 </div>
 
-                <button class="btn-promo-action" style="width:100%;margin:10px 0;" onclick="window.k3Game.placeBet('triple', 'ANY TRIPLE', 34)">Any 3 Same (Triple) • 34x</button>
+                <button class="btn-promo-action" style="width:100%;margin:10px 0;" onclick="window.k3Game.placeBet('triple')">Any 3 Same (Triple) • 34x</button>
 
                 <div class="k3-sums-grid">
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '3', 207)">3<small>207x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '4', 69)">4<small>69x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '5', 34)">5<small>34x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '6', 20)">6<small>20x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '7', 13.8)">7<small>13.8x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '8', 9.8)">8<small>9.8x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '9', 8.2)">9<small>8.2x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '10', 7.6)">10<small>7.6x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '11', 7.6)">11<small>7.6x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '12', 8.2)">12<small>8.2x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '13', 9.8)">13<small>9.8x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '14', 13.8)">14<small>13.8x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '15', 20)">15<small>20x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '16', 34)">16<small>34x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '17', 69)">17<small>69x</small></button>
-                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum', '18', 207)">18<small>207x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum3')">3<small>207x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum4')">4<small>69x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum5')">5<small>34x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum6')">6<small>20x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum7')">7<small>13.8x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum8')">8<small>9.8x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum9')">9<small>8.2x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum10')">10<small>7.6x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum11')">11<small>7.6x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum12')">12<small>8.2x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum13')">13<small>9.8x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum14')">14<small>13.8x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum15')">15<small>20x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum16')">16<small>34x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum17')">17<small>69x</small></button>
+                    <button class="k3-sum-btn" onclick="window.k3Game.placeBet('sum18')">18<small>207x</small></button>
                 </div>
 
                 <div class="chip-selector-bar" id="k3-chips"></div>
@@ -1065,6 +1066,7 @@
                     <thead><tr><th>Period</th><th>Sum</th><th>Size / Parity</th><th>Dice</th></tr></thead>
                     <tbody id="k3-history-body"></tbody>
                 </table>
+                <button class="btn-guest-link limbo-fair-link" onclick="window.k3Game.openFair()">Provably fair: rounds jaanchein</button>
             </div>
         </div>
 
@@ -1079,22 +1081,22 @@
             <div class="color-game-header">
                 <div class="period-info">
                     <h3>5D Period</h3>
-                    <span id="fived-period">20261220201</span>
+                    <span id="fived-period">–</span>
                 </div>
                 <div class="color-countdown">
                     <h3>Count Down</h3>
-                    <span id="fived-timer">01:00</span>
+                    <span id="fived-timer">--:--</span>
                 </div>
             </div>
 
             <div class="mines-board-container">
                 <div class="fived-balls-row">
-                    <div class="fived-ball-wrap"><span>A</span><div class="fived-ball" id="fived-ball-A">4</div></div>
-                    <div class="fived-ball-wrap"><span>B</span><div class="fived-ball" id="fived-ball-B">8</div></div>
-                    <div class="fived-ball-wrap"><span>C</span><div class="fived-ball" id="fived-ball-C">1</div></div>
-                    <div class="fived-ball-wrap"><span>D</span><div class="fived-ball" id="fived-ball-D">9</div></div>
-                    <div class="fived-ball-wrap"><span>E</span><div class="fived-ball" id="fived-ball-E">3</div></div>
-                    <div class="fived-ball-wrap"><span>SUM</span><div class="fived-ball sum" id="fived-ball-sum">25</div></div>
+                    <div class="fived-ball-wrap"><span>A</span><div class="fived-ball" id="fived-ball-A">–</div></div>
+                    <div class="fived-ball-wrap"><span>B</span><div class="fived-ball" id="fived-ball-B">–</div></div>
+                    <div class="fived-ball-wrap"><span>C</span><div class="fived-ball" id="fived-ball-C">–</div></div>
+                    <div class="fived-ball-wrap"><span>D</span><div class="fived-ball" id="fived-ball-D">–</div></div>
+                    <div class="fived-ball-wrap"><span>E</span><div class="fived-ball" id="fived-ball-E">–</div></div>
+                    <div class="fived-ball-wrap"><span>SUM</span><div class="fived-ball sum" id="fived-ball-sum">–</div></div>
                 </div>
 
                 <div class="wingo-mode-tabs" style="margin-bottom:10px;">
@@ -1108,23 +1110,23 @@
                 <div id="fived-active-pos-label" style="text-align:center;font-size:12px;color:var(--accent);font-weight:700;margin-bottom:10px;">Position A (0–9)</div>
 
                 <div class="k3-quick-grid">
-                    <button class="btn-size-bet btn-big" onclick="window.fiveDGame.placeBet('big', 'BIG', 2)">BIG • 2x</button>
-                    <button class="btn-size-bet btn-small" onclick="window.fiveDGame.placeBet('small', 'SMALL', 2)">SMALL • 2x</button>
-                    <button class="btn-color-bet btn-green" style="padding:12px;" onclick="window.fiveDGame.placeBet('odd', 'ODD', 2)">ODD • 2x</button>
-                    <button class="btn-color-bet btn-violet" style="padding:12px;" onclick="window.fiveDGame.placeBet('even', 'EVEN', 2)">EVEN • 2x</button>
+                    <button class="btn-size-bet btn-big" onclick="window.fiveDGame.bet('big')">BIG • 1.9x</button>
+                    <button class="btn-size-bet btn-small" onclick="window.fiveDGame.bet('small')">SMALL • 1.9x</button>
+                    <button class="btn-color-bet btn-green" style="padding:12px;" onclick="window.fiveDGame.bet('odd')">ODD • 1.9x</button>
+                    <button class="btn-color-bet btn-violet" style="padding:12px;" onclick="window.fiveDGame.bet('even')">EVEN • 1.9x</button>
                 </div>
 
                 <div class="numbers-grid" style="margin-top:12px;">
-                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 0, 9)">0 (9x)</div>
-                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 1, 9)">1 (9x)</div>
-                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 2, 9)">2 (9x)</div>
-                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 3, 9)">3 (9x)</div>
-                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 4, 9)">4 (9x)</div>
-                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 5, 9)">5 (9x)</div>
-                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 6, 9)">6 (9x)</div>
-                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 7, 9)">7 (9x)</div>
-                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 8, 9)">8 (9x)</div>
-                    <div class="btn-number-bet" onclick="window.fiveDGame.placeBet('digit', 9, 9)">9 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.bet(0)">0 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.bet(1)">1 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.bet(2)">2 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.bet(3)">3 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.bet(4)">4 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.bet(5)">5 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.bet(6)">6 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.bet(7)">7 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.bet(8)">8 (9x)</div>
+                    <div class="btn-number-bet" onclick="window.fiveDGame.bet(9)">9 (9x)</div>
                 </div>
 
                 <div class="chip-selector-bar" id="fived-chips"></div>
@@ -1137,62 +1139,64 @@
                     <thead><tr><th>Period</th><th>Result (A B C D E)</th><th>Sum</th></tr></thead>
                     <tbody id="fived-history-body"></tbody>
                 </table>
+                <button class="btn-guest-link limbo-fair-link" onclick="window.fiveDGame.openFair()">Provably fair: rounds jaanchein</button>
             </div>
         </div>
 
-        <!-- ================= VIEW 21: TRX WIN GO (TRON BLOCKCHAIN) ================= -->
+        <!-- ================= VIEW 21: TRX WIN GO ================= -->
         <div id="view-game-trx" class="view-screen">
             <div class="game-view-header">
                 <button class="btn-back" onclick="switchView('dashboard')"><svg class="icon"><use href="#i-back"/></svg>Lobby</button>
                 <div class="game-view-title">TRX Win Go</div>
-                <div id="trx-block-num" style="color:var(--muted);font-family:monospace;font-weight:800;">#67489210</div>
+                <div class="header-spacer"></div>
             </div>
 
             <div class="color-game-header">
                 <div class="period-info">
                     <h3>TRX Period</h3>
-                    <span id="trx-period">20261220301</span>
-                    <div id="trx-last-hash" title="Generated in your browser, not a real Tron block" style="font-size:13px;color:var(--muted);font-family:monospace;margin-top:2px;">Simulated blocks, not the real Tron chain</div>
+                    <span id="trx-period">–</span>
+                    <div id="trx-last-hash" class="trx-hash mono"></div>
                 </div>
                 <div class="color-countdown">
                     <h3>Count Down</h3>
-                    <span id="trx-timer">01:00</span>
+                    <span id="trx-timer">--:--</span>
                 </div>
             </div>
 
             <div class="color-action-buttons">
-                <button class="btn-color-bet btn-green" onclick="window.trxGame.placeBet('color', 'green')"><span>Green</span><small>2x Odds</small></button>
-                <button class="btn-color-bet btn-violet" onclick="window.trxGame.placeBet('color', 'violet')"><span>Violet</span><small>4.5x Odds</small></button>
-                <button class="btn-color-bet btn-red" onclick="window.trxGame.placeBet('color', 'red')"><span>Red</span><small>2x Odds</small></button>
+                <button class="btn-color-bet btn-green" onclick="window.trxGame.placeBet('green')"><span>Green</span><small>2x Odds</small></button>
+                <button class="btn-color-bet btn-violet" onclick="window.trxGame.placeBet('violet')"><span>Violet</span><small>4.5x Odds</small></button>
+                <button class="btn-color-bet btn-red" onclick="window.trxGame.placeBet('red')"><span>Red</span><small>2x Odds</small></button>
             </div>
 
             <div class="wingo-size-buttons">
-                <button class="btn-size-bet btn-big" onclick="window.trxGame.placeBet('size', 'big')">BIG (5–9) • 2x</button>
-                <button class="btn-size-bet btn-small" onclick="window.trxGame.placeBet('size', 'small')">SMALL (0–4) • 2x</button>
+                <button class="btn-size-bet btn-big" onclick="window.trxGame.placeBet('big')">BIG (5–9) • 1.9x</button>
+                <button class="btn-size-bet btn-small" onclick="window.trxGame.placeBet('small')">SMALL (0–4) • 1.9x</button>
             </div>
 
             <div class="numbers-grid">
-                <div class="btn-number-bet num-0" onclick="window.trxGame.placeBet('number', 0)">0 (9x)</div>
-                <div class="btn-number-bet num-1" onclick="window.trxGame.placeBet('number', 1)">1 (9x)</div>
-                <div class="btn-number-bet num-2" onclick="window.trxGame.placeBet('number', 2)">2 (9x)</div>
-                <div class="btn-number-bet num-3" onclick="window.trxGame.placeBet('number', 3)">3 (9x)</div>
-                <div class="btn-number-bet num-4" onclick="window.trxGame.placeBet('number', 4)">4 (9x)</div>
-                <div class="btn-number-bet num-5" onclick="window.trxGame.placeBet('number', 5)">5 (9x)</div>
-                <div class="btn-number-bet num-6" onclick="window.trxGame.placeBet('number', 6)">6 (9x)</div>
-                <div class="btn-number-bet num-7" onclick="window.trxGame.placeBet('number', 7)">7 (9x)</div>
-                <div class="btn-number-bet num-8" onclick="window.trxGame.placeBet('number', 8)">8 (9x)</div>
-                <div class="btn-number-bet num-9" onclick="window.trxGame.placeBet('number', 9)">9 (9x)</div>
+                <div class="btn-number-bet num-0" onclick="window.trxGame.placeBet(0)">0 (9x)</div>
+                <div class="btn-number-bet num-1" onclick="window.trxGame.placeBet(1)">1 (9x)</div>
+                <div class="btn-number-bet num-2" onclick="window.trxGame.placeBet(2)">2 (9x)</div>
+                <div class="btn-number-bet num-3" onclick="window.trxGame.placeBet(3)">3 (9x)</div>
+                <div class="btn-number-bet num-4" onclick="window.trxGame.placeBet(4)">4 (9x)</div>
+                <div class="btn-number-bet num-5" onclick="window.trxGame.placeBet(5)">5 (9x)</div>
+                <div class="btn-number-bet num-6" onclick="window.trxGame.placeBet(6)">6 (9x)</div>
+                <div class="btn-number-bet num-7" onclick="window.trxGame.placeBet(7)">7 (9x)</div>
+                <div class="btn-number-bet num-8" onclick="window.trxGame.placeBet(8)">8 (9x)</div>
+                <div class="btn-number-bet num-9" onclick="window.trxGame.placeBet(9)">9 (9x)</div>
             </div>
 
             <div class="chip-selector-bar" id="trx-chips"></div>
             <div class="mybets-list" id="trx-mybets-list" style="margin-top:12px;"></div>
 
             <div class="record-table-wrap">
-                <h4 style="margin-bottom:10px;color:var(--accent);font-size:14px;">Recent results (simulated blocks)</h4>
+                <h4 style="margin-bottom:10px;color:var(--accent);font-size:14px;">Recent results: hash ka aakhri digit hi number hai</h4>
                 <table class="record-table">
-                    <thead><tr><th>Period</th><th>Block / Hash</th><th>Result</th><th>Color</th></tr></thead>
+                    <thead><tr><th>Period</th><th>Hash</th><th>Result</th><th>Color</th></tr></thead>
                     <tbody id="trx-history-body"></tbody>
                 </table>
+                <button class="btn-guest-link limbo-fair-link" onclick="window.trxGame.openFair()">Provably fair: rounds jaanchein</button>
             </div>
         </div>
 
@@ -1370,8 +1374,6 @@
     <script src="js/sound.js"></script>
     <script src="js/fairness.js"></script>
     <script src="js/auth.js"></script>
-    <script src="games/colorGame.js"></script>
-    <script src="games/royalLotteries.js"></script>
     <script src="js/tableClient.js"></script>
     <script src="games/stepRules.js"></script>
     <script src="js/stepGame.js"></script>
@@ -1383,6 +1385,8 @@
     <script src="js/liveClient.js"></script>
     <script src="games/dragonTigerRules.js"></script>
     <script src="games/dragonTiger.js"></script>
+    <script src="games/lotteryRules.js"></script>
+    <script src="games/lotteries.js"></script>
     <script src="games/teenPatti.js"></script>
     <script src="games/rummyHand.js"></script>
     <script src="games/rummy.js"></script>
