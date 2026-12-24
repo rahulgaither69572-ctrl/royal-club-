@@ -1,5 +1,5 @@
 'use client';
-// The frame around the board of Mines, Chicken Road and Tower Rush
+// The frame around the board of Mines, Chicken Road and Tower Rush, and the fairness check of all step games
 import type { ReactNode } from 'react';
 import { STEP_GAMES } from '@games/stepRules.js';
 import type { StepName } from '@games/stepRules.js';
@@ -11,6 +11,15 @@ import { FairLink } from './FairLink';
 import { Chips, GamePage, useChip } from './GamePage';
 
 interface FairRound { option: string | number; amount: number; picks: number[]; lost: boolean; multiplier: number; payout: number }
+
+export const StepFair = ({ name }: { name: StepName }) => (
+    <FairLink<FairRound> game={name} title={STEP_GAMES[name].title} columns={['Bet', 'Steps', 'Mila']}
+        cells={r => [rupees(r.amount), `${r.picks.length}${r.lost ? ' (haar)' : ''}`, rupees(r.payout)]}
+        verify={(seeds, r) => {
+            const again = STEP_GAMES.play(name, seeds, r.option, r.picks, sha256);
+            return again.lost === r.lost && again.multiplier === r.multiplier && STEP_GAMES.payout(r.amount, again.multiplier) === r.payout;
+        }} />
+);
 
 export function StepGame<L>({ id, chip: chipName, label, options, first, info, step, children }: {
     id: string; chip: string;
@@ -35,17 +44,12 @@ export function StepGame<L>({ id, chip: chipName, label, options, first, info, s
                 </div>
                 {children(game)}
                 <div className="step-actions">
-                    {!playing && <button className="btn-promo-action" disabled={busy} onClick={game.start}>{user ? `START (${rupees(chip)})` : 'LOG IN TO PLAY'}</button>}
+                    {!playing && <button className="btn-promo-action" disabled={busy} onClick={() => game.start()}>{user ? `START (${rupees(chip)})` : 'LOG IN TO PLAY'}</button>}
                     {playing && step && <button className={step.look} disabled={busy} onClick={() => game.step(step.choice(game.round!.picks))}>{step.text}</button>}
                     {playing && <button className="btn-cashout-glow" disabled={busy || steps === 0} onClick={game.cashOut}>CASH OUT {rupees(game.prize)}</button>}
                 </div>
                 <Chips value={game.amount} onChange={value => (playing ? value !== game.amount && toast('Pehle yeh round poora karein.', 'warning') : setChip(value))} />
-                <FairLink<FairRound> game={name} title={STEP_GAMES[name].title} columns={['Bet', 'Steps', 'Mila']}
-                    cells={r => [rupees(r.amount), `${r.picks.length}${r.lost ? ' (haar)' : ''}`, rupees(r.payout)]}
-                    verify={(seeds, r) => {
-                        const again = STEP_GAMES.play(name, seeds, r.option, r.picks, sha256);
-                        return again.lost === r.lost && again.multiplier === r.multiplier && STEP_GAMES.payout(r.amount, again.multiplier) === r.payout;
-                    }} />
+                <StepFair name={name} />
             </div>
         </GamePage>
     );

@@ -1,5 +1,5 @@
 'use client';
-// Mines, Chicken Road and Tower Rush: rounds of several steps, kept by the server (server/stepGames.js, rules in games/stepRules.js)
+// Mines, Chicken Road, Tower Rush and Balloon Mania: rounds of several steps, kept by the server (server/stepGames.js, rules in games/stepRules.js)
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { STEP_GAMES } from '@games/stepRules.js';
 import type { StepName } from '@games/stepRules.js';
@@ -53,7 +53,7 @@ export function useStepGame<L>(game: StepName, first: string | number, chip: num
         };
     }, [game, playerId, takeOver, toast]);
 
-    async function act(action: 'start' | 'step' | 'cash-out', body: object) {
+    async function act(action: 'start' | 'step' | 'cash-out', body: { choice?: number | null; [key: string]: unknown }) {
         if (running.current || !playerId) return;
         work(true);
         const res = await send<{ round: Round<L>; balance: number }>(`games/rounds/${game}/${action}`, body);
@@ -70,7 +70,7 @@ export function useStepGame<L>(game: StepName, first: string | number, chip: num
         setWallet(playerId, res.balance);
         takeOver(next);
         if (next.open) {
-            if (action === 'start' && next.picks.length) toast('Aapka pichhla round abhi chalu hai.');
+            if (action === 'start' && next.picks.length > (body.choice === null ? 0 : 1)) toast('Aapka pichhla round abhi chalu hai.');
             if (next.picks.length) play('tick');
             return;
         }
@@ -89,12 +89,12 @@ export function useStepGame<L>(game: StepName, first: string | number, chip: num
             setOption(next);
             setRound(null);
         },
-        start() {
+        start(choice: number | null = null) { // choice: the first step, when it is made together with the bet
             if (!user) return open('login');
             if (running.current || playing) return;
             play('chip');
             setRound(null);
-            void act('start', { amount: chip, option, choice: null });
+            void act('start', { amount: chip, option, choice });
         },
         step(choice = 0) { if (playing) void act('step', { id: round!.id, steps, choice }); },
         cashOut() { if (playing && steps > 0) void act('cash-out', { id: round!.id }); }

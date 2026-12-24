@@ -1,4 +1,4 @@
-// Icons, and drawings that the game tiles share. The game screens have the same ones in play.html
+// Icons, and drawings that the game tiles share. Gem Temple and Sky Builder have more in art.ts
 export const SPRITE = `
 <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5Z"/></symbol>
 <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>

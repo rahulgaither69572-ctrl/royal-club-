@@ -59,7 +59,6 @@ export async function createServer(db: Db, options: ServerOptions) {
 
     // Only these files are public. Never serve the whole folder: it holds server code and data.
     app.use('/js', express.static(path.join(ROOT, 'js')));
-    app.use('/games', express.static(path.join(ROOT, 'games')));
     app.use('/admin', (req: Request, res: Response, next: NextFunction) => {
         res.set({
             'Content-Security-Policy': `default-src 'self'; script-src 'self' ${scriptHashes}; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'`,
@@ -80,11 +79,10 @@ export async function createServer(db: Db, options: ServerOptions) {
     app.use('/_next/static', express.static(path.join(WEB, '_next', 'static'), { immutable: true, maxAge: '1y' })); // names change with the content
     const pages = app.getHttpAdapter().getInstance() as express.Express;
     pages.get('/style.css', (req, res) => res.sendFile('style.css', { root: ROOT }));
-    // Games are moving to web/ one by one; the others are still in play.html
     pages.get('/play/:game', (req, res) => {
         const built = path.join('play', path.basename(req.params.game), 'index.html');
         if (existsSync(path.join(WEB, built))) res.sendFile(built, { root: WEB });
-        else res.sendFile('play.html', { root: ROOT });
+        else res.redirect('/'); // no such game
     });
     app.use(express.static(WEB));
 

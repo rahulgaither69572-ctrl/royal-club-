@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { openDb } = require('../server/db');
 const { createServer } = require('../api/dist/server');
 const { drawSlice } = require('../server/rewards');
+const { GAMES } = require('../server/settings');
 const { REWARDS } = require('../games/rewardRules');
 
 let db, app, base;
@@ -158,7 +159,11 @@ test('free chips stop at the daily limit', async () => {
 });
 
 test('only public files are served, and only JSON is accepted', async () => {
-    for (const file of ['/', '/style.css', '/js/app.js', '/games/rummyHand.js', '/play/rummy', '/play/mines']) assert.equal((await fetch(base + file)).status, 200, file);
+    for (const file of ['/', '/style.css', '/js/sound.js', '/admin/']) assert.equal((await fetch(base + file)).status, 200, file);
+
+    const pages = await Promise.all([...Object.keys(GAMES), 'nothing'].map(game => fetch(`${base}/play/${game.replaceAll('_', '-')}`)));
+    const known = pages.filter(page => page.status === 200 && page.url.includes('/play/'));
+    assert.equal(known.length, Object.keys(GAMES).length, 'every game has its page, others lead to the lobby');
 
     // Scripts travel compressed, but arrive as scripts
     const [script] = /\/_next\/static\/[^"]+\.js/.exec(await (await fetch(`${base}/play/crash`)).text());
@@ -168,7 +173,7 @@ test('only public files are served, and only JSON is accepted', async () => {
     assert.match(small.headers.get('content-type'), /javascript/);
     assert.equal(plain.headers.get('content-encoding'), null);
     assert.equal(await small.text(), await plain.text());
-    for (const file of ['/server/app.js', '/.env', '/.data/pg/PG_VERSION', '/package.json', '/js/..%2fpackage.json']) {
+    for (const file of ['/server/db.js', '/games/rummyHand.js', '/play.html', '/.env', '/.data/pg/PG_VERSION', '/package.json', '/js/..%2fpackage.json']) {
         assert.notEqual((await fetch(base + file)).status, 200, file);
     }
     assert.equal((await fetch(base + '/api/logout', { method: 'POST', body: 'x=1' })).status, 415);

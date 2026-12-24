@@ -32,20 +32,16 @@ You do not need to install a database on your own computer. Without `DATABASE_UR
 
 ```
 web/                     Website in Next.js and React: lobby, login, daily spin, admin panel
-web/app/                 Its pages: /, /admin/ and the games that are in React, /play/<game>
+web/app/                 Its pages: /, /admin/ and /play/<game>
 web/components/          Parts of the lobby; the admin panel is in admin/
-web/components/games/    The 16 games that are in React; Stage.tsx shows the ones drawn with Phaser
+web/components/games/    The 24 games. Stage.tsx shows a picture drawn by Phaser, sceneTools.ts has reels, wheels and confetti for it
+web/lib/art.ts           Drawings of Gem Temple and Sky Builder
 web/lib/games.ts         Game catalogue and artwork of the lobby
 web/lib/room.ts          Connection of a live game; useRoom.ts gives it to a component
 web/lib/useBets.ts       Bets of games played alone; useStepGame.ts adds rounds of several steps
 web/build.mjs            Builds web/out, only when something in web/ changed
-play.html                The other 8 game screens, served at /play/<game>. They move to web/ game by game
 style.css                Styles of the lobby and the game screens
-js/app.js                The page around a game: header, chip bars, opening and leaving
-js/auth.js               The logged-in player and bets of a game screen
-js/fairness.js           Seeded RNG, round verification, bet history
 js/sound.js              Sound effects (Web Audio)
-games/*.js               One file per game or game family
 api/src/main.ts          Starts the server
 api/src/server.ts        Puts the NestJS modules together, headers and public files
 api/src/domain.ts        The only door from the API to server/ and games/, with types
@@ -66,21 +62,17 @@ server/sideBets.js       Bets on sides: Dragon vs Tiger and the lotteries
 games/lotteryRules.js    Results and prizes of the four lotteries; used by the server and the browser
 games/dragonTigerRules.js  Its cards and prizes; used by the server and the browser
 games/instantRules.js    Rules of Andar Bahar, Fortune Gems, Wheel Out and Scratch & Win; used by the server and the browser
-js/instantGame.js        Shared by the screens of the last three
 server/coinFlip.js       Coin Flip bets and results
 server/fairness.js       Provably fair seeds of Limbo, Gem Temple and Sky Builder
 games/limboRules.js      Limbo odds; used by the server and the browser
 games/gemTempleRules.js  Gem Temple symbols, odds and prizes; used by the server and the browser
-js/seedPanel.js          Provably fair dialog of the games in play.html
 server/skyBuilder.js     Sky Builder rounds and player lists
 games/skyBuilderRules.js Sky Builder floors, chances and prizes; used by the server and the browser
 server/stepGames.js      Rounds of Mines, Chicken Road, Tower Rush and Balloon Mania
 games/stepRules.js       Rules of those four and Dice; used by the server and the browser
-js/stepGame.js           What the Balloon Mania screen is built on
 server/rewards.js        Daily spin and free chips
 games/rewardRules.js     Prizes of the daily wheel and the limit of free chips; used by the server
 server/settings.js       Open or closed, and the largest bet, for each game
-js/gameStatus.js         Keeps players out of closed games
 games/rummyHand.js       Judges Rummy hands; used by the server and the browser
 server/reports.js        Reports and CSV files for admins
 server/totp.js           Codes of authenticator apps

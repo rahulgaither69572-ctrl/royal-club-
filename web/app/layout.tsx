@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: '#101316' };
 
-// style.css is shared with the game screens (play.html), so it stays outside of this app
+// style.css stays outside of this app; the server sends it as it is
 export default function RootLayout({ children }: { children: ReactNode }) {
     return (
         <html lang="en">

@@ -9,6 +9,6 @@ export default {
     agentRules: false,
     turbopack: { root: path.join(import.meta.dirname, '..') },
     ...(dev
-        ? { rewrites: async () => ['api', 'js', 'games', 'play'].map(p => ({ source: `/${p}/:path*`, destination: `${SERVER}/${p}/:path*` })).concat({ source: '/style.css', destination: `${SERVER}/style.css` }) }
+        ? { rewrites: async () => ['api', 'js'].map(p => ({ source: `/${p}/:path*`, destination: `${SERVER}/${p}/:path*` })).concat({ source: '/style.css', destination: `${SERVER}/style.css` }) }
         : { output: 'export' })
 };
